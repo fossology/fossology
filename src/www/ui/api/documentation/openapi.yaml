@@ -6956,6 +6956,8 @@ components:
           example: false
         delimiters:
           type: string
+          deprecated: true
+          description: Ignored. Bulk scans always use the scanner's own delimiters.
           example: "DEFAULT"
         scanOnlyFindings:
           type: boolean

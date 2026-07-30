@@ -222,6 +222,198 @@ void test_token_equal() {
   g_free(search);
 }
 
+/* -------------------------------------------------------------------------
+ * Years and punctuation-only tokens
+ * ---------------------------------------------------------------------- */
+
+/** The only token of str, which must have exactly one. */
+static Token onlyToken(const char* str)
+{
+  GArray* tokens = tokenize(str, " ");
+  CU_ASSERT_EQUAL_FATAL(tokens->len, 1);
+  Token t = g_array_index(tokens, Token, 0);
+  g_array_free(tokens, TRUE);
+  return t;
+}
+
+static int isYearToken(Token t)
+{
+  return t.hashedContent == YEAR_CANONICAL_HASH;
+}
+
+void test_yearTokenClassification()
+{
+  setYearMatching(1);
+  Token t = onlyToken("2024");
+  CU_ASSERT_TRUE(isYearToken(t));
+  CU_ASSERT_EQUAL(t.length, 4);
+  CU_ASSERT_TRUE(isYearToken(onlyToken("1998")));
+
+  /* a range starting with a year; the length is the text's */
+  t = onlyToken("2000-2009");
+  CU_ASSERT_TRUE(isYearToken(t));
+  CU_ASSERT_EQUAL(t.length, 9);
+  CU_ASSERT_TRUE(isYearToken(onlyToken("2024-23")));
+
+  /* in brackets or ending a sentence or clause */
+  CU_ASSERT_TRUE(isYearToken(onlyToken("(2007)")));
+  CU_ASSERT_TRUE(isYearToken(onlyToken("2007.")));
+  CU_ASSERT_TRUE(isYearToken(onlyToken("2007);")));
+  CU_ASSERT_TRUE(isYearToken(onlyToken("(2000-2009).")));
+
+  /* numbers that are not years */
+  CU_ASSERT_FALSE(isYearToken(onlyToken("5")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("34")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("100")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("1895")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("8080")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("2100")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("20000")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("12345")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("10-99")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("1-2")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("2007.1")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("2000-")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("v2")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("GPL-2.0")));
+  CU_ASSERT_FALSE(isYearToken(onlyToken("(c)")));
+  setYearMatching(0);
+}
+
+void test_punctTokenClassification()
+{
+  GArray* tokens;
+
+  /* punctuation-only tokens are not words */
+  tokens = tokenize("foo @ bar", " ");
+  CU_ASSERT_EQUAL(tokens->len, 2);
+  g_array_free(tokens, TRUE);
+
+  tokens = tokenize("foo $& bar", " ");
+  CU_ASSERT_EQUAL(tokens->len, 2);
+  g_array_free(tokens, TRUE);
+
+  tokens = tokenize("foo --- bar", " ");
+  CU_ASSERT_EQUAL(tokens->len, 2);
+  /* the gap they leave is kept, so positions stay exact */
+  CU_ASSERT_EQUAL(g_array_index(tokens, Token, 1).removedBefore, 5);
+  g_array_free(tokens, TRUE);
+
+  /* a word with punctuation in it is a word */
+  tokens = tokenize("(c)", " ");
+  CU_ASSERT_EQUAL(tokens->len, 1);
+  g_array_free(tokens, TRUE);
+
+  /* non-ASCII words are words: e-acute, sharp s */
+  tokens = tokenize("foo \xc3\xa9 bar", " ");
+  CU_ASSERT_EQUAL(tokens->len, 3);
+  g_array_free(tokens, TRUE);
+
+  tokens = tokenize("\xc3\x9f", " ");
+  CU_ASSERT_EQUAL(tokens->len, 1);
+  g_array_free(tokens, TRUE);
+}
+
+void test_yearTokensEqual()
+{
+  setYearMatching(1);
+  Token range = onlyToken("2000-2009");
+  Token year = onlyToken("2024");
+  Token word = onlyToken("Copyright");
+  Token number = onlyToken("8080");
+  Token otherNumber = onlyToken("8081");
+
+  CU_ASSERT_TRUE(tokenEquals(&range, &year));
+  CU_ASSERT_FALSE(tokenEquals(&range, &word));
+  CU_ASSERT_FALSE(tokenEquals(&number, &otherNumber));
+  setYearMatching(0);
+}
+
+void test_consecutiveYearsAreOneToken()
+{
+  setYearMatching(1);
+  GArray* tokens;
+
+  /* the token spans the whole list, delimiters included */
+  tokens = tokenize("2000,2001,2002", ",");
+  CU_ASSERT_EQUAL(tokens->len, 1);
+  CU_ASSERT_TRUE(isYearToken(g_array_index(tokens, Token, 0)));
+  CU_ASSERT_EQUAL(g_array_index(tokens, Token, 0).length, 14);
+  g_array_free(tokens, TRUE);
+
+  tokens = tokenize("Copyright^2000^2001^2002^Inc", "^");
+  CU_ASSERT_EQUAL(tokens->len, 3);
+  CU_ASSERT_FALSE(isYearToken(g_array_index(tokens, Token, 0)));
+  CU_ASSERT_TRUE(isYearToken(g_array_index(tokens, Token, 1)));
+  CU_ASSERT_FALSE(isYearToken(g_array_index(tokens, Token, 2)));
+  g_array_free(tokens, TRUE);
+
+  /* a punctuation-only token between years does not separate them */
+  tokens = tokenize("1998 - 2000 Foo", " ");
+  CU_ASSERT_EQUAL(tokens->len, 2);
+  g_array_free(tokens, TRUE);
+
+  tokens = tokenize("", " ");
+  CU_ASSERT_EQUAL(tokens->len, 0);
+  g_array_free(tokens, TRUE);
+  setYearMatching(0);
+}
+
+void test_consecutiveYearsAcrossChunks()
+{
+  setYearMatching(1);
+  /* the same list read one byte at a time */
+  const char* text = "Copyright 1998, 1999, 2000 Foo";
+  GArray* tokens = tokens_new();
+  Token* remainder = NULL;
+  for (const char* p = text; *p; p++)
+    streamTokenize(p, 1, " ,", &tokens, &remainder);
+  streamTokenize(NULL, 0, NULL, &tokens, &remainder);
+
+  GArray* whole = tokenize(text, " ,");
+  CU_ASSERT_EQUAL(tokens->len, 3);
+  CU_ASSERT_TRUE(tokensEquals(tokens, whole));
+  CU_ASSERT_EQUAL(g_array_index(tokens, Token, 1).length,
+                  g_array_index(whole, Token, 1).length);
+  CU_ASSERT_PTR_NULL(remainder);
+
+  g_array_free(tokens, TRUE);
+  g_array_free(whole, TRUE);
+  setYearMatching(0);
+}
+
+void test_yearListMatchesYearRange()
+{
+  setYearMatching(1);
+  /* a reference with a range and a file with a list are the same tokens */
+  GArray* ref = tokenize("Copyright^2000-2009^Foo", "^");
+  GArray* file = tokenize("Copyright^2000^2001^2002^2003^2004^2005^2006^2007^2008^2009^Foo", "^");
+
+  CU_ASSERT_EQUAL(ref->len, 3);
+  CU_ASSERT_TRUE(tokensEquals(ref, file));
+
+  g_array_free(ref, TRUE);
+  g_array_free(file, TRUE);
+  setYearMatching(0);
+}
+
+void test_yearsAreExactByDefault()
+{
+  Token year = onlyToken("2024");
+  Token other = onlyToken("2007");
+  CU_ASSERT_FALSE(isYearToken(year));
+  CU_ASSERT_FALSE(tokenEquals(&year, &other));
+
+  GArray* tokens = tokenize("Copyright 1998, 1999, 2000 Foo", " ,");
+  CU_ASSERT_EQUAL(tokens->len, 5);
+  g_array_free(tokens, TRUE);
+
+  /* punctuation-only tokens are dropped in both modes */
+  tokens = tokenize("foo --- bar", " ");
+  CU_ASSERT_EQUAL(tokens->len, 2);
+  g_array_free(tokens, TRUE);
+}
+
 CU_TestInfo string_operations_testcases[] = {
   {"Testing tokenize:", test_tokenize},
   {"Testing tokenize with special delimiters:", test_tokenizeWithSpecialDelims},
@@ -230,5 +422,12 @@ CU_TestInfo string_operations_testcases[] = {
   {"Testing find token position in string:", test_tokenPosition},
   {"Testing find token position at end:", test_tokenPositionAtEnd},
   {"Testing token equals:", test_token_equal},
+  {"Testing years are exact by default:", test_yearsAreExactByDefault},
+  {"Testing year token classification:", test_yearTokenClassification},
+  {"Testing punctuation-only tokens:", test_punctTokenClassification},
+  {"Testing year tokens equal each other:", test_yearTokensEqual},
+  {"Testing consecutive years are one token:", test_consecutiveYearsAreOneToken},
+  {"Testing consecutive years across chunks:", test_consecutiveYearsAcrossChunks},
+  {"Testing a year list matches a year range:", test_yearListMatchesYearRange},
   CU_TEST_INFO_NULL
 };

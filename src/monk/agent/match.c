@@ -31,6 +31,7 @@ GArray* findAllMatchesBetween(const File* file, const Licenses* licenses,
 
   const GArray* textTokens = file->tokens;
   const guint textLength = textTokens->len;
+  const GArray* shortLicenses = getShortLicenseArray(licenses);
 
   for (guint tPos = 0; tPos < textLength; tPos++) {
     for (guint sPos = 0; sPos <= maxLeadingDiff; sPos++) {
@@ -39,7 +40,6 @@ GArray* findAllMatchesBetween(const File* file, const Licenses* licenses,
     }
 
     /* now search short licenses only fully (i.e. maxAllowedDiff = 0, minAdjacentMatches = 1) */
-    const GArray* shortLicenses = getShortLicenseArray(licenses);
     doFindAllMatches(file, shortLicenses, tPos, 0, 0, 1, matches);
   }
 

@@ -701,4 +701,51 @@ class ClearingDaoTest extends \PHPUnit\Framework\TestCase
     $coverage = $this->clearingDao->getClearingCoverage([101], $this->groupId);
     assertThat($coverage[101], is(array('total' => 1, 'cleared' => 0)));
   }
+  /**
+   * Record that upload $uploadId reused upload 4 from group 600, whose bulk
+   * scans were queued with the given job arguments, and that user 1 is in
+   * the reusing group.
+   */
+  private function setUpReusedBulkJobs($uploadId, array $jobArgs)
+  {
+    $this->testDb->createPlainTables(
+      array('upload_reuse', 'job', 'jobqueue', 'group_user_member'));
+    $this->dbManager->insertTableRow('upload_reuse', array('upload_fk' => $uploadId,
+      'reused_upload_fk' => 4, 'group_fk' => $this->groupId, 'reused_group_fk' => 600,
+      'reuse_mode' => 0));
+    $this->dbManager->insertTableRow('group_user_member', array('group_fk' => $this->groupId,
+      'user_fk' => 1, 'group_perm' => 0));
+    $this->dbManager->insertTableRow('job', array('job_pk' => 10, 'job_upload_fk' => 4,
+      'job_group_fk' => 600, 'job_name' => 'bulk'));
+    $jqPk = 1;
+    foreach ($jobArgs as $type => $args) {
+      foreach ($args as $arg) {
+        $this->dbManager->insertTableRow('jobqueue', array('jq_pk' => $jqPk++,
+          'jq_job_fk' => 10, 'jq_type' => $type, 'jq_args' => $arg));
+      }
+    }
+  }
+
+  /**
+   * Bulk ids from every reused monkbulk job, once each and in numeric order;
+   * blank and non-numeric lines and other agents' jobs are not bulk ids.
+   */
+  public function testGetPreviousBulkIdsAreUniqueSortedAndNumeric()
+  {
+    $this->setUpReusedBulkJobs(5, array(
+      'monkbulk' => array("12\n7\n\n12", "3\nnot-an-id"),
+      'nomos' => array("99")));
+
+    $this->assertSame(array(3, 7, 12), array_map('intval',
+      $this->clearingDao->getPreviousBulkIds(5, $this->groupId, 1)));
+    $this->assertSame(3, $this->clearingDao->getPreviousBulkIds(5, $this->groupId, 1, 1));
+  }
+
+  public function testGetPreviousBulkIdsNeedsAMemberOfTheGroup()
+  {
+    $this->setUpReusedBulkJobs(5, array('monkbulk' => array("12")));
+
+    $this->assertSame(array(), $this->clearingDao->getPreviousBulkIds(5, $this->groupId, 2));
+    $this->assertSame(0, $this->clearingDao->getPreviousBulkIds(5, $this->groupId, 2, 1));
+  }
 }
