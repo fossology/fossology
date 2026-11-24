@@ -448,13 +448,19 @@ class UserDao
 
   /**
    * @param $groupId
+   * @param bool $allowMissing Retain deleted-group references in job history.
    * @return string
    * @throws \Exception if the group does not exist
    */
-  public function getGroupNameById($groupId)
+  public function getGroupNameById($groupId, $allowMissing = false)
   {
     $groupRow =  $this->dbManager->getSingleRow("SELECT group_name FROM groups WHERE group_pk = $1",array($groupId),__METHOD__);
     if (empty($groupRow)) {
+      if ($allowMissing) {
+        $this->logger->warning("Job history references missing group ID {groupId}",
+          array('groupId' => $groupId));
+        return "[missing group ID " . $groupId . "]";
+      }
       throw new \Exception('Error: GroupId ='. $groupId .' not a member of a valid group.');
     }
     return $groupRow['group_name'];
