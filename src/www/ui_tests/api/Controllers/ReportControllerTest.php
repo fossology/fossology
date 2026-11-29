@@ -54,6 +54,7 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
     'spdx2csv',
     'readmeoss',
     'unifiedreport',
+    'unifiedreportmarkdown',
     'clixml',
     'decisionexporter',
     'cyclonedx',
@@ -110,6 +111,12 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
    * FoUnifiedReportGenerator mock
    */
   private $unifiedPlugin;
+
+  /**
+   * @var M\MockInterface $unifiedMarkdownPlugin
+   * FoUnifiedReportMarkdownGenerator mock
+   */
+  private $unifiedMarkdownPlugin;
 
   /**
    * @var M\MockInterface $downloadPlugin
@@ -171,6 +178,7 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
     $this->readmeossPlugin = M::mock('ReadMeOssPlugin');
     $this->clixmlPlugin = M::mock('CliXmlGeneratorUi');
     $this->unifiedPlugin = M::mock('FoUnifiedReportGenerator');
+    $this->unifiedMarkdownPlugin = M::mock('FoUnifiedReportMarkdownGenerator');
     $this->decisionExporterPlugin = M::mock('DecisionExporterAgentPlugin');
     $this->cyclonedxPlugin = M::mock('CycloneDXGeneratorUi');
     $this->spdx3Plugin = M::mock('SpdxThreeGeneratorUi');
@@ -193,6 +201,9 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
     $this->restHelper->shouldReceive('getPlugin')
       ->withArgs(array('agent_founifiedreport'))
       ->andReturn($this->unifiedPlugin);
+    $this->restHelper->shouldReceive('getPlugin')
+      ->withArgs(array('agent_founifiedreportmarkdown'))
+      ->andReturn($this->unifiedMarkdownPlugin);
     $this->restHelper->shouldReceive('getPlugin')
       ->withArgs(['agent_fodecisionexporter'])->andReturn($this->decisionExporterPlugin);
     $this->restHelper->shouldReceive('getPlugin')
@@ -299,6 +310,8 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
     $this->readmeossPlugin->shouldReceive('scheduleAgent')
       ->withArgs([$this->groupId, $upload])->andReturn([32, 33, ""]);
     $this->unifiedPlugin->shouldReceive('scheduleAgent')
+      ->withArgs([$this->groupId, $upload])->andReturn([32, 33, ""]);
+    $this->unifiedMarkdownPlugin->shouldReceive('scheduleAgent')
       ->withArgs([$this->groupId, $upload])->andReturn([32, 33, ""]);
     $this->clixmlPlugin->shouldReceive('scheduleAgent')
       ->withArgs([$this->groupId, $upload])->andReturn([32, 33, ""]);
