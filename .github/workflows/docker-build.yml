@@ -15,8 +15,10 @@ on:
   push:
     branches:
       - master
-    paths-ignore:
-      - '**/*.md'
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'README.md'
   release:
     types:
       - published
