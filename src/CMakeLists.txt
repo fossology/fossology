@@ -46,6 +46,7 @@ else()
     add_subdirectory(monk)
     add_subdirectory(ununpack)
     add_subdirectory(unifiedreport)
+    add_subdirectory(unifiedreportmarkdown)
     add_subdirectory(wget_agent)
     add_subdirectory(www)
 
