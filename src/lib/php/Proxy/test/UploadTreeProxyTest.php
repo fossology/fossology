@@ -442,6 +442,63 @@ class UploadTreeProxyTest extends \PHPUnit\Framework\TestCase
     assertThat($zipDescendantsT, equalTo(array(104)) );
   }
 
+  public function testOptionSkipNotToBeDiscussed()
+  {
+    $this->testDb->createPlainTables( array('license_file','clearing_decision','clearing_decision_event','clearing_event','license_ref') );
+    $this->testDb->createInheritedTables( array('license_candidate') );
+
+    $rfId = 201;
+    $groupId = 301;
+    $otherGroupId = 302;
+    $decisionId = 501;
+    $eventId = 601;
+
+    $this->dbManager->insertTableRow('license_ref',array('rf_pk'=>$rfId,'rf_shortname'=>'any_license_found'));
+
+    // latest decision is TBD
+    $this->insertDecisionEvent($decisionId++, $eventId++, $rfId, $groupId, 303, 101, DecisionTypes::IDENTIFIED, 'false', '2015-05-11 12:13');
+    $this->insertDecisionEvent($decisionId++, $eventId++, $rfId, $groupId, 303, 101, DecisionTypes::TO_BE_DISCUSSED, 'false', '2015-05-11 12:15');
+    // TBD replaced by a later decision
+    $this->insertDecisionEvent($decisionId++, $eventId++, $rfId, $groupId, 306, 102, DecisionTypes::TO_BE_DISCUSSED, 'false', '2015-05-11 12:13');
+    $this->insertDecisionEvent($decisionId++, $eventId++, $rfId, $groupId, 306, 102, DecisionTypes::IDENTIFIED, 'false', '2015-05-11 12:15');
+    // TBD of another group
+    $this->insertDecisionEvent($decisionId++, $eventId++, $rfId, $otherGroupId, 307, 103, DecisionTypes::TO_BE_DISCUSSED, 'false', '2015-05-11 12:13');
+    // repository wide TBD made on another item with the same file as item 308, which is not pending
+    $this->insertDecisionEvent($decisionId++, $eventId++, $rfId, $groupId, 999, 104, DecisionTypes::TO_BE_DISCUSSED, 'false', '2015-05-11 12:13', DecisionScopes::REPO);
+
+    $this->dbManager->insertTableRow('license_file',array('rf_fk'=>$rfId,'pfile_fk'=>101,'agent_fk'=>401));
+    $this->dbManager->insertTableRow('license_file',array('rf_fk'=>$rfId,'pfile_fk'=>102,'agent_fk'=>401));
+    $this->dbManager->insertTableRow('license_file',array('rf_fk'=>$rfId,'pfile_fk'=>103,'agent_fk'=>401));
+
+    $this->prepareUploadTree($upload=4);
+
+    $options = array(UploadTreeProxy::OPT_SKIP_THESE=>UploadTreeProxy::OPT_SKIP_NOT_TO_BE_DISCUSSED,
+        UploadTreeProxy::OPT_GROUP_ID=>$groupId);
+    $tbdProxy = new UploadTreeProxy($upload, $options, 'uploadtree_a', 'viewTbd');
+    $stmt = __METHOD__;
+    $this->dbManager->prepare($stmt, $tbdProxy->asCTE()." SELECT pfile_fk FROM ".$tbdProxy->getDbViewName());
+    $res = $this->dbManager->execute($stmt, $tbdProxy->getParams());
+    $tbdFiles = $this->dbManager->fetchAll($res);
+    $this->dbManager->freeResult($res);
+    assertThat(array_column($tbdFiles, 'pfile_fk'), arrayContainingInAnyOrder(array(101,104)) );
+
+    $pendingOptions = array(UploadTreeProxy::OPT_SKIP_THESE=>UploadTreeProxy::OPT_SKIP_ALREADY_CLEARED,
+        UploadTreeProxy::OPT_GROUP_ID=>$groupId, UploadTreeProxy::OPT_AGENT_SET=>array(401));
+    $pendingProxy = new UploadTreeProxy($upload, $pendingOptions, 'uploadtree_a', 'viewPending');
+    $pendingProxy->materialize();
+
+    $options[UploadTreeProxy::OPT_ITEM_FILTER] = "AND uploadtree_pk IN (SELECT uploadtree_pk FROM ".$pendingProxy->getDbViewName().")";
+    $pendingTbdProxy = new UploadTreeProxy($upload, $options, 'uploadtree_a', 'viewPendingTbd');
+    $stmt = __METHOD__.'.pending';
+    $this->dbManager->prepare($stmt, $pendingTbdProxy->asCTE()." SELECT pfile_fk FROM ".$pendingTbdProxy->getDbViewName());
+    $res = $this->dbManager->execute($stmt, $pendingTbdProxy->getParams());
+    $pendingTbdFiles = $this->dbManager->fetchAll($res);
+    $this->dbManager->freeResult($res);
+    assertThat(array_column($pendingTbdFiles, 'pfile_fk'), equalTo(array(101)) );
+
+    $pendingProxy->unmaterialize();
+  }
+
   public function testCount()
   {
     $uploadTreeProxy = new UploadTreeProxy(1, array(), 'uploadtree_a');
