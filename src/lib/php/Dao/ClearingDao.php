@@ -1202,16 +1202,6 @@ INSERT INTO clearing_decision (
       return [];
     }
 
-    $placeholders = [];
-    $params = [];
-    for ($i = 0; $i < count($uploadIds); $i++) {
-      $placeholders[] = '$' . ($i + 1);
-      $params[] = $uploadIds[$i];
-    }
-    $inClause = implode(',', $placeholders);
-    $groupIdPlaceholder = '$' . (count($uploadIds) + 1);
-    $params[] = $groupId;
-
     $finalTypes = implode(',', [
       DecisionTypes::IRRELEVANT,
       DecisionTypes::IDENTIFIED,
@@ -1227,9 +1217,9 @@ INSERT INTO clearing_decision (
        LEFT JOIN LATERAL (SELECT cd.decision_type
                           FROM clearing_decision cd
                           WHERE cd.uploadtree_fk = ut.uploadtree_pk
-                            AND cd.group_fk = $groupIdPlaceholder
+                            AND cd.group_fk = $2
                           ORDER BY cd.clearing_decision_pk DESC LIMIT 1) ld ON TRUE
-       WHERE ut.upload_fk IN ($inClause)
+       WHERE ut.upload_fk = ANY($1::int[])
          AND (ut.ufile_mode & (3<<28)) = 0
          AND ut.pfile_fk != 0
          AND (EXISTS (SELECT 1 FROM license_file lf
@@ -1238,7 +1228,8 @@ INSERT INTO clearing_decision (
                         AND lr.rf_shortname NOT IN ('No_license_found','Void'))
            OR ld.decision_type IS NOT NULL)
        GROUP BY ut.upload_fk");
-    $res = $this->dbManager->execute($stmtName, $params);
+    $res = $this->dbManager->execute($stmtName,
+      ['{' . implode(',', $uploadIds) . '}', $groupId]);
     while ($row = $this->dbManager->fetchArray($res)) {
       $coverage[intval($row['upload_fk'])] =
         ['total' => intval($row['total_files']), 'cleared' => intval($row['cleared_files'])];

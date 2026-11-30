@@ -6,6 +6,8 @@ let osselotVersions = [];
 let lastUploadedFiles = [];
 let lastGetUploadsDataByGroup = {};
 const reuserSearchStatuses = {{ reuserSearchStatusesJson|raw }};
+const reuserStatusSpecific = {{ reuserStatusSpecific ? 'true' : 'false' }};
+const reuserAutoDetectLimit = {{ reuserAutoDetectLimit }};
 const reuserCurrentUserId = {{ reuserCurrentUserId|raw }};
 let _reloadUploadsXhr = null;
 function registerFolderSelectorChange() {
@@ -38,6 +40,7 @@ function reloadUploads(folderGroupPair, groupIndex, onDone) {
         fragment.appendChild(option);
       });
       packageForReuse.empty();
+      packageForReuse.removeData('autoDetectedFor');
       packageForReuse[0].appendChild(fragment);
       packageForReuse.trigger('change.select2');
       if (typeof onDone === 'function') {
@@ -65,7 +68,7 @@ function parsePackageNameFromFilename(filename) {
     const prerelease = /[-_](?:alpha|beta|rc|pre|patch|p)\d*$/i.test(nameWithoutExt) ? 1 : 0;
     return { baseName: baseName, versionParts: versionParts, prerelease: prerelease };
   }
-  return { baseName: nameWithoutExt.split('-')[0], versionParts: null, prerelease: 0 };
+  return { baseName: nameWithoutExt, versionParts: null, prerelease: 0 };
 }
 
 function computeVersionDistance(parts, requestedParts, L, R) {
@@ -172,8 +175,7 @@ function clientSideAutoDetect(filename, groupIndex) {
   if (!basePackageName) {
     return [];
   }
-  const statusSpecific = reuserSearchStatuses && reuserSearchStatuses.length > 0 && reuserSearchStatuses.length < 4;
-  const limit = statusSpecific ? 1 : 4;
+  const limit = reuserStatusSpecific ? 1 : reuserAutoDetectLimit;
   const candidates = [];
   lastGetUploadsData.forEach(function (item) {
     if (reuserCurrentUserId > 0 && item.userId && item.userId !== reuserCurrentUserId) {
@@ -183,7 +185,7 @@ function clientSideAutoDetect(filename, groupIndex) {
     if (itemParsed.baseName.toLowerCase() !== basePackageName.toLowerCase()) {
       return;
     }
-    if (statusSpecific && reuserSearchStatuses.indexOf(item.statusId) === -1) {
+    if (reuserStatusSpecific && reuserSearchStatuses.indexOf(item.statusId) === -1) {
       return;
     }
     candidates.push({
@@ -206,7 +208,7 @@ function clientSideAutoDetect(filename, groupIndex) {
   });
 }
 
-function serverNarrowReuse(candidateValues, $select, $autoDetectIndicator) {
+function serverNarrowReuse(candidateValues, $select, $autoDetectIndicator, onFinished) {
   if (_autoDetectXhr) {
     _autoDetectXhr.abort();
     _autoDetectXhr = null;
@@ -231,14 +233,17 @@ function serverNarrowReuse(candidateValues, $select, $autoDetectIndicator) {
     },
     error: function() {
     },
-    complete: function() {
+    complete: function(xhr, status) {
       _autoDetectXhr = null;
       $autoDetectIndicator.hide();
+      if (status !== 'abort') {
+        onFinished();
+      }
     }
   });
 }
 
-function serverAutoDetect(filename, folderGroupPair, $select, $autoDetectIndicator) {
+function serverAutoDetect(filename, folderGroupPair, $select, $autoDetectIndicator, onFinished) {
   if (_autoDetectXhr) {
     _autoDetectXhr.abort();
     _autoDetectXhr = null;
@@ -248,9 +253,7 @@ function serverAutoDetect(filename, folderGroupPair, $select, $autoDetectIndicat
   _autoDetectXhr = $.ajax({
     url: '?mod=plugin_reuser&do=autoDetectReuse',
     method: 'GET',
-    data: folderGroupPair
-      ? { filename: filename, folder: folderGroupPair }
-      : { filename: filename },
+    data: { filename: filename, folder: folderGroupPair },
     dataType: 'json',
     success: function(data) {
       const results = Array.isArray(data)
@@ -287,9 +290,12 @@ function serverAutoDetect(filename, folderGroupPair, $select, $autoDetectIndicat
     },
     error: function(xhr, status, error) {
     },
-    complete: function() {
+    complete: function(xhr, status) {
       _autoDetectXhr = null;
       $autoDetectIndicator.hide();
+      if (status !== 'abort') {
+        onFinished();
+      }
     }
   });
 }
@@ -320,6 +326,14 @@ function runAutoDetect(groupIndex) {
   if ($select.length === 0) {
     return;
   }
+  // Detect once per file and upload list, so a later manual choice is kept
+  // when the modal or tab is shown again.
+  if ($select.data('autoDetectedFor') === filename) {
+    return;
+  }
+  const markDetected = function () {
+    $select.data('autoDetectedFor', filename);
+  };
 
   const $folderSelect = $(`#{{ reuseFolderSelectorName }}${groupIndex}`);
   const folderGroupPair = $folderSelect.length > 0 && !$folderSelect.prop('disabled')
@@ -327,25 +341,22 @@ function runAutoDetect(groupIndex) {
     : '';
 
   const localMatches = clientSideAutoDetect(filename, groupIndex);
-  if (localMatches.length === 1) {
-    $select.val(localMatches);
+  if (localMatches.length > 0) {
+    $select.val([localMatches[0]]);
     $select.trigger('change');
+    if (localMatches.length > 1) {
+      serverNarrowReuse(localMatches, $select, $autoDetectIndicator, markDetected);
+    } else {
+      markDetected();
+    }
     return;
   }
-  if (localMatches.length > 1) {
-    const statusSpecific = reuserSearchStatuses && reuserSearchStatuses.length > 0 && reuserSearchStatuses.length < 4;
-    if (statusSpecific) {
-      $select.val([localMatches[0]]);
-      $select.trigger('change');
-      return;
-    }
-    $select.val(localMatches);
-    $select.trigger('change');
-    serverNarrowReuse(localMatches, $select, $autoDetectIndicator);
+  if (!folderGroupPair) {
+    markDetected();
     return;
   }
 
-  serverAutoDetect(filename, folderGroupPair, $select, $autoDetectIndicator);
+  serverAutoDetect(filename, folderGroupPair, $select, $autoDetectIndicator, markDetected);
 }
 
 function toggleDisabled() {

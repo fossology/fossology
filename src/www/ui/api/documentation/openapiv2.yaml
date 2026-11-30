@@ -6198,7 +6198,7 @@ components:
           description: The UploadID(s) to reuse. Single integer or array of integers.
         reuseGroup:
           type: string
-          description: The group of the reused upload.
+          description: The group of the reused upload
         reuseMain:
           type: boolean
           description: Copy the main license from reused package?
@@ -6665,6 +6665,7 @@ components:
             - password
             - dropdown
             - boolean
+            - checklist
         label:
           description: field label
           type: string
@@ -6675,7 +6676,7 @@ components:
           description: group order of the field
           type: integer
         optionValue:
-          description: If type is 'dropdown', provide options in format op1{val1}|op2{val2}|...
+          description: If type is 'dropdown' or 'checklist', provide options in format op1{val1}|op2{val2}|...
           type: string
     Group:
       description: Group object

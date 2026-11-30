@@ -5,9 +5,10 @@
  SPDX-License-Identifier: GPL-2.0-only
 */
 
-namespace Fossology\Reuse;
+namespace Fossology\Reuser;
 
 use Fossology\Lib\Dao\ClearingDao;
+use Fossology\Lib\Data\UploadStatus;
 use Fossology\Lib\Db\DbManager;
 
 /**
@@ -41,8 +42,7 @@ class ReuseAutoDetect
       $prerelease = preg_match('/[-_](?:alpha|beta|rc|pre|patch|p)\d*$/i', $nameWithoutExt) ? 1 : 0;
       return ['baseName' => $baseName, 'versionParts' => $versionParts, 'prerelease' => $prerelease];
     }
-    $parts = explode('-', $nameWithoutExt);
-    return ['baseName' => $parts[0], 'versionParts' => null, 'prerelease' => 0];
+    return ['baseName' => $nameWithoutExt, 'versionParts' => null, 'prerelease' => 0];
   }
 
   /**
@@ -235,7 +235,7 @@ class ReuseAutoDetect
    * @brief Restrict candidate pairs to uploads owned by $currentUserId in
    *        a group the user can access
    *
-   * Mirrors the eligibility rule enforced in primarySearchFromPlugin(): the
+   * Same eligibility rule as the folder search in the UI plugin: the
    * upload must have been uploaded by $currentUserId, and the requested
    * group must be a real upload_clearing group for that upload for which
    * $currentUserId has group membership with group_perm >= 1. This
@@ -253,23 +253,19 @@ class ReuseAutoDetect
     }
 
     $uploadIds = array_values(array_unique(array_map(function ($pair) {
-      return $pair['uploadId'];
+      return intval($pair['uploadId']);
     }, $pairs)));
 
-    $placeholders = [];
-    for ($i = 0; $i < count($uploadIds); $i++) {
-      $placeholders[] = '$' . ($i + 2);
-    }
     $stmtName = __METHOD__;
     $dbManager->prepare($stmtName,
       "SELECT DISTINCT u.upload_pk, uc.group_fk
        FROM upload u
        JOIN upload_clearing uc ON uc.upload_fk = u.upload_pk
        WHERE u.user_fk = $1
-         AND u.upload_pk IN (" . implode(',', $placeholders) . ")
+         AND u.upload_pk = ANY($2::int[])
          AND EXISTS (SELECT 1 FROM group_user_member gum
                      WHERE gum.group_fk = uc.group_fk AND gum.user_fk = $1 AND gum.group_perm >= 1)");
-    $params = array_merge([$currentUserId], $uploadIds);
+    $params = [$currentUserId, '{' . implode(',', $uploadIds) . '}'];
     $res = $dbManager->execute($stmtName, $params);
     $eligibleKeys = [];
     while ($row = $dbManager->fetchArray($res)) {
@@ -298,6 +294,7 @@ class ReuseAutoDetect
    */
   public static function isStatusSpecific($statusIds)
   {
-    return !empty($statusIds) && count($statusIds) < 4;
+    return !empty($statusIds)
+      && count($statusIds) < count((new UploadStatus())->getMap());
   }
 }

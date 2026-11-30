@@ -5,7 +5,7 @@
  SPDX-License-Identifier: GPL-2.0-only
 */
 
-namespace Fossology\Reuse;
+namespace Fossology\Reuser;
 
 use Fossology\Lib\Dao\ClearingDao;
 use Fossology\Lib\Db\DbManager;
@@ -160,7 +160,7 @@ class ReuseAutoDetectTest extends \PHPUnit\Framework\TestCase
   public function testParseDashedNameWithoutVersion()
   {
     $parsed = ReuseAutoDetect::parsePackageName('foo-lib.tar.gz');
-    assertThat($parsed['baseName'], is('foo'));
+    assertThat($parsed['baseName'], is('foo-lib'));
     assertThat($parsed['versionParts'], is(nullValue()));
   }
 
@@ -546,6 +546,18 @@ class ReuseAutoDetectTest extends \PHPUnit\Framework\TestCase
       ['uploadId' => 101, 'groupId' => 999],
     ], 1, $this->dbManager);
     assertThat($result, is(array(['uploadId' => 101, 'groupId' => 601])));
+  }
+
+  public function testFilterEligibleVaryingCandidateCount()
+  {
+    $this->seedEligibilityData();
+    ReuseAutoDetect::filterEligibleCandidates([
+      ['uploadId' => 101, 'groupId' => 601],
+      ['uploadId' => 102, 'groupId' => 601],
+    ], 1, $this->dbManager);
+    $result = ReuseAutoDetect::filterEligibleCandidates(
+      [['uploadId' => 101, 'groupId' => 602]], 1, $this->dbManager);
+    assertThat($result, is(array(['uploadId' => 101, 'groupId' => 602])));
   }
 
   public function testFilterEligiblePreservesOrderAndDuplicates()

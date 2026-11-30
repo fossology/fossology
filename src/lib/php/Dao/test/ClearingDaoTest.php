@@ -691,4 +691,12 @@ class ClearingDaoTest extends \PHPUnit\Framework\TestCase
     $coverage = $this->clearingDao->getClearingCoverage([101, 101], $this->groupId);
     assertThat($coverage[101], is(array('total' => 1, 'cleared' => 1)));
   }
+
+  public function testGetClearingCoverageVaryingUploadCount()
+  {
+    $this->insertLicenseFinding(1, 401, 201);
+    $this->clearingDao->getClearingCoverage([101, 102], $this->groupId);
+    $coverage = $this->clearingDao->getClearingCoverage([101], $this->groupId);
+    assertThat($coverage[101], is(array('total' => 1, 'cleared' => 0)));
+  }
 }
