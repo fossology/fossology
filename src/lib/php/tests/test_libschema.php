@@ -198,18 +198,6 @@ class test_libschema extends \PHPUnit\Framework\TestCase
       WHERE conrelid = 'license_candidate'::regclass
         AND conname = 'license_candidate_test_pk'"));
 
-    $this->dbManager->queryOnce('ALTER TABLE license_candidate ADD COLUMN custom_note text');
-    $this->dbManager->queryOnce(
-      "UPDATE license_candidate SET custom_note = 'keep me' WHERE rf_pk = 10"
-    );
-    $current = $this->libschema->getCurrSchema();
-    $this->assertArrayHasKey('custom_note', $current['TABLE']['license_candidate']);
-    $this->libschema->dropColumnsFromTable(array('custom_note'), 'license_candidate');
-    $this->assertSame(
-      array(array('custom_note' => 'keep me')),
-      $this->queryRows('SELECT custom_note FROM license_candidate WHERE rf_pk = 10')
-    );
-
     $this->schema['TABLE']['license_candidate']['review_number'] =
       $this->column('license_candidate', 'review_number', 'int4');
     $this->schema['TABLE']['schema_plain']['status'] =
@@ -291,5 +279,61 @@ class test_libschema extends \PHPUnit\Framework\TestCase
     $this->libschema->getCurrSchema();
     $this->libschema->applyTables();
     $this->assertSame(1, $this->droppedCount('schema_plain'));
+  }
+
+  public function testStaleLocalColumnIsDroppedFromInheritedTable()
+  {
+    $this->initializeSchema();
+    $this->dbManager->queryOnce(
+      "INSERT INTO license_candidate (rf_pk, rf_shortname, group_fk, rf_user_fk_created)
+       VALUES (10, 'candidate', 4, 7)"
+    );
+    $this->dbManager->queryOnce(
+      'ALTER TABLE license_candidate ADD CONSTRAINT license_candidate_test_pk PRIMARY KEY (rf_pk)'
+    );
+    $before = $this->attributes('license_candidate');
+    $parentBefore = $this->attributes('license_ref');
+    $this->assertSame(0, $this->droppedCount('license_candidate'));
+
+    $this->dbManager->queryOnce('ALTER TABLE license_candidate ADD COLUMN custom_note text');
+    $this->dbManager->queryOnce(
+      "UPDATE license_candidate SET custom_note = 'obsolete' WHERE rf_pk = 10"
+    );
+    $current = $this->libschema->getCurrSchema();
+    $columns = $current['TABLE']['license_candidate'];
+    $this->assertArrayHasKey('custom_note', $columns);
+    $this->assertArrayNotHasKey('custom_note', $this->schema['TABLE']['license_candidate']);
+    $this->assertArrayNotHasKey('rf_pk', $columns);
+    $this->assertArrayNotHasKey('rf_shortname', $columns);
+
+    // Use the same discovered columns as applySchema() does for removal.
+    $this->libschema->dropColumnsFromTable(array_keys($columns), 'license_candidate');
+    $current = $this->libschema->getCurrSchema();
+    $this->assertArrayNotHasKey('custom_note', $current['TABLE']['license_candidate']);
+    $after = $this->attributes('license_candidate');
+    $liveColumns = array_values(array_filter($after, function ($row) {
+      return $row['attisdropped'] === 'f';
+    }));
+    $this->assertSame($before, $liveColumns);
+    $this->assertSame($parentBefore, $this->attributes('license_ref'));
+    $this->assertSame(1, $this->droppedCount('license_candidate'));
+
+    $this->libschema->applyTables(true);
+    $current = $this->libschema->getCurrSchema();
+    $this->libschema->dropColumnsFromTable(
+      array_keys($current['TABLE']['license_candidate']), 'license_candidate'
+    );
+    $this->assertSame($after, $this->attributes('license_candidate'));
+    $this->assertSame($parentBefore, $this->attributes('license_ref'));
+    $this->assertSame(1, $this->droppedCount('license_candidate'));
+    $this->assertSame(
+      array(array('rf_pk' => '10', 'rf_shortname' => 'candidate',
+        'group_fk' => '4', 'rf_user_fk_created' => '7')),
+      $this->queryRows('SELECT rf_pk, rf_shortname, group_fk, rf_user_fk_created
+        FROM license_candidate WHERE rf_pk = 10')
+    );
+    $this->assertCount(1, $this->queryRows("SELECT conname FROM pg_constraint
+      WHERE conrelid = 'license_candidate'::regclass
+        AND conname = 'license_candidate_test_pk'"));
   }
 }

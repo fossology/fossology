@@ -567,8 +567,7 @@ class fo_libschema
    */
   function dropColumnsFromTable($columns, $table)
   {
-    if (empty($table) || empty($this->schema['TABLE'][$table]) ||
-        !empty($this->schema['INHERITS'][$table])) {
+    if (empty($table) || empty($this->schema['TABLE'][$table])) {
       return;
     }
     foreach ($columns as $column) {
