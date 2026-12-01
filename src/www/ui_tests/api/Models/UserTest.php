@@ -125,6 +125,28 @@ class UserTest extends TestCase
   }
 
   /**
+   * @test
+   * -# V2 user serialization should keep a missing default group as
+   *    null instead of throwing.
+   * -# V1 should continue to expose the original numeric group id.
+   */
+  public function testMissingDefaultGroupInV2Response()
+  {
+    $this->userDao->shouldReceive('getGroupNameByIdOrNull')
+      ->withArgs([5])
+      ->andReturn(null);
+
+    $user = new User(2, 'fossy', 'super user', 'fossy@localhost',
+      PLUGIN_DB_ADMIN, 2, true, 'nomos', 5);
+
+    $this->assertSame(
+      null,
+      $user->getArray(ApiVersion::V2)['defaultGroup']
+    );
+    $this->assertSame(5, $user->getArray(ApiVersion::V1)['defaultGroup']);
+  }
+
+  /**
    * @param $version version to test
    * @return void
    * -# Test the data format returned by User::getArray($version) model
@@ -198,7 +220,7 @@ class UserTest extends TestCase
     $actualCurrentUserV1 = new User(2, 'fossy', 'super user', 'fossy@localhost',
       PLUGIN_DB_ADMIN, 2, true, "bucket,copyright,nomos,ojo", 0);
 
-    $this->userDao->shouldReceive('getGroupNameById')->withArgs([0])->andReturn("fossy");
+    $this->userDao->shouldReceive('getGroupNameByIdOrNull')->withArgs([0])->andReturn("fossy");
 
     $actualCurrentUserV2 = new User(2, 'fossy', 'super user', 'fossy@localhost',
       PLUGIN_DB_ADMIN, 2, true, "bucket,copyright,nomos,ojo", "fossy");
