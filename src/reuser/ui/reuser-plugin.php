@@ -16,8 +16,12 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Fossology\Lib\Util\OsselotLookupHelper;
+use Monolog\Handler\BrowserConsoleHandler;
+use Monolog\Handler\NullHandler;
+use Monolog\Logger;
 
 include_once(__DIR__ . "/../agent/version.php");
+require_once(__DIR__ . "/ReuseAutoDetect.php");
 
 /**
  * @class ReuserPlugin
@@ -30,6 +34,7 @@ class ReuserPlugin extends DefaultPlugin
   const REUSE_FOLDER_SELECTOR_NAME = 'reuseFolderSelectorName'; ///< Reuse upload folder element name
   const UPLOAD_TO_REUSE_SELECTOR_NAME = 'uploadToReuse';  ///< Upload to reuse HTML element name
   const FOLDER_PARAMETER_NAME = 'folder';   ///< Folder parameter HTML element name
+  const AUTO_DETECT_LIMIT = 4;              ///< Max uploads suggested by auto-detection
 
   /**
    * Extract package name from filename
@@ -70,21 +75,13 @@ class ReuserPlugin extends DefaultPlugin
 
   /**
    * @brief Get all uploads accessible to current user
-   * @return array Key as upload id
+   * @return array[] List of structured upload entries
    */
   function getAllUploads()
   {
     $trustGroupId = Auth::getGroupId();
     $folderUploads = $this->folderDao->getAllUploadsForGroup($trustGroupId);
-    $uploadsById = array();
-    foreach ($folderUploads as $uploadProgress) {
-      $key = $uploadProgress->getId();
-      $display = $uploadProgress->getFilename() . _(" from ")
-            . Convert2BrowserTime(date("Y-m-d H:i:s", $uploadProgress->getTimestamp()))
-            . ' (' . $uploadProgress->getStatusString() . ')';
-      $uploadsById[$key] = $display;
-    }
-    return $uploadsById;
+    return $this->buildStructuredUploads($folderUploads, $trustGroupId);
   }
 
   /**
@@ -96,11 +93,20 @@ class ReuserPlugin extends DefaultPlugin
     $this->folderDao->ensureTopLevelFolder();
     $ajax = $request->get('do');
 
+    // Every branch below returns JSON (or a plain-text error), never HTML.
+    // The DI bootstrap unconditionally attaches a BrowserConsoleHandler that
+    // appends a <script> debug dump to the response body on shutdown, which
+    // would corrupt the JSON payload; suppress it the same way ui-download.php
+    // does for its binary responses.
+    $logger = $GLOBALS['container']->get('logger');
+    $logger->pushHandler(new NullHandler(Logger::DEBUG));
+    BrowserConsoleHandler::resetStatic();
+
     if ($ajax === 'getUploads') {
         list($fid, $tgid) = $this->getFolderIdAndTrustGroup($request->get(self::FOLDER_PARAMETER_NAME, ''));
         $uploads = (empty($fid) || empty($tgid))
             ? $this->getAllUploads()
-            : $this->prepareFolderUploads($fid, $tgid);
+            : $this->prepareFolderUploads($fid, $tgid, $this->isAutoDetectEnabled());
         return new JsonResponse($uploads, JsonResponse::HTTP_OK);
     }
 
@@ -126,6 +132,28 @@ class ReuserPlugin extends DefaultPlugin
 
         $packageName = $this->extractPackageNameFromFilename($filename);
         return new JsonResponse(['packageName' => $packageName], JsonResponse::HTTP_OK);
+    }
+
+    if ($ajax === 'autoDetectReuse') {
+      $candidatesParam = trim($request->get('candidates', ''));
+      if (!empty($candidatesParam)) {
+        try {
+          return new JsonResponse($this->narrowCandidates($candidatesParam), JsonResponse::HTTP_OK);
+        } catch (\Exception $e) {
+          return new JsonResponse([], JsonResponse::HTTP_OK);
+        }
+      }
+      $filename = trim($request->get('filename', ''));
+      if ($filename === '') {
+        return new JsonResponse([], JsonResponse::HTTP_OK);
+      }
+      $folderGroupPair = trim($request->get(self::FOLDER_PARAMETER_NAME, ''));
+      try {
+        $result = $this->autoDetectReuseFromFilename($filename, $folderGroupPair);
+        return new JsonResponse($result, JsonResponse::HTTP_OK);
+      } catch (\Exception $e) {
+        return new JsonResponse([], JsonResponse::HTTP_OK);
+      }
     }
 
     return new Response('called without valid method', Response::HTTP_METHOD_NOT_ALLOWED);
@@ -198,9 +226,29 @@ class ReuserPlugin extends DefaultPlugin
     $vars['folderParameterName'] = self::FOLDER_PARAMETER_NAME;
     $vars['uploadToReuseSelectorName'] = self::UPLOAD_TO_REUSE_SELECTOR_NAME;
     $vars['osselotAvailable']           = $osselotAvailable;
+    $vars['autoDetectEnabled'] = $this->isAutoDetectEnabled();
+    $statusFilter = $SysConf['SYSCONFIG']['ReuserSearchStatus'] ?? '3';
+    $statusIds = array_values(array_map('intval', array_filter(explode(',', $statusFilter))));
+    $vars['reuserSearchStatusesJson'] = json_encode($statusIds);
+    $vars['reuserStatusSpecific'] = ReuseAutoDetect::isStatusSpecific($statusIds);
+    $vars['reuserAutoDetectLimit'] = self::AUTO_DETECT_LIMIT;
+    $vars['reuserCurrentUserId'] = Auth::getUserId();
 
     $renderer = $this->getObject('twig.environment');
     return $renderer->load('agent_reuser.js.twig')->render($vars);
+  }
+
+  /**
+   * @brief Check if auto-detection of the reuse upload is enabled
+   * @return bool
+   */
+  private function isAutoDetectEnabled()
+  {
+    global $SysConf;
+    return filter_var(
+      $SysConf['SYSCONFIG']['ReuserAutoDetect'] ?? 'true',
+      FILTER_VALIDATE_BOOLEAN
+    );
   }
 
   /**
@@ -216,28 +264,238 @@ class ReuserPlugin extends DefaultPlugin
   /**
    * @brief For a given folder id, collect all uploads
    *
-   * Creates an array of uploads with `<upload_id,group_id>` as the key and
-   * `<upload_name> from <Y-m-d H:i> (<status>)` as value.
+   * Creates a structured list of uploads with upload id, group id, filename,
+   * timestamp, status id and display string.
    * @param int $folderId
    * @param int $trustGroupId
-   * @return UploadProgress[]
+   * @param bool $withAutoDetectInfo Also load uploader and most recent
+   *        clearing time, which are only needed to rank reuse candidates
+   * @return array[]
    */
-  protected function prepareFolderUploads($folderId, $trustGroupId=null)
+  protected function prepareFolderUploads($folderId, $trustGroupId=null, $withAutoDetectInfo=false)
   {
     if (empty($trustGroupId)) {
       $trustGroupId = Auth::getGroupId();
     }
     $folderUploads = $this->folderDao->getFolderUploads($folderId, $trustGroupId);
 
-    $uploadsById = array();
-    foreach ($folderUploads as $uploadProgress) {
-      $key = $uploadProgress->getId().','.$uploadProgress->getGroupId();
-      $display = $uploadProgress->getFilename() . _(" from ")
-               . Convert2BrowserTime(date("Y-m-d H:i:s",$uploadProgress->getTimestamp()))
-               . ' ('. $uploadProgress->getStatusString() . ')';
-      $uploadsById[$key] = $display;
+    return $this->buildStructuredUploads($folderUploads, $trustGroupId, $withAutoDetectInfo);
+  }
+
+  /**
+   * @brief Build a structured upload list
+   * @param UploadProgress[] $uploadProgresses
+   * @param int $groupId Group to scope clearing decisions to
+   * @param bool $withAutoDetectInfo Fill 'userId' and 'clearedAt'; left at
+   *        0 and null otherwise to keep plain listings cheap
+   * @return array[] List of ['uploadId','groupId','userId','filename',
+   *                          'timestamp','statusId','clearedAt','display']
+   */
+  private function buildStructuredUploads($uploadProgresses, $groupId, $withAutoDetectInfo=false)
+  {
+    $uploads = array();
+    $uploadIds = array();
+    foreach ($uploadProgresses as $uploadProgress) {
+      $uploadIds[] = intval($uploadProgress->getId());
+      $uploads[] = array(
+        'uploadId' => $uploadProgress->getId(),
+        'groupId' => $uploadProgress->getGroupId(),
+        'userId' => 0,
+        'filename' => $uploadProgress->getFilename(),
+        'timestamp' => date("Y-m-d H:i:s", $uploadProgress->getTimestamp()),
+        'statusId' => $uploadProgress->getStatusId(),
+        'clearedAt' => null,
+        'display' => $uploadProgress->getFilename() . _(" from ")
+          . Convert2BrowserTime(date("Y-m-d H:i:s", $uploadProgress->getTimestamp()))
+          . ' (' . $uploadProgress->getStatusString() . ')'
+      );
     }
-    return $uploadsById;
+    if (empty($uploadIds) || !$withAutoDetectInfo) {
+      return $uploads;
+    }
+
+    $uploadIdArray = '{' . implode(',', $uploadIds) . '}';
+
+    $dbManager = $GLOBALS['container']->get('db.manager');
+    $stmtUser = __METHOD__ . '.uploader';
+    $dbManager->prepare($stmtUser,
+      "SELECT upload_pk, user_fk
+       FROM upload
+       WHERE upload_pk = ANY($1::int[])");
+    $res = $dbManager->execute($stmtUser, [$uploadIdArray]);
+    $userIdByUpload = array();
+    while ($row = $dbManager->fetchArray($res)) {
+      $userIdByUpload[intval($row['upload_pk'])] = intval($row['user_fk']);
+    }
+    $dbManager->freeResult($res);
+
+    $stmtName = __METHOD__ . '.lastCleared';
+    $dbManager->prepare($stmtName,
+      "SELECT ut.upload_fk, MAX(cd.date_added) AS last_cleared
+       FROM clearing_decision cd
+       JOIN uploadtree ut ON ut.uploadtree_pk = cd.uploadtree_fk
+       WHERE ut.upload_fk = ANY($1::int[])
+         AND cd.group_fk = $2
+       GROUP BY ut.upload_fk");
+    $res = $dbManager->execute($stmtName, [$uploadIdArray, $groupId]);
+    $clearedById = array();
+    while ($row = $dbManager->fetchArray($res)) {
+      $clearedById[intval($row['upload_fk'])] =
+        date("Y-m-d H:i:s", strtotime($row['last_cleared']));
+    }
+    $dbManager->freeResult($res);
+
+    foreach ($uploads as &$entry) {
+      if (array_key_exists($entry['uploadId'], $clearedById)) {
+        $entry['clearedAt'] = $clearedById[$entry['uploadId']];
+      }
+      if (array_key_exists($entry['uploadId'], $userIdByUpload)) {
+        $entry['userId'] = $userIdByUpload[$entry['uploadId']];
+      }
+    }
+    unset($entry);
+    return $uploads;
+  }
+
+  /**
+   * @brief Narrow a client-provided candidate list to a single upload
+   *
+   * The candidate pairs come from the client's local ranking and are not
+   * trusted as-is: only pairs whose upload is owned by the current user
+   * and whose group is one the current user can access are considered.
+   * @param string $candidatesParam "uploadId,groupId;uploadId,groupId;..."
+   * @return array[] Single result ['uploadId'=>int,'groupId'=>int] or []
+   */
+  private function narrowCandidates($candidatesParam)
+  {
+    $pairs = [];
+    foreach (explode(';', $candidatesParam) as $pairStr) {
+      $parts = explode(',', trim($pairStr));
+      if (count($parts) === 2 && is_numeric($parts[0]) && is_numeric($parts[1])) {
+        $pairs[] = ['uploadId' => intval($parts[0]), 'groupId' => intval($parts[1])];
+      }
+    }
+    if (empty($pairs)) {
+      return [];
+    }
+    $dbManager = $GLOBALS['container']->get('db.manager');
+    $eligiblePairs = ReuseAutoDetect::filterEligibleCandidates($pairs, Auth::getUserId(), $dbManager);
+    if (empty($eligiblePairs)) {
+      return [];
+    }
+    $clearingDao = $GLOBALS['container']->get('dao.clearing');
+    $winner = ReuseAutoDetect::selectWinnerByClearing($eligiblePairs, $clearingDao);
+    if ($winner === null) {
+      return [];
+    }
+    return [['uploadId' => $winner['uploadId'], 'groupId' => $winner['groupId']]];
+  }
+
+  /**
+   * @brief Auto-detect best reuse upload for a given filename in a folder
+   *
+   * Eligibility: uploads uploaded by the current user in the given folder.
+   * When a specific upload status filter is configured, the single best
+   * match (nearest version, then date) is selected. Without a status
+   * filter the top candidates are evaluated by clearing decisions: first
+   * fully cleared, then highest cleared percentage, finally the best by
+   * version/date.
+   * @param string $filename
+   * @param string $folderGroupPair "folderId,trustGroupId" pair of the
+   *        folder to search
+   * @return array[] Single result ['uploadId'=>int,'groupId'=>int,'display'=>string]
+   *                 or []
+   */
+  private function autoDetectReuseFromFilename($filename, $folderGroupPair)
+  {
+    global $SysConf;
+
+    if (!$this->isAutoDetectEnabled()) {
+      return [];
+    }
+
+    $statusFilter = $SysConf['SYSCONFIG']['ReuserSearchStatus'] ?? '3';
+    $statusIds = array_map('intval', array_filter(explode(',', $statusFilter)));
+    $limit = ReuseAutoDetect::isStatusSpecific($statusIds) ? 1 : self::AUTO_DETECT_LIMIT;
+
+    $parsed = ReuseAutoDetect::parsePackageName($filename);
+    $basePackageName = $parsed['baseName'];
+    if (empty($basePackageName)) {
+      return [];
+    }
+
+    list($folderId, $trustGroupId) = $this->getFolderIdAndTrustGroup($folderGroupPair);
+    if (empty($folderId) || empty($trustGroupId)) {
+      return [];
+    }
+    return $this->autoDetectInFolder($folderId, $trustGroupId, $basePackageName,
+      $parsed['versionParts'], $statusIds, $limit);
+  }
+
+  /**
+   * @brief Auto-detect reuse uploads restricted to a single folder
+   * @param int $folderId
+   * @param int $trustGroupId
+   * @param string $basePackageName
+   * @param int[]|null $requestedVersionParts
+   * @param int[] $statusIds Upload clearing status IDs to filter; empty for all
+   * @param int $limit Number of candidates (1 when status filter set)
+   * @return array[] Single result ['uploadId'=>int,'groupId'=>int,'display'=>string]
+   *                 or []
+   */
+  private function autoDetectInFolder($folderId, $trustGroupId, $basePackageName, $requestedVersionParts, $statusIds, $limit)
+  {
+    $uploaderUserId = Auth::getUserId();
+    $folderUploads = $this->prepareFolderUploads($folderId, $trustGroupId, true);
+    if (empty($folderUploads)) {
+      return [];
+    }
+
+    $candidates = [];
+    foreach ($folderUploads as $item) {
+      if ($uploaderUserId > 0 && intval($item['userId']) !== $uploaderUserId) {
+        continue;
+      }
+      $parsed = ReuseAutoDetect::parsePackageName($item['filename']);
+      if (strcasecmp($parsed['baseName'], $basePackageName) !== 0) {
+        continue;
+      }
+      if (!empty($statusIds) && !in_array($item['statusId'], $statusIds)) {
+        continue;
+      }
+      $candidates[] = [
+        'uploadId' => $item['uploadId'],
+        'groupId' => $item['groupId'],
+        'statusId' => $item['statusId'],
+        'versionParts' => $parsed['versionParts'],
+        'prerelease' => $parsed['prerelease'],
+        'clearedAt' => $item['clearedAt'],
+        'timestamp' => strtotime($item['timestamp']),
+        'display' => $item['display']
+      ];
+    }
+    if (empty($candidates)) {
+      return [];
+    }
+
+    ReuseAutoDetect::rankCandidates($candidates, $requestedVersionParts);
+    $candidates = array_slice($candidates, 0, $limit);
+    if ($limit > 1) {
+      $clearingDao = $GLOBALS['container']->get('dao.clearing');
+      $winner = ReuseAutoDetect::selectWinnerByClearing($candidates, $clearingDao);
+      if ($winner === null) {
+        return [];
+      }
+      $candidates = [$winner];
+    }
+
+    return array_map(function ($candidate) {
+      return [
+        'uploadId' => $candidate['uploadId'],
+        'groupId' => $candidate['groupId'],
+        'display' => $candidate['display']
+      ];
+    }, $candidates);
   }
 }
 

@@ -4,6 +4,234 @@
 -->
 # Changelog of FOSSology
 
+### 4.8.0-rc1 (Nov 30th 2026)
+
+This release [4.8.0-rc1](https://github.com/fossology/fossology/releases/tag/4.8.0-rc1)
+includes important fixes to
+[4.7.3](https://github.com/fossology/fossology/releases/tag/4.7.3)
+and introduces several fixes & enhancements to FOSSology, including:
+
+* SBOM Enhancements
+  - Added CycloneDX 1.7 export support.
+  - Introduced CycloneDX JSON report import.
+  - Added per-upload CycloneDX configuration and user default settings.
+
+* Dependency Scanning
+  - Extended dependency scanning support for PHP, Maven, Go, GitHub, and Debian.
+
+* License Detection & Analysis
+  - Added new license footprints to Nomos, including FSFULLRWD.
+  - Introduced MONK-like agent 'KOTOBA' for bulk custom phrase scanning.
+  - Updated license types across all FOSSology licenses.
+
+* Component Reuse & Comparison
+  - Added automatic component selection for reuse.
+  - Migrated the Reuser agent from PHP to C++.
+  - Introduced file-level diff view for reuse uploads.
+  - Added support for comparing multiple components.
+
+* Infrastructure
+  - Added Ubuntu 26.04 (Resolute Raccoon) support.
+
+#### Credits to contributors for 4.8.0-rc1
+
+From the GIT commit history, we have the following contributors since
+[4.7.3](https://github.com/fossology/fossology/releases/tag/4.7.3):
+
+```
+> Aditya30ag <adityaagrwal3005@gmail.com>
+> Ajay kumar T A <ajay12942@gmail.com>/
+> Ananya Singh <ananya.singh@siemens-healthineers.com>
+> ankit kumar <ankits.kumar.cg@gmail.com>
+> Apeksha-22 <morenaapekshajain2209@gmail.com>
+> ayxsh_shxrma <ayushmaan.sharma911@gmail.com>
+> bhuvan-somisetty <somisettybhuvan5@gmail.com>
+> console-log-life <morenaapekshajain2209@gmail.com>
+> darshan <darshanwagh2025@gmail.com>
+> Dearsh Oberoi <oberoidearsh@gmail.com>
+> Dietmar Helmut Leher <helmut.leher.ext@vaillant-group.com>
+> dineshr93 <dineshr93@gmail.com>
+> George Jacob Alexander <george.j.alexander77@gmail.com>
+> harshitg927 <gandhiharshit716@gmail.com>
+> Harshit Gandhi <gandhiharshit716@gmail.com>
+> harshit kudhial <harshitkudhial@gmail.com>
+> its-sushant <sushant.kumar@siemens-healthineers.com>
+> Jah-yee <166608075+Jah-yee@users.noreply.github.com>
+> Karn Ashutosh  Singh <karns7844@gmail.com>
+> Kaushlendra Pratap <kaushlendra-pratap.singh@siemens.com>
+> Krrish Biswas <krrishbiswas175@gmail.com>
+> Mandar Joshi <mandarjoshi1045@gmail.com>
+> Rajat Aggarwal <rajataggarwal9646@gmail.com>
+> Rajay Singh <rajaysingh2007@gmail.com>
+> Saksham Mishra <sakshammishra112@gmail.com>
+> Shaheem Azmal M MD <shaheem.azmal@gmail.com>
+> Shatakshi Tiwari <shatakshi.tiwari@siemens.com>
+> Shubham Padkonde <shubhampadkonde12@gmail.com>
+> SooryanshSingh <sooryanshsingh56@gmail.com>
+> Sushant Kumar <sushant.kumar@siemens-healthineers.com>
+> tanmaysachann <tanmaysachan0005@gmail.com>
+> Tiyasa Kundu <tiyasakundu20@gmail.com>
+> Vishakha7-Kumari <singhdaisy669@gmail.com>
+> Vishal <vishal08456@gmail.com>
+> vivs24307-maker <vivs24307@gmail.com>
+```
+#### Features
+
+* `9a1600a67` feat(reuser): auto select component for reuse
+* `e4e7686ba` feat(ubuntu): support Ubuntu Resolute Raccoon 26.04 for fossology
+* `5610099e1` feat(dependency_scan): add PHP, Maven, Go, GitHub, and Debian dependency support
+* `8c5a4cc9a` feat(cyclonedx): implement per-upload configuration and UI settings
+* `9d02b69a3` feat(reportImport): add CycloneDX JSON import support
+* `03fe841a5` feat(nomos): add footprints for FSFULLRWD
+* `ffcb3501a` feat(tree-view): add new indication for WIP state and fix feildset
+* `b50d0a3ac` feat(api): add OpenAPI v2 GET /maintenance endpoint
+* `e804f792f` feat(kotoba): change data model to accept license text
+* `95ab70599` feat(cyclonedx): support 1.7 export and license deduplication
+* `1e48391d2` feat(api): add OpenAPI v2 endpoints for license compatibility rules
+* `98d79ad90` feat(api): add OpenAPI v2 endpoint to rename an existing group
+* `1be0f96af` feat(report): include assessment summary notes in report
+* `56366e336` feat(ci): adds Dashboard to workflow runs for license scan visibility
+* `89a973422` feat(packaging): add fossology-kotoba debian package
+* `b8ddb7192` feat(reuseCompare): add file diff view for reuse upload
+* `7b13c6f9d` feat(cyclonedx): add user default settings for CycloneDX export
+* `9a27acd55` feat(SWH): add aggregrated SWH view for sub folders
+* `3771f9b49` feat(licenseRef): update licensetypes for all the licenses in fossology
+* `c080312d5` feat: add SPDX3.0 report generation support
+* `7146e6456` feat(reuser): porting reuser from php to c++
+* `8b9b3238c` feat(agent): addition of MONK a like agent for bulk custom phrase scanning
+* `407ac2391` feat(maintagent): overhaul maintenance agent with improved internals
+* `a3595607a` feat(nomos): add new license footprints to Nomos agent
+* `3c54f7ca9` feat(REUSE): detect declared licenses from root LICENSE file
+* `a7a4911bf` feat(compare): add feature to compare multiple components
+
+#### Corrections
+
+* `c642ed733` fix(reuser): fix query errors and selection in auto-select
+* `e6f08c170` fix(license): preserve SPDX IDs when saving candidates
+* `f97518f80` fix(install): fix package install on Ubuntu 26.04
+* `638261530` fix(build): fix GCC 15 build errors on Ubuntu 26.04
+* `dc3ad4bdb` fix(tests): fix PHPUnit 10 test failures, deprecations and noisy output
+* `a4bed95e3` fix(ui): handle negative page and simplify limit check in search
+* `4409a6381` fix(ui): default search page limit when parameter is missing
+* `a7d4daf69` fix(softwareHeritage): correct ARS table name in AgentHasResults
+* `f9dec0782` fix(upload): make server upload whitelist fail closed
+* `c582d4085` fix(dependency_scan): harden tar extraction, unique package dirs, Go version escaping, SPDX crashes
+* `87f8fcb8f` fix(ununpack): detect cpio misreported as text by libmagic
+* `9acdbe2e0` fix(ununpack): escape ISO filenames before running isoinfo
+* `7cadfab31` test(adj2nest): verify nested set values and heartbeats in WalkTree
+* `96b15350e` fix(ununpack): 7z and Pdf encryption check
+* `ff69af432` fix(ununpack): bound pdftotext with timeout and memory limit
+* `1d75693e2` fix(reportImport): harden CycloneDX import and add unit tests
+* `791bc713f` fix(ui): avoid conflicting item and upload filters in search
+* `c9d909198` fix(admin): use current database name in admin dashboard metrics
+* `776c0d007` fix(pythondeps): pin pluggy below 1.7.0 to fix scancode import failure
+* `85fcb43e1` fix(api): enforce write permission on main license mutation endpoints
+* `1332f16fa` fix(api): respect disabled OSSelot setting in REST endpoints
+* `68afbe346` fix(ui): prevent folder size overcount from duplicate joins
+* `d2bbecd6e` fix(docs): add redirect stubs for moved doxygen pages
+* `4a83cec8f` fix(api): enforce write permission on copyright mutation endpoints
+* `0dc3293a6` fix(copyright): detect holder after punctuated copyright symbol
+* `96e3d4a06` fix(obligation): fix json key in obligation export
+* `3c6981119` fix(ui): keep the selected upload in the search dropdown
+* `b168175ee` fix(ui): keep search scoped to the current item
+* `7e8fba874` fix(api): return 403 when deleting a root folder via DELETE /folders/{id}
+* `adf1c2132` fix(license-admin): skip md5 for agent placeholder license texts
+* `60ff2c62d` fix(import): update active field in licensedb import
+* `d8c9616cf` fix(api): remove admin exception
+* `123c4b515` fix(api): validate upload tree item ownership
+* `3773dbb25` fix(api): fix response code for delete upload v2
+* `d89b3dc18` fix(api): resolve candidate licenses in item and main license reads
+* `32197b139` fix(cyclonedx): make 1.7 export pass schema validation
+* `406c3c785` fix(ui): fix copyright export filtering for nested folders
+* `ef9ebd53e` fix(folder): reject renaming a folder to an existing sibling name
+* `9109000d5` fix(copyright): skip reserved email domains instead of truncating them
+* `dd796221a` fix(copyright): detect (c) by <holder> statements without a year
+* `0e4e7e8f8` fix(nomos): resolve licence titles, version resolvers and title footprints
+* `78e5df8b4` fix(license-import): keep license type when the column is missing
+* `35cca02e6` fix(ui): ignore whitespace-only upload name in Edit Properties
+* `f613cdd76` fix(api): reject invalid calendar dates for token expiry
+* `93ee9c426` fix(api): use dynamic uploadtree table in upload download
+* `d5939be05` fix(import): add comments for linking and unlinking licenses and obligations
+* `ee8a50661` fix(reports): exclude removed bulk licenses from obligations
+* `ae7f349d5` fix(api): pass authenticated user id to folder access checks
+* `e4029c304` fix(api): check upload access for OSSelot import
+* `34cc5b368` test(api): replace deprecated strftime with date in helper tests
+* `01faba096` fix(copyright): detect bracketed years and exclude trailing MIT license text
+* `9376712d1` fix: correct typos in user-facing messages
+* `9d8c092ce` fix: restrict REG_EXCEPTION_COPY camelCase pattern to case-sensitive matching
+* `cca8cc2c1` fix(scandeps): accept null PyPI project URLs
+* `3dbc247c7` fix(api): correct api version passing for scheduling scan
+* `fe1f49c56` fix(m2m): configure a new oidc app for m2m
+* `930bd6564` fix(ui): compute unfiltered recordsTotal for compatibility rules table
+* `5237d7188` fix(api): add missing admin check in deleteObligation
+* `14b1016d7` fix(monk): stop bulk dropping files scanned under an earlier upload
+* `489614177` fix(api): enforce upload accessibility check in JobController::getJobs
+* `47e2581e2` fix(home): escape error_description param to prevent reflected XSS
+* `147fa63d8` fix(uploadPermission): check the target upload id, not just list emptiness
+* `7602ba286` fix(api): check the target group in getGroupMembers, not just any group
+* `c5a5b4917` fix(api): add spdx2csv and spdx3tv report formats and refactor dispatch
+* `5b1e33d32` fix(search): escape filename parameter to prevent SQL injection
+* `f73a5a1f7` fix(api): enforce folder access check in unlinkFolder endpoint
+* `a25a0f91b` refactor(bulkreuser): migrate bulk reuse from decider to reuser agent
+* `cd66614f9` fix(api): allow spaces in group name path parameters
+* `2fc59da2f` fix(wget/scheduler): address review comments for dependent-job failure display
+* `ba543ee27` fix(ui): accomodate access token data model change in UI
+* `283b5878c` fix(api): handle missing V2 query parameters in FolderController
+* `43a9f9c46` build(deps): update squizlabs/php_codesniffer from 3.7.1 to 3.13.6
+* `0d5684774` perf(copyright): remove redundant per-row exists query in CopyrightDao::updateTable()
+* `e270ff407` fix(nomos): detect name-only licence references and fix over-grants
+* `2b17487cd` fix(token): add timestamp to time fields in pat table to remove unusable token time window
+* `3fbad9b05` fix(reuser): initialize select2 on folder in schedule agents page
+* `cf2aa167d` fix(scheduler): fail dependent jobs when a prerequisite agent fails
+* `ed43ebb76` revert(report): remove report conf assessment notes changes
+* `c9bf40648` fix(licenseImport): prevent 500 on CSV group error and fix JSON import
+* `7501973b3` fix(ui): resolve HTML validation errors and improve accessibility in templates
+* `3f9e38df3` fix: harden shell command, SQL, and password-hashing handling
+* `fcdc8ee84` fix(multicompare): descend into archive wrapper directories
+* `0e6558f41` fix(scancode): replace check-then-create DDL with IF NOT EXISTS
+* `678672486` fix(scheduler): exclude in-flight jobs from DB poll via NOT IN
+* `b2cc41420` fix(scheduler): parametrize basic_checkout LIMIT from host max config
+* `4dc78ea72` fix(schema): add index on jobdepends.jdep_jq_fk
+* `4487c48ab` ci: restrict GITHUB_TOKEN permissions in all workflows
+* `0653b1c7e` fix(ui): update bootsrap classes
+* `4c3c73c8f` fix(report): keep report export job status current
+* `a8642625d` fix(security): remove eval and escape request URIs
+* `1569174c5` fix(security): remove eval and escape URI output
+* `9cfe360ea` fix(reuser): support multiple reuse upload selections in REST API
+* `c49ed14d6` fix(cyclonedx): implement remaining CycloneDX 1.4 fields
+* `4ad304b4e` fix(reuser): resolve review issues related to uploadtree table use notice to print
+* `15eca3318` fix(reuser): add getDecisionTypePriority for same pfile
+* `cb059a637` fix(ui): fix some redundancies and ui interaction updates
+* `f03f265a1` fix(kotoba): resolve dead autodecide rule, backwards SPDX lookup
+* `37b3be8e7` fix(nomos): fix M+ identifications and add test file
+* `adc9e88c5` fix(scanoss): prevent segfault when running from scheduler
+* `3c75c1333` fix(nomos): fix GPL false positive in x86-64 binaries
+* `3a3db084e` fix(scheduler): add guard for agent failiure, restore latest version add in destroy scheduler
+* `2c75c614f` fix(db): schema mismatch results into column constraint error
+* `02fcc8cd6` fix(test): correct syntax error in TreeDaoTest.php by adding missing closing brace
+* `b9f71446a` fix(db): multiple column creation due to constraint
+* `005047a79` fix(security): escape shell args in getRepoPathOfPfile() to prevent command injection
+* `fb369008d` perf(admin): optimize folder size dashboard clearing duration batch fetch
+* `7a452feb2` fix(reuser): check upload accessibility before scheduling reuse
+* `68863c492` perf: avoid repeated scans of copyright entries
+* `38eaacd49` fix(cyclonedx): add license text and copyright to CycloneDX export
+
+#### Infrastructure
+
+* `6fc759624` chore(deps): update PHP and JS dependencies to fix known vulnerabilities
+* `17324fbba` perf(ui): load browse folder tree in parallel with uploads
+* `d17fa9f60` chore(deps): bump lukka/get-cmake from 4.4.4 to 4.5.0
+* `4a51f25cf` chore(deps): bump safaa to 0.0.5
+* `fd1569da4` chore(doc): defining ai agents policy and best practices
+* `0cfaa80f0` chore(deps): bump lukka/get-cmake from 4.4.2 to 4.4.4
+* `fb7d288b2` chore(ci): update supported OSes and PHP version
+* `680da1c27` chore(docker): validate compose config and wait for services
+* `3e1ba4fac` docs(contributing): replace stale Travis CI reference with GitHub Actions
+* `18ce6aec5` chore(deps): bump the composer group across 1 directory with 2 updates
+* `63295e7f2` chore(deps): bump lukka/get-cmake from 4.3.3 to 4.4.2
+* `98e231c34` chore(composer): update PHP JWT and PHPUnit to latest PHP 7.4 compatible versions
+* `10cfc731d` chore(deps): bump the composer group across 1 directory with 4 updates Bump `twbs/bootstrap` from 4.1.0 to 4.5.0
+
 ### 4.7.1 (June 10th 2026)
 
 With this new patch, FOSSology introduced a few bug fixed and infrastructure related changes. We have also integrated
