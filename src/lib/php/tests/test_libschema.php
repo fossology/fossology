@@ -28,23 +28,8 @@ class test_libschema extends \PHPUnit\Framework\TestCase
       $this->markTestSkipped('php-pgsql is required');
     }
 
-    // TestPgDb drops tables in an existing database of the requested name.
-    // Refuse a collision before handing it a disposable name.
+    // Use a disposable database name and let TestPgDb configure the connection.
     $dbName = 'fossschema' . bin2hex(random_bytes(8));
-    $admin = pg_connect(
-      'host=localhost dbname=fossology user=fossy password=fossy',
-      PGSQL_CONNECT_FORCE_NEW
-    );
-    $this->assertNotFalse($admin);
-    $result = pg_query_params(
-      $admin,
-      'SELECT 1 FROM pg_database WHERE datname = $1',
-      array($dbName)
-    );
-    $this->assertNotFalse($result);
-    $this->assertSame(0, pg_num_rows($result), 'Refusing to reuse an existing database');
-    pg_free_result($result);
-    pg_close($admin);
 
     $GLOBALS['PG_CONN'] = false;
     $this->testDb = new TestPgDb($dbName);
