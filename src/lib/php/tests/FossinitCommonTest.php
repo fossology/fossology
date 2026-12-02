@@ -49,4 +49,17 @@ class FossinitCommonTest extends TestCase
       getDatabaseNameFromConfig($this->configDirectory)
     );
   }
+
+  public function testGetDatabaseNameFromConfigRejectsEmptyName(): void
+  {
+    file_put_contents(
+      $this->configDirectory . '/Db.conf',
+      "dbname=;\nhost=localhost;\n"
+    );
+
+    $this->expectException(RuntimeException::class);
+    $this->expectExceptionMessage('FATAL! Missing or invalid database name');
+
+    getDatabaseNameFromConfig($this->configDirectory);
+  }
 }

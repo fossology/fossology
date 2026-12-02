@@ -106,7 +106,12 @@ require_once 'fossinit-common.php';
 /* Set SYSCONFDIR and set global (for backward compatibility) */
 $SysConf = bootstrap($sysconfdir);
 if ($DatabaseName === null) {
-  $DatabaseName = getDatabaseNameFromConfig($SYSCONFDIR);
+  try {
+    $DatabaseName = getDatabaseNameFromConfig($SYSCONFDIR);
+  } catch (RuntimeException $exception) {
+    echo $exception->getMessage() . "\n";
+    exit(1);
+  }
 }
 $SysConf["DBCONF"]["dbname"] = $DatabaseName;
 $GLOBALS["SysConf"] = array_merge($GLOBALS["SysConf"], $SysConf);
