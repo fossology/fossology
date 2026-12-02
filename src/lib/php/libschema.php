@@ -635,7 +635,9 @@ class fo_libschema
     udt_name AS type, character_maximum_length AS modifier,
     CASE is_nullable WHEN 'YES' THEN false WHEN 'NO' THEN true END AS \"notnull\",
     column_default AS \"default\",
-    col_description(table_name::regclass, ordinal_position) AS description
+    col_description(table_name::regclass, ordinal_position) AS description,
+    (SELECT attinhcount FROM pg_attribute
+      WHERE attrelid = table_name::regclass AND attname = column_name) AS inhcount
   FROM information_schema.columns
   WHERE table_schema = 'public'
   ORDER BY table_name, ordinal_position;";
@@ -645,7 +647,9 @@ class fo_libschema
     while ($R = $this->dbman->fetchArray($result)) {
       $Table = $R['table'];
       $Column = $R['column_name'];
-      if (array_key_exists($Table, $this->currSchema['INHERITS'])) {
+      /* Skip only columns inherited from the parent. Local columns of a child
+       * table must be known, else applyTables() rebuilds them on every run. */
+      if (array_key_exists($Table, $this->currSchema['INHERITS']) && $R['inhcount'] > 0) {
         $this->currSchema['TABLEID'][$Table][$R['ordinal']] = $Column;
         continue;
       }
