@@ -124,6 +124,51 @@ class AdminFolderSizeTest extends \PHPUnit\Framework\TestCase
     $this->assertSame(['1', '2', '3'], $matches[1]);
   }
 
+  public function testFolderSizeIgnoresFolderEntriesWithCollidingUploadIds()
+  {
+    $folderId = 900;
+    $this->dbManager->insertTableRow('pfile', [
+      'pfile_pk' => 11, 'pfile_size' => 900
+    ]);
+    $this->dbManager->insertTableRow('pfile', [
+      'pfile_pk' => 12, 'pfile_size' => 40
+    ]);
+
+    $this->dbManager->insertTableRow('upload', [
+      'upload_pk' => 7, 'upload_filename' => 'other-upload', 'pfile_fk' => 11
+    ]);
+    $this->dbManager->insertTableRow('upload', [
+      'upload_pk' => 8, 'upload_filename' => 'folder-upload', 'pfile_fk' => 12
+    ]);
+
+    $this->dbManager->insertTableRow('foldercontents', [
+      'foldercontents_pk' => 1, 'parent_fk' => $folderId,
+      'foldercontents_mode' => 1, 'child_id' => 7
+    ]);
+    $this->dbManager->insertTableRow('foldercontents', [
+      'foldercontents_pk' => 2, 'parent_fk' => $folderId,
+      'foldercontents_mode' => 2, 'child_id' => 8
+    ]);
+    $this->dbManager->insertTableRow('foldercontents', [
+      'foldercontents_pk' => 3, 'parent_fk' => 901,
+      'foldercontents_mode' => 2, 'child_id' => 7
+    ]);
+
+    $this->dbManager->insertTableRow('upload_clearing', [
+      'upload_fk' => 7, 'group_fk' => 10
+    ]);
+    $this->dbManager->insertTableRow('upload_clearing', [
+      'upload_fk' => 8, 'group_fk' => 10
+    ]);
+
+    [$uploadRows, $folderSize] =
+      $this->dashboard->getFolderAndUploadSize($folderId);
+
+    $this->assertSame(HumanSize(40), $folderSize);
+    preg_match_all("~<tr><td align='left'>([0-9]+)</td>~", $uploadRows, $matches);
+    $this->assertSame(['8'], $matches[1]);
+  }
+
   private function setDashboardProperty($propertyName, $value): void
   {
     $property = new \ReflectionProperty($this->dashboard, $propertyName);
