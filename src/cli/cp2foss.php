@@ -2,6 +2,7 @@
 /*
  SPDX-FileCopyrightText: © 2008-2014 Hewlett-Packard Development Company, L.P.
  SPDX-FileCopyrightText: © 2015 Siemens AG
+ SPDX-FileCopyrightText: © 2026 Fossology contributors
 
  SPDX-License-Identifier: GPL-2.0-only
 */
@@ -334,7 +335,7 @@ function UploadOne($FolderPath, $UploadArchive, $UploadName, $UploadDescription,
         $Cmd = "$fossjobs_command -U '$UploadPk'";
         break;
       default:
-        $Cmd = "$fossjobs_command -U '$UploadPk' -A '$QueueList'";
+        $Cmd = "$fossjobs_command -U '$UploadPk' -A " . escapeshellarg($QueueList);
         break;
     }
     if ($Verbose) {
@@ -398,15 +399,15 @@ for ($i = 1; $i < $argc; $i ++) {
       exit(0);
     case '--username':
       $i++;
-      $user = escapeshellarg($argv[$i]);
+      $user = $argv[$i];
       break;
     case '--groupname':
       $i++;
-      $group = escapeshellarg($argv[$i]);
+      $group = $argv[$i];
       break;
     case '--password':
       $i++;
-      $passwd = escapeshellarg($argv[$i]);
+      $passwd = $argv[$i];
       break;
     case '--user':
       $i++;
@@ -454,18 +455,18 @@ for ($i = 1; $i < $argc; $i ++) {
       break;
     case '-d': /* specify upload description */
       $i++;
-      $UploadDescription = escapeshellarg($argv[$i]);
+      $UploadDescription = $argv[$i];
       break;
     case '-n': /* specify upload name */
       $i++;
-      $UploadName = escapeshellarg($argv[$i]);
+      $UploadName = $argv[$i];
       break;
     case '-Q': /** list all available processing agents */
       $OptionQ = 1;
       break;
     case '-q':
       $i++;
-      $QueueList = escapeshellarg($argv[$i]);
+      $QueueList = $argv[$i];
       break;
     case '-s':
       $OptionS = true;
@@ -524,7 +525,7 @@ for ($i = 1; $i < $argc; $i ++) {
         exit(1);
       }
       /* No hyphen means it is a file! */
-      $UploadArchive = escapeshellarg($argv[$i]);
+      $UploadArchive = $argv[$i];
   } /* switch */
 } /* for each parameter */
 
@@ -532,7 +533,9 @@ account_check($user, $passwd, $group); // check username/password
 
 /** list all available processing agents */
 if (!$Test && $OptionQ) {
-  $Cmd = "fossjobs --username $user --groupname $group --password $passwd -c $SYSCONFDIR -a";
+  $Cmd = "fossjobs --username " . escapeshellarg($user) .
+    " --groupname " . escapeshellarg($group) .
+    " --password " . escapeshellarg($passwd) . " -c $SYSCONFDIR -a";
   system($Cmd);
   exit(0);
 }
@@ -548,9 +551,13 @@ if ($stdin_flag) {
 
 /** compose fossjobs command */
 if ($Verbose) {
-  $fossjobs_command = "fossjobs --username $user --groupname $group --password $passwd -c $SYSCONFDIR -v ";
+  $fossjobs_command = "fossjobs --username " . escapeshellarg($user) .
+    " --groupname " . escapeshellarg($group) .
+    " --password " . escapeshellarg($passwd) . " -c $SYSCONFDIR -v ";
 } else {
-  $fossjobs_command = "fossjobs --username $user --groupname $group --password $passwd -c $SYSCONFDIR  ";
+  $fossjobs_command = "fossjobs --username " . escapeshellarg($user) .
+    " --groupname " . escapeshellarg($group) .
+    " --password " . escapeshellarg($passwd) . " -c $SYSCONFDIR  ";
 }
 
 //print "fossjobs_command is:$fossjobs_command\n";
@@ -567,7 +574,7 @@ if (!$UploadArchiveTmp) {
   // neither a file nor folder from server?
   if (filter_var($UploadArchive, FILTER_VALIDATE_URL)) {
   } else if (strchr($UploadArchive, '*')) {
-    $file_number_cmd = "ls $UploadArchive > /dev/null";
+    $file_number_cmd = "ls " . escapeshellarg($UploadArchive) . " > /dev/null";
     system($file_number_cmd, $return_val);
     if ($return_val) {
       exit(1); // not files matched
