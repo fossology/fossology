@@ -483,6 +483,12 @@ class AjaxExplorer extends DefaultPlugin
     $isDecisionWip = $this->clearingDao->isDecisionCheck($childUploadTreeId, $groupId, DecisionTypes::WIP);
     $img = $isDecisionWip ? 'orange' : $img;
 
+    // irrelevant decisions are skipped when collecting edited licenses
+    if (empty($editedLicenseList) && !$isContainer &&
+        $this->clearingDao->isDecisionCheck($childUploadTreeId, $groupId, DecisionTypes::IRRELEVANT)) {
+      $editedLicenseList = _("Irrelevant");
+    }
+
     return $request->get('fromRest') ? array(
       "fileDetails" => $fileDetails,
       "licenseList" => $licenseEntriesRest,
