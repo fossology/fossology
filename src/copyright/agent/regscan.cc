@@ -1,5 +1,6 @@
 /*
  SPDX-FileCopyrightText: © 2015 Siemens AG
+ SPDX-FileCopyrightText: © 2026 Fossology contributors
  Author: Florian Krügel
 
  SPDX-License-Identifier: GPL-2.0-only
@@ -44,12 +45,39 @@ regexScanner::regexScanner(const string& type,
 }
 
 /**
+ * \brief Check if a text can contain a match of this scanner
+ *
+ * A regex search is far more expensive than looking for the one character
+ * sequence that every email ('@') or URL ("://") contains.
+ * \param str Text to check
+ * \return false if the text lacks what every match has to contain, true
+ *         otherwise (also for all scanner types other than email and url)
+ */
+bool regexScanner::canContainMatch(const string& str) const
+{
+  if (_type == "email")
+  {
+    return str.find('@') != string::npos;
+  }
+  if (_type == "url")
+  {
+    return str.find("://") != string::npos;
+  }
+  return true;
+}
+
+/**
  * \brief Scan a string using regex defined during initialization
  * \param[in]  s       String to scan
  * \param[out] results List of match results
  */
 void regexScanner::ScanString(const string& s, list<match>& results) const
 {
+  if (!canContainMatch(s))
+  {
+    return;
+  }
+
   // Read file into one string
   string::const_iterator end = s.end();
   string::const_iterator pos = s.begin();
