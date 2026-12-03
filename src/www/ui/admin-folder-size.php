@@ -5,6 +5,7 @@
  SPDX-License-Identifier: GPL-2.0-only
 */
 
+use Fossology\Lib\Dao\FolderDao;
 use Fossology\Lib\Dao\UploadDao;
 use Fossology\Lib\Db\DbManager;
 
@@ -42,6 +43,7 @@ class size_dashboard extends FO_Plugin
   {
     $sql = 'INNER JOIN upload ON upload.pfile_fk=pfile.pfile_pk '.
            'INNER JOIN foldercontents ON upload.upload_pk=foldercontents.child_id '.
+           'AND foldercontents.foldercontents_mode=' . FolderDao::MODE_UPLOAD . ' ' .
            'INNER JOIN upload_clearing ON upload.upload_pk=upload_clearing.upload_fk '.
            'WHERE parent_fk=$1';
     $statementName = __METHOD__."GetFolderSize";
@@ -85,6 +87,7 @@ class size_dashboard extends FO_Plugin
       "FROM pfile " .
       "INNER JOIN upload ON upload.pfile_fk=pfile.pfile_pk " .
       "INNER JOIN foldercontents ON upload.upload_pk=foldercontents.child_id " .
+      "AND foldercontents.foldercontents_mode=" . FolderDao::MODE_UPLOAD . " " .
       "INNER JOIN upload_clearing ON upload.upload_pk=upload_clearing.upload_fk " .
       "WHERE parent_fk=$1 ORDER BY upload.upload_pk",
       [$folderId],
