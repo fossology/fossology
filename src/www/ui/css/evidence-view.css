@@ -1,0 +1,71 @@
+/*
+ SPDX-FileCopyrightText: © 2026 Fossology contributors
+
+ SPDX-License-Identifier: GPL-2.0-only
+*/
+
+#evidenceView {
+  display: flex;
+  gap: 1em;
+}
+
+#evidenceView .evidence-text {
+  flex: 1 1 60%;
+  min-width: 0;
+}
+
+#evidenceView .evidence-panel {
+  flex: 1 1 40%;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.evidence-item {
+  cursor: pointer;
+}
+
+.evidence-item.evidence-active {
+  outline: 2px solid #d9534f;
+}
+
+.evidence-hidden {
+  background-color: transparent !important;
+}
+
+.evidence-list {
+  padding-left: 2.5em;
+  font-size: 0.9em;
+}
+
+.evidence-list li {
+  cursor: pointer;
+  word-break: break-word;
+}
+
+.evidence-list li.active {
+  font-weight: bold;
+}
+
+.evidence-list-type {
+  color: #6c757d;
+}
+
+.evidence-context-menu {
+  position: absolute;
+  z-index: 1000;
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  background: #fff;
+  border: 1px solid #ccc;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.evidence-context-menu li {
+  padding: 4px 16px;
+  cursor: pointer;
+}
+
+.evidence-context-menu li:hover {
+  background: #f0f0f0;
+}

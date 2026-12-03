@@ -224,6 +224,48 @@ class HighlightDao
   }
 
   /**
+   * @param ItemTreeBounds $itemTreeBounds
+   * @param int[] $agentIds
+   * @return array[] One region per license match
+   */
+  public function getLicenseMatchRegions(ItemTreeBounds $itemTreeBounds, $agentIds)
+  {
+    $agentIds = array_filter(array_map('intval', (array) $agentIds));
+    if (empty($agentIds)) {
+      return array();
+    }
+    $uploadTreeTableName = $itemTreeBounds->getUploadTreeTableName();
+    $stmt = __METHOD__ . $uploadTreeTableName;
+    $sql = "SELECT lf.fl_pk, lf.rf_fk, lr.rf_shortname, ag.agent_name,
+              MIN(hl.start) AS start, MAX(hl.start + hl.len) AS \"end\"
+            FROM license_file lf
+              INNER JOIN highlight hl ON lf.fl_pk = hl.fl_fk
+              INNER JOIN $uploadTreeTableName ut ON ut.pfile_fk = lf.pfile_fk
+              INNER JOIN license_ref lr ON lr.rf_pk = lf.rf_fk
+              INNER JOIN agent ag ON ag.agent_pk = lf.agent_fk
+            WHERE ut.uploadtree_pk = $1 AND (hl.type LIKE 'M_' OR hl.type = 'L')
+              AND lf.agent_fk = ANY($2::int[])
+            GROUP BY lf.fl_pk, lf.rf_fk, lr.rf_shortname, ag.agent_name
+            ORDER BY start, \"end\" DESC, lf.fl_pk";
+    $this->dbManager->prepare($stmt, $sql);
+    $result = $this->dbManager->execute($stmt, array($itemTreeBounds->getItemId(),
+      '{' . implode(',', $agentIds) . '}'));
+    $regions = array();
+    while ($row = $this->dbManager->fetchArray($result)) {
+      $regions[] = array(
+        'fl_pk' => intval($row['fl_pk']),
+        'rf_fk' => intval($row['rf_fk']),
+        'rf_shortname' => $row['rf_shortname'],
+        'agent_name' => $row['agent_name'],
+        'start' => intval($row['start']),
+        'end' => intval($row['end'])
+      );
+    }
+    $this->dbManager->freeResult($result);
+    return $regions;
+  }
+
+  /**
    * @param licenseMatchId
    * @return page number
    */
