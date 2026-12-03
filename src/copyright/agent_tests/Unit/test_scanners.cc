@@ -1,5 +1,6 @@
 /*
  SPDX-FileCopyrightText: © 2014-15, 2018 Siemens AG
+ SPDX-FileCopyrightText: © 2026 Fossology contributors
 
  SPDX-License-Identifier: GPL-2.0-only
 */
@@ -77,6 +78,7 @@ class scannerTestSuite : public CPPUNIT_NS :: TestFixture {
   CPPUNIT_TEST (regUrlTest);
   CPPUNIT_TEST (regEmailTest);
   CPPUNIT_TEST (regEmailReservedDomainTest);
+  CPPUNIT_TEST (regEmailUrlQuickCheckTest);
   CPPUNIT_TEST (regKeywordTest);
   CPPUNIT_TEST (cleanEntries);
 
@@ -783,6 +785,38 @@ protected:
     scannerTest(sc, content, "email", { "frank@realcompany.de",
       "john@myexample.com", "maria@example.community", "paul@kernel.org",
       "sam@mail.co.uk" });
+  }
+
+  /**
+   * \brief Test that the e-mail and URL scanners skip texts that cannot match
+   * \test
+   * -# Create an e-mail scanner and a URL scanner
+   * -# Scan text without '@' and without "://"
+   * -# Check that nothing is reported
+   * -# Scan text that has only one of the two markers and check that only
+   *    the matching scanner reports something
+   */
+  void regEmailUrlQuickCheckTest () {
+    regexScanner email("email", "copyright", 1);
+    regexScanner url("url", "copyright");
+
+    const char plain[] = "Just some text, www.example.org and mailto info.\n";
+    scannerTest(email, plain, "email", {});
+    scannerTest(url, plain, "url", {});
+    scannerTest(email, "", "email", {});
+    scannerTest(url, "", "url", {});
+
+    // markers without a complete match
+    scannerTest(email, "at sign @ and @mysite.org only", "email", {});
+    scannerTest(url, "scheme :// without host or http: only", "url", {});
+
+    const char onlyEmail[] = "Contact info@mysite.org for details\n";
+    scannerTest(email, onlyEmail, "email", { "info@mysite.org" });
+    scannerTest(url, onlyEmail, "url", {});
+
+    const char onlyUrl[] = "See HTTPS://MYSITE.ORG/FAQ for details\n";
+    scannerTest(url, onlyUrl, "url", { "HTTPS://MYSITE.ORG/FAQ" });
+    scannerTest(email, onlyUrl, "email", {});
   }
 
   /**
