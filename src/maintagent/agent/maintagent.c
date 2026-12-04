@@ -36,6 +36,8 @@
  -I|Reindexing of database (This activity may take 5-10 mins. Execute only when system is not in use)|
  -v|verbose (turns on debugging output)|
  -V|print the version info, then exit|
+ -x|Preview orphaned package reassignment to lost+found|
+ -X|Apply orphaned package reassignment to lost+found|
  -c SYSCONFDIR|Specify the directory for the system configuration.|
 
  Anyone with execute access can run this agent. This makes it easy to put in a
@@ -64,19 +66,48 @@ int main(int argc, char **argv)
   char *VERSION;
   char agentRev[myBUFSIZ];
   char *agentDesc = "Maintenance Agent";
+  int previewReassignOrphans = 0;
+  int applyReassignOrphans = 0;
+  int preparseOpt;
+  int preparseOptIndex = 0;
+  static struct option preparseLongOptions[] =
+  {
+    {0, 0, 0, 0}
+  };
 
   /* connect to the scheduler */
   fo_scheduler_connect(&argc, argv, &pgConn);
   dbManager = fo_dbManager_new(pgConn);
 
+  /* Determine the preview-only intent before agent registration. */
+  optind = 1;
+  while ((preparseOpt = getopt_long(argc, argv,
+                                    "aAc:DEFghiIl:LNo:pPRt:TUxXvVZ",
+                                    preparseLongOptions,
+                                    &preparseOptIndex)) != -1)
+  {
+    if (preparseOpt == 'x')
+    {
+      previewReassignOrphans = 1;
+    }
+    if (preparseOpt == 'X')
+    {
+      applyReassignOrphans = 1;
+    }
+  }
+  optind = 1;
+
   /* get agent pk
    * Note, if GetAgentKey fails, this process will exit.
    */
-  COMMIT_HASH = fo_sysconfig("maintagent", "COMMIT_HASH");
-  VERSION = fo_sysconfig("maintagent", "VERSION");
-  snprintf(agentRev, sizeof(agentRev), "%s.%s", VERSION, COMMIT_HASH);
-  /* insert/update agent data if necessary */
-  fo_GetAgentKey(pgConn, basename(argv[0]), 0, agentRev, agentDesc);
+  if (!(previewReassignOrphans && !applyReassignOrphans))
+  {
+    COMMIT_HASH = fo_sysconfig("maintagent", "COMMIT_HASH");
+    VERSION = fo_sysconfig("maintagent", "VERSION");
+    snprintf(agentRev, sizeof(agentRev), "%s.%s", VERSION, COMMIT_HASH);
+    /* insert/update agent data if necessary */
+    fo_GetAgentKey(pgConn, basename(argv[0]), 0, agentRev, agentDesc);
+  }
 
   int validateFoldersExe = 0;
   int verifyFilePermsExe = 0;
@@ -93,14 +124,34 @@ int main(int argc, char **argv)
   int tokenRetentionPeriod = 30;
   int removeOldGoldExe = 0;
   int removeOldLogsExe = 0;
+  int reassignOrphansExe = 0;
+  int reassignOrphansApply = 0;
   char goldOlder[11];
   char oldLogsDate[11] = {};
+  int optionIndex = 0;
+  static struct option longOptions[] =
+  {
+    {0, 0, 0, 0}
+  };
 
   /* command line options */
-  while ((cmdopt = getopt(argc, argv, "aAc:DEFghiIl:LNo:pPRt:TUvVZ")) != -1)
+  while ((cmdopt = getopt_long(argc, argv, "aAc:DEFghiIl:LNo:pPRt:TUxXvVZ", longOptions, &optionIndex)) != -1)
   {
     switch (cmdopt)
     {
+      case 'x':
+        if (reassignOrphansExe == 0)
+        {
+          reassignOrphansExe = 1;
+        }
+        break;
+      case 'X':
+        if (reassignOrphansExe == 0)
+        {
+          reassignOrphansExe = 1;
+        }
+        reassignOrphansApply = 1;
+        break;
       case 'a': /* All non slow operations */
         if (validateFoldersExe == 0)
         {
@@ -319,6 +370,11 @@ int main(int argc, char **argv)
         usage(argv[0]);
         exitNow(-1);
     }
+  }
+
+  if (reassignOrphansExe)
+  {
+    reassignOrphanedUploads(reassignOrphansApply);
   }
 
   exitNow(0); /* success */

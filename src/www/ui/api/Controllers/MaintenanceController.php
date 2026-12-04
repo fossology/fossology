@@ -55,7 +55,6 @@ class MaintenanceController extends RestController
     if (in_array("l",$body["options"]) && empty($body["logsDate"])) {
       throw new HttpBadRequestException("Please provide a log date.");
     }
-
     $body['options'] = array_unique($body['options']);
     $alteredOptions = array();
     /** @var \maintagent $maintain */
