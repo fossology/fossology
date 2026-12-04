@@ -62,6 +62,7 @@ void removeOrphanedLogFiles();
 void removeExpiredTokens(long int retentionPeriod);
 void deleteOldGold(char* date);
 void removeOldLogFiles(const char* olderThan);
+void reassignOrphanedUploads(int apply);
 
 /* timing helpers: gated extra output when agent_verbose >= 3 */
 double now_monotonic_seconds(void);

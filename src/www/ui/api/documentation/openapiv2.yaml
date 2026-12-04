@@ -6665,7 +6665,6 @@ components:
             - password
             - dropdown
             - boolean
-            - checklist
         label:
           description: field label
           type: string
@@ -6676,7 +6675,7 @@ components:
           description: group order of the field
           type: integer
         optionValue:
-          description: If type is 'dropdown' or 'checklist', provide options in format op1{val1}|op2{val2}|...
+          description: If type is 'dropdown', provide options in format op1{val1}|op2{val2}|...
           type: string
     Group:
       description: Group object
@@ -7317,6 +7316,8 @@ components:
               - D
               - Z
               - I
+              - x
+              - X
               - v
               - o
               - l
