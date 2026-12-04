@@ -6135,6 +6135,7 @@ components:
           description: enable email notification when upload scan completes
         defaultGroup:
           type: string
+          nullable: true
           description: Default group name of the user
         agents:
           $ref: '#/components/schemas/Analysis'
