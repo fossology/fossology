@@ -13,7 +13,7 @@ use Fossology\Lib\Dao\SpashtDao;
 use Fossology\Lib\Data\Spasht\DefinitionSummary;
 use Fossology\Lib\Data\Spasht\Coordinate;
 use Fossology\Lib\UI\Component\MicroMenu;
-use GuzzleHttp\Client;
+use Fossology\Lib\Util\HttpUtils;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ServerException;
@@ -160,30 +160,17 @@ class ui_spasht extends FO_Plugin
 
     if ($patternName != null && !empty($patternName)) {//Check if search is not empty
       /** Guzzle/http Guzzle Client that connect with ClearlyDefined API */
-      $client = new Client([
-        // Base URI is used with relative requests
-        'base_uri' => $SysConf['SYSCONFIG']["ClearlyDefinedURL"]
-      ]);
-      // Prepare proxy
-      $proxy = [];
-      if (array_key_exists('http_proxy', $SysConf['FOSSOLOGY']) &&
-        ! empty($SysConf['FOSSOLOGY']['http_proxy'])) {
-        $proxy['http'] = $SysConf['FOSSOLOGY']['http_proxy'];
-      }
-      if (array_key_exists('https_proxy', $SysConf['FOSSOLOGY']) &&
-        ! empty($SysConf['FOSSOLOGY']['https_proxy'])) {
-        $proxy['https'] = $SysConf['FOSSOLOGY']['https_proxy'];
-      }
-      if (array_key_exists('no_proxy', $SysConf['FOSSOLOGY']) &&
-        ! empty($SysConf['FOSSOLOGY']['no_proxy'])) {
-        $proxy['no'] = explode(',', $SysConf['FOSSOLOGY']['no_proxy']);
-      }
+      $client = HttpUtils::getGuzzleClient(
+        $SysConf,
+        $SysConf['SYSCONFIG']["ClearlyDefinedURL"],
+        "",
+        ['http_errors' => true]
+      );
 
       try {
         // Point to definitions section in the api
         $res = $client->request('GET', 'definitions', [
-          'query' => ['pattern' => $patternName], //Perform query operation into the api
-          'proxy' => $proxy
+          'query' => ['pattern' => $patternName] //Perform query operation into the api
         ]);
       } catch (RequestException $e) {
         $this->vars['message'] = "Unable to reach " .
@@ -221,8 +208,7 @@ class ui_spasht extends FO_Plugin
                 $res_details = $client->request('GET', $uri, [
                   'query' => [
                     'expand' => "-files"
-                  ], //Perform query operation into the api
-                  'proxy' => $proxy
+                  ] //Perform query operation into the api
                 ]);
               } catch (RequestException $e) {
                 $this->vars['message'] = "Unable to reach " .

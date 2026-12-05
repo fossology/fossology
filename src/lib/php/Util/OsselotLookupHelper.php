@@ -18,10 +18,15 @@ class OsselotLookupHelper
 
   public function __construct()
   {
-      $this->client = new Client([
-          'timeout'         => 300,
-          'connect_timeout' => 5,
-      ]);
+    $this->client = HttpUtils::getGuzzleClient(
+      $GLOBALS['SysConf'] ?? [],
+      '',
+      '',
+      [
+        'timeout' => 300,
+        'connect_timeout' => 5,
+      ]
+    );
 
       $baseCache = $GLOBALS['SysConf']['DIRECTORIES']['cache'] ?? sys_get_temp_dir();
       $this->cacheDir = rtrim($baseCache, '/\\') . '/util/osselot';
@@ -53,7 +58,6 @@ class OsselotLookupHelper
         $response = $this->client->get($apiUrl, [
             'headers' => [
                 'Accept'     => 'text/plain, text/html, */*',
-                'User-Agent' => 'Fossology-OsselotHelper',
             ],
             'timeout' => 30,
             'connect_timeout' => 10,
@@ -143,7 +147,6 @@ class OsselotLookupHelper
       $options = [
           RequestOptions::HEADERS => [
               'Accept'     => 'application/rdf+xml, application/xml, text/xml',
-              'User-Agent' => 'Fossology-OsselotHelper',
           ],
           RequestOptions::HTTP_ERRORS => false,
           RequestOptions::CONNECT_TIMEOUT => 10,
