@@ -13,6 +13,7 @@ use Fossology\Lib\Data\DecisionTypes;
 use Fossology\Lib\Data\LicenseRef;
 use Fossology\Lib\Data\Clearing\ClearingEvent;
 use Fossology\Lib\Data\Clearing\ClearingEventTypes;
+use Fossology\Lib\Data\ClearingDecision;
 use Fossology\Lib\Data\Tree\ItemTreeBounds;
 use Fossology\Lib\Db\DbManager;
 use Fossology\Lib\Test\TestPgDb;
@@ -602,6 +603,79 @@ class ClearingDaoTest extends \PHPUnit\Framework\TestCase
     $rowFuture = $this->dbManager->getSingleRow('SELECT * FROM clearing_event WHERE uploadtree_fk=$1 AND rf_fk=$2 ORDER BY clearing_event_pk DESC LIMIT 1',array($uploadTreeId,$licenseId),__METHOD__.'afterReportinfo');
     assertThat($rowFuture['comment'],equalTo($changeCom));
     assertThat($rowFuture['reportinfo'],equalTo($changeRep));
+  }
+
+  public function testUpdateClearingEventPreservesIdentifiedDecision()
+  {
+    $uploadTreeId = 301;
+    $userId = 1;
+    $licenseId = 402;
+    $this->buildProposals(array(
+      array($uploadTreeId, $userId, $this->groupId, $licenseId, false, -95)
+    ), $eventId = 10);
+    $this->buildDecisions(array(
+      array($uploadTreeId, $userId, $this->groupId, DecisionTypes::IDENTIFIED, -90, DecisionScopes::ITEM, array($eventId))
+    ), $decisionId = 20);
+
+    $itemTreeBounds = M::mock(ItemTreeBounds::class);
+    $itemTreeBounds->shouldReceive('getItemId')->andReturn($uploadTreeId);
+    $itemTreeBounds->shouldReceive('getUploadTreeTableName')->andReturn('uploadtree');
+    $itemTreeBounds->shouldReceive('containsFiles')->andReturn(false);
+    $itemTreeBounds->shouldReceive('getUploadId')->andReturn($this->items[$uploadTreeId][0]);
+    $itemTreeBounds->shouldReceive('getLeft')->andReturn($this->items[$uploadTreeId][4]);
+    $itemTreeBounds->shouldReceive('getRight')->andReturn($this->items[$uploadTreeId][5]);
+    $this->uploadDao->shouldReceive('getGlobalDecisionSettingsFromInfo')
+      ->withArgs([$this->items[$uploadTreeId][0]])->andReturn(false);
+
+    $this->clearingDao->updateClearingEvent($uploadTreeId, $userId, $this->groupId, $licenseId, 'comment', 'new comment');
+    $this->clearingDao->updateClearingEvent($uploadTreeId, $userId, $this->groupId, $licenseId, 'acknowledgement', 'new ack');
+    $this->clearingDao->updateClearingEvent($uploadTreeId, $userId, $this->groupId, $licenseId, 'reportinfo', 'new reportinfo');
+
+    assertThat($this->clearingDao->isDecisionCheck($uploadTreeId, $this->groupId, DecisionTypes::WIP), is(false));
+    $decision = $this->clearingDao->getRelevantClearingDecision($itemTreeBounds, $this->groupId);
+    assertThat($decision, is(anInstanceOf(ClearingDecision::class)));
+    assertThat($decision->getType(), is(DecisionTypes::IDENTIFIED));
+    $events = $decision->getClearingEvents();
+    assertThat($events, is(arrayWithSize(1)));
+    assertThat($events[0]->getComment(), is('new comment'));
+    assertThat($events[0]->getAcknowledgement(), is('new ack'));
+    assertThat($events[0]->getReportinfo(), is('new reportinfo'));
+
+    $eventCount = $this->dbManager->getSingleRow(
+      'SELECT COUNT(*) AS cnt FROM clearing_event WHERE uploadtree_fk=$1 AND rf_fk=$2 AND group_fk=$3',
+      array($uploadTreeId, $licenseId, $this->groupId),
+      __METHOD__ . '.count'
+    );
+    assertThat(intval($eventCount['cnt']), is(1));
+  }
+
+  public function testUpdateClearingEventOnRemovedLicenseMarksWip()
+  {
+    $this->testDb->createSequences(array('clearing_event_clearing_event_pk_seq'));
+    $this->testDb->createConstraints(array('clearing_event_pkey'));
+    $this->dbManager->queryOnce("ALTER TABLE clearing_event ALTER COLUMN clearing_event_pk SET DEFAULT nextval('clearing_event_clearing_event_pk_seq'::regclass)");
+
+    $uploadTreeId = 301;
+    $userId = 1;
+    $licenseId = 402;
+    $this->buildProposals(array(
+      array($uploadTreeId, $userId, $this->groupId, $licenseId, true, -95)
+    ), $eventId = 1);
+    $this->dbManager->queryOnce("SELECT setval('clearing_event_clearing_event_pk_seq', 1)");
+    $this->buildDecisions(array(
+      array($uploadTreeId, $userId, $this->groupId, DecisionTypes::IDENTIFIED, -90, DecisionScopes::ITEM, array($eventId))
+    ), $decisionId = 20);
+
+    $this->clearingDao->updateClearingEvent($uploadTreeId, $userId, $this->groupId, $licenseId, 'comment', 're-added comment');
+
+    assertThat($this->clearingDao->isDecisionCheck($uploadTreeId, $this->groupId, DecisionTypes::WIP), is(true));
+    $latest = $this->dbManager->getSingleRow(
+      'SELECT removed, comment FROM clearing_event WHERE uploadtree_fk=$1 AND rf_fk=$2 AND group_fk=$3 ORDER BY clearing_event_pk DESC LIMIT 1',
+      array($uploadTreeId, $licenseId, $this->groupId),
+      __METHOD__ . '.latest'
+    );
+    assertThat($this->dbManager->booleanFromDb($latest['removed']), is(false));
+    assertThat($latest['comment'], is('re-added comment'));
   }
 
   private function insertLicenseFinding($flPk, $rfFk, $pfileFk)
