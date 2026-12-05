@@ -455,30 +455,24 @@ INSERT INTO clearing_decision (
     $params = array($uploadTreeId, $licenseId, $groupId);
     $row = $this->dbManager->getSingleRow($statementGetOldata, $params, $statementName);
 
-    if (!$row) {  //The license was not added as user decision yet -> we promote it here
-      $row = array();
-      $type = ClearingEventTypes::USER;
-      $row['type_fk'] = $type;
-      $row['comment'] = "";
-      $row['reportinfo'] = "";
-      $row['acknowledgement'] = "";
-    }
+    $changeTo = StringOperation::replaceUnicodeControlChar((string) $changeTo, false);
+    $isNewEvent = !$row || $this->dbManager->booleanFromDb($row['removed']);
+    $reportInfo = ($what == 'reportinfo') ? $changeTo : ($isNewEvent ? "" : ($row['reportinfo'] ?? ""));
+    $comment = ($what == 'comment') ? $changeTo : ($isNewEvent ? "" : ($row['comment'] ?? ""));
+    $acknowledgement = ($what != 'reportinfo' && $what != 'comment') ? $changeTo : ($isNewEvent ? "" : ($row['acknowledgement'] ?? ""));
 
-    $changeTo = StringOperation::replaceUnicodeControlChar($changeTo, false);
-    if ($what == 'reportinfo') {
-      $reportInfo = $changeTo;
-      $comment = $row['comment'];
-      $acknowledgement = $row['acknowledgement'];
-    } elseif ($what == 'comment') {
-      $reportInfo = $row['reportinfo'];
-      $comment = $changeTo;
-      $acknowledgement = $row['acknowledgement'];
+    if ($isNewEvent) {
+      $this->insertClearingEvent($uploadTreeId, $userId, $groupId, $licenseId, false, ClearingEventTypes::USER, $reportInfo, $comment, $acknowledgement);
     } else {
-      $reportInfo = $row['reportinfo'];
-      $comment = $row['comment'];
-      $acknowledgement = $changeTo;
+      $stmt = __METHOD__ . '.update';
+      $this->dbManager->prepare($stmt,
+        "UPDATE clearing_event SET reportinfo = $1, comment = $2, acknowledgement = $3, user_fk = $4 WHERE clearing_event_pk = $5"
+      );
+      $this->dbManager->freeResult($this->dbManager->execute(
+        $stmt,
+        array($reportInfo, $comment, $acknowledgement, $userId, $row['clearing_event_pk'])
+      ));
     }
-    $this->insertClearingEvent($uploadTreeId, $userId, $groupId, $licenseId, false, $row['type_fk'], $reportInfo, $comment, $acknowledgement);
 
     $this->dbManager->commit();
 
