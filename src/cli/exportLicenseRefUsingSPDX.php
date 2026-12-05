@@ -5,6 +5,7 @@
  SPDX-License-Identifier: GPL-2.0-only
 */
 
+use Fossology\Lib\Util\HttpUtils;
 use Fossology\Lib\Util\StringOperation;
 
 /**
@@ -192,6 +193,11 @@ class exportLicenseRef
     }
 
     /* get license list and each license's URL */
+    $httpCtx = stream_context_create([
+      'http' => [
+        'user_agent' => HttpUtils::getUserAgent($GLOBALS['SysConf'] ?? [])
+      ]
+    ]);
     $rawList = file_get_contents($URL, false, $httpCtx);
     if ($rawList === false) {
       print "FATAL: Unable to fetch data from '$URL'.\n";

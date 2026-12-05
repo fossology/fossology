@@ -68,7 +68,7 @@ class AdminLicenseFromCSV extends DefaultPlugin
         "urlAuthorize" => trim($this->sysconfig['SYSCONFIG']['OidcM2MAuthorizeURL']),
         "urlAccessToken" => trim($this->sysconfig['SYSCONFIG']['OidcM2MAccessTokenURL']),
         "urlResourceOwnerDetails" => trim($this->sysconfig['SYSCONFIG']['OidcM2MResourceOwnerURL']),
-      ]);
+      ], ['httpClient' => HttpUtils::getGuzzleClient($this->sysconfig, '', '', ['http_errors' => true])]);
 
       if (isset($this->sysconfig['SYSCONFIG']['OidcM2MScope'])) {
         $this->configuration['scope'] = trim($this->sysconfig['SYSCONFIG']['OidcM2MScope']);
