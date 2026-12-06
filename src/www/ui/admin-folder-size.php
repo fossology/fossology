@@ -82,6 +82,25 @@ class size_dashboard extends FO_Plugin
    */
   private function generateExportData($folderId, $format)
   {
+    $data = $this->getExportData($folderId);
+
+    switch ($format) {
+      case 'csv':
+        $this->outputCSV($data);
+        break;
+      case 'json':
+        $this->outputJSON($data);
+        break;
+    }
+  }
+
+  /**
+   * \brief Get export data for a given folder ID.
+   * \param folderId The ID of the folder.
+   * \return Export data rows.
+   */
+  private function getExportData($folderId)
+  {
     $results = $this->dbManager->getRows(
       "SELECT DISTINCT ON (upload.upload_pk) upload_pk, upload_filename, pfile_size, to_char(upload_ts, 'YYYY-MM-DD HH24:MI:SS') AS upload_ts, status_fk " .
       "FROM pfile " .
@@ -110,14 +129,7 @@ class size_dashboard extends FO_Plugin
       ];
     }
 
-    switch ($format) {
-      case 'csv':
-        $this->outputCSV($data);
-        break;
-      case 'json':
-        $this->outputJSON($data);
-        break;
-    }
+    return $data;
   }
 
   /**
