@@ -5,6 +5,7 @@
  SPDX-License-Identifier: GPL-2.0-only
 */
 
+use Fossology\Lib\Dao\FolderDao;
 use Fossology\Lib\Dao\UploadDao;
 use Fossology\Lib\Db\DbManager;
 
@@ -42,6 +43,7 @@ class size_dashboard extends FO_Plugin
   {
     $sql = 'INNER JOIN upload ON upload.pfile_fk=pfile.pfile_pk '.
            'INNER JOIN foldercontents ON upload.upload_pk=foldercontents.child_id '.
+           'AND foldercontents.foldercontents_mode=' . FolderDao::MODE_UPLOAD . ' ' .
            'INNER JOIN upload_clearing ON upload.upload_pk=upload_clearing.upload_fk '.
            'WHERE parent_fk=$1';
     $statementName = __METHOD__."GetFolderSize";
@@ -80,11 +82,31 @@ class size_dashboard extends FO_Plugin
    */
   private function generateExportData($folderId, $format)
   {
+    $data = $this->getExportData($folderId);
+
+    switch ($format) {
+      case 'csv':
+        $this->outputCSV($data);
+        break;
+      case 'json':
+        $this->outputJSON($data);
+        break;
+    }
+  }
+
+  /**
+   * \brief Get export data for a given folder ID.
+   * \param folderId The ID of the folder.
+   * \return Export data rows.
+   */
+  private function getExportData($folderId)
+  {
     $results = $this->dbManager->getRows(
       "SELECT DISTINCT ON (upload.upload_pk) upload_pk, upload_filename, pfile_size, to_char(upload_ts, 'YYYY-MM-DD HH24:MI:SS') AS upload_ts, status_fk " .
       "FROM pfile " .
       "INNER JOIN upload ON upload.pfile_fk=pfile.pfile_pk " .
       "INNER JOIN foldercontents ON upload.upload_pk=foldercontents.child_id " .
+      "AND foldercontents.foldercontents_mode=" . FolderDao::MODE_UPLOAD . " " .
       "INNER JOIN upload_clearing ON upload.upload_pk=upload_clearing.upload_fk " .
       "WHERE parent_fk=$1 ORDER BY upload.upload_pk",
       [$folderId],
@@ -107,14 +129,7 @@ class size_dashboard extends FO_Plugin
       ];
     }
 
-    switch ($format) {
-      case 'csv':
-        $this->outputCSV($data);
-        break;
-      case 'json':
-        $this->outputJSON($data);
-        break;
-    }
+    return $data;
   }
 
   /**
