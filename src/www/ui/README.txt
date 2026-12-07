@@ -48,3 +48,16 @@ The load order:
       that depend on them.
   - After sorting, PostInitialize() is called. This can use any dependent
     modules.
+
+Uploading a specific Git commit
+
+Upload > From Version Control System accepts an optional Commit ID for Git.
+Enter a full 40-character SHA-1 or 64-character SHA-256 hexadecimal commit ID.
+The repository must be supported by the installed Git version. This works with
+Git repositories hosted on GitHub, GitLab, and other HTTP(S) servers.
+
+Leave Branch name empty to clone the default set of branches, or provide a
+branch/tag to limit the clone. The commit must be available in the cloned
+history. FOSSology checks out that commit before preparing the upload; an
+unavailable commit fails the job. Leaving Commit ID empty preserves the
+existing branch/tag/default-branch behavior. Commit ID is not supported for SVN.

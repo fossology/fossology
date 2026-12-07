@@ -53,6 +53,14 @@ char BuildVersion[]="wget_agent build version: NULL.\n";
  *     \b '/var/local/lib/fossology/agent' is directory for downloaded file(directory)
  *     storage temporarily, after all file(directory) is dowloaded, move them into repo
  *
+ * For a Git upload, the scheduler parameters can include an optional full
+ * hexadecimal commit ID after credentials and before clone options:
+ * \code 19 - https://example.org/repo.git Git --commit <sha> --single-branch --branch 'main' \endcode
+ * The agent removes --commit from the clone options, checks out the commit in
+ * detached HEAD mode, then removes .git before archiving. Without --commit the
+ * branch/tag/default-branch behavior is unchanged. The commit must be available
+ * in the cloned history; a failed checkout fails the upload.
+ *
  * \subsection wget_agentcliimport Command Line locally to import the file(directory)
  *
  * To Import one file or one directory from the command line into repo:
