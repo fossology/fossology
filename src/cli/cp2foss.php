@@ -574,9 +574,7 @@ if (!$UploadArchiveTmp) {
   // neither a file nor folder from server?
   if (filter_var($UploadArchive, FILTER_VALIDATE_URL)) {
   } else if (strchr($UploadArchive, '*')) {
-    $file_number_cmd = "ls " . escapeshellarg($UploadArchive) . " > /dev/null";
-    system($file_number_cmd, $return_val);
-    if ($return_val) {
+    if (empty(glob($UploadArchive))) {
       exit(1); // not files matched
     }
     if ("/" != $UploadArchive[0]) { // it is a absolute path
