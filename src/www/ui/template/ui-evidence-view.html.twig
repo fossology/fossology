@@ -1,0 +1,71 @@
+{# SPDX-FileCopyrightText: © 2026 Fossology contributors
+
+   SPDX-License-Identifier: FSFAP
+#}
+{% extends "include/base.html.twig" %}
+{% block styles %}
+  {{ parent() }}
+  <link rel="stylesheet" href="css/evidence-view.css"/>
+{% endblock %}
+
+{% block content %}
+  <div id="evidenceView" data-page-uri="{{ pageUri|e('html_attr') }}"
+       data-current-page="{{ currentPage }}">
+    <div class="evidence-text">
+      <div class="centered" style="padding:2px;">{{ pageMenu }}</div>
+      <div class="boxnew" id="evidenceTextView">{{ textView }}</div>
+    </div>
+    <div class="evidence-panel">
+      <h4>{{ 'Evidence'|trans }} ({{ evidenceCount }})</h4>
+      {% if evidenceCount == 0 %}
+        <p>{{ 'No scanner findings for this file.'|trans }}</p>
+      {% else %}
+        <table class="table table-sm evidence-summary">
+          <thead>
+            <tr>
+              <th>{{ 'Show'|trans }}</th>
+              <th>{{ 'Type'|trans }}</th>
+              <th>{{ 'Count'|trans }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for category in categories %}
+            <tr data-category="{{ category.key }}" class="{{ category.count == 0 ? 'text-muted' : '' }}">
+              <td><input type="checkbox" class="evidence-toggle" checked
+                         {{ category.count == 0 ? 'disabled' : '' }}></td>
+              <td><span class="{{ category.cssClass }}">{{ category.label }}</span></td>
+              <td><span class="evidence-position"></span>{{ category.count }}</td>
+              <td class="text-nowrap">
+                <button type="button" class="btn btn-light btn-sm evidence-prev"
+                        title="{{ 'Previous'|trans }}" {{ category.count == 0 ? 'disabled' : '' }}>&uarr;</button>
+                <button type="button" class="btn btn-light btn-sm evidence-next"
+                        title="{{ 'Next'|trans }}" {{ category.count == 0 ? 'disabled' : '' }}>&darr;</button>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p class="small text-muted">
+          {{ 'Keys: n / p for next / previous finding of the selected type. Right-click a finding for more actions.'|trans }}
+        </p>
+        <ol id="evidenceList" class="evidence-list"></ol>
+      {% endif %}
+    </div>
+  </div>
+  <ul id="evidenceContextMenu" class="evidence-context-menu" style="display:none;">
+    <li data-action="copy">{{ 'Copy text'|trans }}</li>
+    <li data-action="prev">{{ 'Previous of this type'|trans }}</li>
+    <li data-action="next">{{ 'Next of this type'|trans }}</li>
+    <li data-action="hide">{{ 'Hide this type'|trans }}</li>
+    <li data-action="open">{{ 'Open in scanner view'|trans }}</li>
+  </ul>
+{% endblock %}
+
+{% block foot %}
+  {{ parent() }}
+  <script type="text/javascript">
+    var evidenceData = {{ evidenceJson }};
+  </script>
+  <script src="scripts/ui-evidence-view.js" type="text/javascript"></script>
+{% endblock %}
