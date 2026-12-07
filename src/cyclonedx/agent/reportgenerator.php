@@ -244,14 +244,18 @@ class BomReportGenerator
       unset($licenseData['acknowledgement']);
     }
 
-    $isLicenseRef = !empty($licenseData['id']) &&
-      stripos($licenseData['id'], LicenseRef::SPDXREF_PREFIX) === 0;
+    // SPDX operators are upper case. The match is case-sensitive so that an
+    // id such as "PS or PDF-font-exception-20170817" stays a license id.
+    $isExpression = !empty($licenseData['id']) &&
+      (stripos($licenseData['id'], LicenseRef::SPDXREF_PREFIX) === 0 ||
+       preg_match('/ (WITH|AND|OR) /', $licenseData['id']) === 1);
     // Before 1.7 an expression cannot share a licenses array with license
-    // objects, so a LicenseRef id is written as a license name there.
-    if ($isLicenseRef && !$this->supports('1.7')) {
+    // objects, so a LicenseRef id or an SPDX expression such as
+    // "X WITH Y" is written as a license name there.
+    if ($isExpression && !$this->supports('1.7')) {
       $licenseData['name'] = $licenseData['id'];
       unset($licenseData['id']);
-    } elseif ($isLicenseRef) {
+    } elseif ($isExpression) {
       $license['expression'] = $licenseData['id'];
       if (array_key_exists('bom-ref', $licenseData) && !empty($licenseData['bom-ref'])) {
         $license['bom-ref'] = $licenseData['bom-ref'];

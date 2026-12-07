@@ -418,6 +418,50 @@ namespace {
 
   echo "\n";
 
+  echo "Test 17: SPDX expression ids are not written as license id\n";
+  $withId = 'GPL-2.0-only WITH Classpath-exception-2.0';
+  $expectedKeys = [
+    '1.4' => ['name', 'url', 'text'],
+    '1.5' => ['name', 'bom-ref', 'url', 'text'],
+    '1.6' => ['name', 'bom-ref', 'acknowledgement', 'url', 'text'],
+    '1.7' => ['expression', 'bom-ref', 'acknowledgement']
+  ];
+  foreach (CycloneDxSettings::SUPPORTED_VERSIONS as $version) {
+    $versioned = new BomReportGenerator();
+    $versioned->applySettings(new CycloneDxSettings(false, false, false, 'acme:', $version));
+    // From 1.7 an expression is its own entry; before 1.7 it is a license name.
+    $is17 = version_compare($version, '1.7', '>=');
+    $field = $is17 ? 'expression' : 'name';
+    $entry = function ($result) use ($is17) {
+      return $is17 ? $result : ($result['license'] ?? []);
+    };
+
+    $with = $entry($versioned->createLicense([
+      'id' => $withId, 'bom-ref' => 'lic-1', 'acknowledgement' => 'concluded',
+      'url' => 'https://spdx.org/licenses/GPL-2.0-only.html',
+      'textContent' => base64_encode('GPL text'), 'textContentType' => 'text/plain'
+    ]));
+    assert_test("$version: WITH id is written as $field with the expected keys",
+      isset($with[$field]) && $with[$field] === $withId &&
+      array_keys($with) === $expectedKeys[$version]);
+
+    foreach (['MIT OR Apache-2.0', 'MIT AND BSD-3-Clause'] as $expressionId) {
+      $result = $entry($versioned->createLicense(['id' => $expressionId]));
+      assert_test("$version: '$expressionId' is written as $field",
+        isset($result[$field]) && $result[$field] === $expressionId);
+    }
+
+    $notExpression = $versioned->createLicense(['id' => 'PS or PDF-font-exception-20170817']);
+    assert_test("$version: lowercase 'or' in an id keeps it a license id",
+      isset($notExpression['license']['id']) &&
+      $notExpression['license']['id'] === 'PS or PDF-font-exception-20170817');
+    $plain = $versioned->createLicense(['id' => 'GPL-2.0-only']);
+    assert_test("$version: plain SPDX id stays a license id",
+      isset($plain['license']['id']) && $plain['license']['id'] === 'GPL-2.0-only');
+  }
+
+  echo "\n";
+
   echo "=== Results ===\n";
   echo "Passed: $passed | Failed: $failed\n";
 
