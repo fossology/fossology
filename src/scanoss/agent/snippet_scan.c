@@ -453,6 +453,8 @@ int RebuildUpload(long upload_pk, char *tempFolder)
   int numrows;
   int i;
   char *uploadtree_tablename;
+  char *escaped_tablename;
+  int sql_length;
 
   if (!upload_pk) /* when upload_pk is empty */
   {
@@ -462,15 +464,39 @@ int RebuildUpload(long upload_pk, char *tempFolder)
 
   uploadtree_tablename = GetUploadtreeTableName(db_conn, upload_pk);
   if (NULL == uploadtree_tablename)
-    uploadtree_tablename = strdup("uploadtree_a");
+    uploadtree_tablename = g_strdup("uploadtree_a");
+  if (uploadtree_tablename[0] == '\0')
+  {
+    LOG_ERROR("Snippet scan: Empty uploadtree table name");
+    g_free(uploadtree_tablename);
+    return -1;
+  }
+
+  escaped_tablename = PQescapeIdentifier(db_conn, uploadtree_tablename,
+                                         strlen(uploadtree_tablename));
+  g_free(uploadtree_tablename);
+  if (NULL == escaped_tablename)
+  {
+    LOG_ERROR("Snippet scan: Could not escape uploadtree table name");
+    return -1;
+  }
+
   /*  retrieve the records to process */
-  snprintf(sqlbuf, sizeof(sqlbuf),
-           "SELECT * from uploadtree_a, upload  where upload_fk = upload_pk  and upload_pk = '%ld' ", upload_pk);
+  sql_length = snprintf(sqlbuf, sizeof(sqlbuf),
+                        "SELECT * from %s, upload  where upload_fk = upload_pk  and upload_pk = '%ld' ",
+                        escaped_tablename, upload_pk);
+  PQfreemem(escaped_tablename);
+  if (sql_length < 0 || (size_t)sql_length >= sizeof(sqlbuf))
+  {
+    LOG_ERROR("Snippet scan: Could not format upload query");
+    return -1;
+  }
+
   result = PQexec(db_conn, sqlbuf);
   if (fo_checkPQresult(db_conn, result, sqlbuf, __FILE__, __LINE__))
   {
     LOG_ERROR("Snippet scan: Error retrieving jobs");
-    exit(-1);
+    return -1;
   }
 
   numrows = PQntuples(result);
