@@ -233,6 +233,10 @@ class foconfig extends FO_Plugin
               $warning_msg = _(
                 "Error: You set $ui_label to ".htmlspecialchars($VarValue).". Valid  values are 'true' and 'false'.");
               echo "<script>alert('$warning_msg');</script>";
+            } else if (! strcmp($validation_function, 'check_integer')) {
+              $warning_msg = _(
+                "Error: $ui_label must be a non-negative whole number, you set it to ".htmlspecialchars($VarValue).".");
+              echo "<script>alert('$warning_msg');</script>";
             } else if (strpos($validation_function, "url")) {
               $warning_msg = _(
                 "Error: $ui_label ".htmlspecialchars($VarValue).", is not a reachable URL.");
