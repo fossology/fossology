@@ -18,7 +18,20 @@ on:
   release:
     types:
       - published
+  schedule:
+    - cron: '0 3 * * *'
   workflow_dispatch:
+    inputs:
+      no_cache:
+        description: 'Build without Docker layer cache to force fresh security updates'
+        required: false
+        type: boolean
+        default: false
+      min_php_version:
+        description: 'Optional minimum Debian PHP package version required (e.g. 8.4.28-1~deb13u1)'
+        required: false
+        type: string
+        default: ''
 
 jobs:
   docker-build:
@@ -45,17 +58,35 @@ jobs:
       run: |
         VERSION_PATTERN='([[:digit:]]+\.[[:digit:]]+\.[[:digit:]]+)(-?rc[[:digit:]]+)?-?([[:digit:]]*)-?[[:alnum:]]*'
         echo VERSION=$(git describe --tags > /dev/null 2>&1 && git describe --tags | head -1 | sed -re "s/${VERSION_PATTERN}/\\1.\\3\\2/" | sed -re 's/\.$/.0/') >> $GITHUB_ENV
+        if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+          echo "RUNTIME_APT_CACHE_BUST=${{ github.run_id }}" >> $GITHUB_ENV
+        else
+          echo "RUNTIME_APT_CACHE_BUST=$(date -u +%Y-%m-%d)" >> $GITHUB_ENV
+        fi
 
-    - name: Build and push main image
+    - name: Build main image
       uses: docker/build-push-action@v7
       with:
-        push: true
+        push: false
+        load: true
+        pull: true
+        no-cache: ${{ github.event_name == 'workflow_dispatch' && inputs.no_cache == true }}
         tags: fossology/fossology:latest
         context: .
         cache-from: type=gha
         cache-to: type=gha,mode=max
+        build-args: |
+          RUNTIME_APT_CACHE_BUST=${{ env.RUNTIME_APT_CACHE_BUST }}
         labels: |
           org.opencontainers.image.version=${VERSION}
+
+    - name: Verify PHP security packages
+      env:
+        MIN_PHP_VERSION: ${{ inputs.min_php_version }}
+      run: ./src/testing/docker/verify-security-updates.sh fossology/fossology:latest "${MIN_PHP_VERSION}"
+
+    - name: Push main image
+      run: docker push fossology/fossology:latest
 
     - name: Build and push runner image
       uses: docker/build-push-action@v7

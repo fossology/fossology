@@ -31,3 +31,6 @@ jobs:
 
     - name: Test standalone
       run: src/testing/docker/test-standalone.sh
+
+    - name: Verify PHP security packages
+      run: src/testing/docker/verify-security-updates.sh fossology
