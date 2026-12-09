@@ -9,6 +9,7 @@
 namespace Fossology\UI\Ajax;
 
 use Fossology\Lib\Auth\Auth;
+use Fossology\Lib\Dao\FolderDao;
 use Fossology\Lib\Dao\UploadDao;
 use Fossology\Lib\Dao\UserDao;
 use Fossology\Lib\Db\DbManager;
@@ -29,6 +30,8 @@ class AjaxBrowse extends DefaultPlugin
   private $uploadDao;
   /** @var UserDao $userDao */
   private $userDao;
+  /** @var FolderDao $folderDao */
+  private $folderDao;
   /** @var DbManager dbManager */
   private $dbManager;
   /** @var DataTablesUtility $dataTablesUtility */
@@ -49,6 +52,7 @@ class AjaxBrowse extends DefaultPlugin
     global $container;
     $this->uploadDao = $container->get('dao.upload');
     $this->userDao = $container->get('dao.user');
+    $this->folderDao = $container->get('dao.folder');
     $this->dbManager = $container->get('db.manager');
     $this->dataTablesUtility = $container->get('utils.data_tables_utility');
   }
@@ -284,8 +288,15 @@ class AjaxBrowse extends DefaultPlugin
    */
   private function getListOfUploadsOfFolder(Request $request)
   {
+    $folderId = intval($request->get('folder'));
+    $includeSubfolders = filter_var($request->get('includeSubfolders'), FILTER_VALIDATE_BOOLEAN);
+    $folderIds = $includeSubfolders ? $this->folderDao->getSubfolderIds($folderId) : array($folderId);
+    if (empty($folderIds)) {
+      $folderIds = array($folderId);
+    }
+
     $uploadBrowseProxy = new UploadBrowseProxy(Auth::getGroupId(), $this->userPerm, $this->dbManager);
-    $params = array($request->get('folder'));
+    $params = array($folderIds);
     $partQuery = $uploadBrowseProxy->getFolderPartialQuery($params);
 
     $iTotalRecordsRow = $this->dbManager->getSingleRow("SELECT count(*) FROM $partQuery", $params, __METHOD__ . "count.all");
@@ -326,11 +337,12 @@ class AjaxBrowse extends DefaultPlugin
 
   private function getSearchString($searchPattern)
   {
-    if (empty($searchPattern)) {
+    if ($searchPattern === null || $searchPattern === '') {
       return '';
     }
     $this->filterParams[] = "%$searchPattern%";
-    return ' AND upload_filename ilike $' . count($this->filterParams) . ' ';
+    $paramIdx = '$' . count($this->filterParams);
+    return " AND (upload_filename ilike $paramIdx OR upload_desc ilike $paramIdx OR ufile_name ilike $paramIdx) ";
   }
 
   /**

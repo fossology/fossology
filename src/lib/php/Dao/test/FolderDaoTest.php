@@ -199,4 +199,20 @@ class FolderDaoTest extends \PHPUnit\Framework\TestCase
     $badFolder = $this->folderDao->getFolder(987);
     assertThat($badFolder, is(nullValue()));
   }
+
+  public function testGetSubfolderIds()
+  {
+    $this->folderDao->ensureTopLevelFolder();
+    $folderA = $this->folderDao->insertFolder('A', '/A', FolderDao::TOP_LEVEL);
+    $folderB = $this->folderDao->insertFolder('B', '/A/B', $folderA);
+    $folderC = $this->folderDao->insertFolder('C', '/A/B/C', $folderB);
+    $folderD = $this->folderDao->insertFolder('D', '/D', FolderDao::TOP_LEVEL);
+
+    $subtreeA = $this->folderDao->getSubfolderIds($folderA);
+    assertThat($subtreeA, arrayContainingInAnyOrder(array($folderA, $folderB, $folderC)));
+    assertThat($subtreeA, not(hasItemInArray($folderD)));
+
+    $subtreeC = $this->folderDao->getSubfolderIds($folderC);
+    assertThat($subtreeC, arrayContainingInAnyOrder(array($folderC)));
+  }
 }
