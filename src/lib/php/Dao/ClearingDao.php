@@ -668,7 +668,10 @@ INSERT INTO clearing_decision (
             SELECT rb.lrb_pk, ce.clearing_event_pk ce_pk, ce.uploadtree_fk, rb.tried
             FROM relevant_bulks rb
               LEFT JOIN highlight_bulk h ON h.lrb_fk = rb.lrb_pk
-              LEFT JOIN clearing_event ce ON ce.clearing_event_pk = h.clearing_event_fk
+              LEFT JOIN LATERAL (
+                SELECT clearing_event_pk, uploadtree_fk FROM clearing_event
+                WHERE clearing_event_pk = h.clearing_event_fk LIMIT 1
+              ) ce ON true
             ), aggregated_tried AS (
             SELECT DISTINCT ON(lrb_pk) lrb_pk, ce_pk, tried, matched
             FROM (
