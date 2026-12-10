@@ -148,9 +148,6 @@ function QueryTag($ToAntelink, $tag_pk, $PrintOnly)
     exit;
   }
 
-  //closing the curl
-  curl_close($curlch);
-
   $response = json_decode($response);
 
   // print any errors

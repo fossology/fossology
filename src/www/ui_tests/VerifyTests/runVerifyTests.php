@@ -20,7 +20,7 @@ require_once '/usr/local/simpletest/reporter.php';
 require_once ('../../../tests/TestEnvironment.php');
 require_once('../../../tests/testClasses/timer.php');
 
-$Svn = `svnversion`;
+$Svn = shell_exec('svnversion');
 $start = new timer();
 $date = date('Y-m-d');
 $time = date('h:i:s-a');

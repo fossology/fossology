@@ -55,7 +55,12 @@ FUNCTION long add2license_ref(char *licenseName)
   LOG_WARNING("Does license name %s have multibyte encoding?", licenseName)
 
   /* verify the license is not already in the table */
-  snprintf(query, myBUFSIZ - 1, "SELECT rf_pk FROM " LICENSE_REF_TABLE " where rf_shortname='%s'", escLicName);
+  len = snprintf(query, myBUFSIZ - 1, "SELECT rf_pk FROM " LICENSE_REF_TABLE " where rf_shortname='%s'", escLicName);
+  if (len < 0 || len >= myBUFSIZ - 1)
+  {
+    LOG_ERROR("License name too long for a query: %s", licenseName);
+    return 0;
+  }
   result = PQexec(gl.pgConn, query);
   if (fo_checkPQresult(gl.pgConn, result, query, __FILE__, __LINE__))
     return 0;
@@ -71,8 +76,13 @@ FUNCTION long add2license_ref(char *licenseName)
   /* Insert the new license */
   specialLicenseText = "License by Nomos.";
 
-  snprintf(insert, myBUFSIZ - 1, "insert into license_ref(rf_shortname, rf_text, rf_detector_type) values('%s', '%s', 2)", escLicName,
+  len = snprintf(insert, myBUFSIZ - 1, "insert into license_ref(rf_shortname, rf_text, rf_detector_type) values('%s', '%s', 2)", escLicName,
       specialLicenseText);
+  if (len < 0 || len >= myBUFSIZ - 1)
+  {
+    LOG_ERROR("License name too long for an insert: %s", licenseName);
+    return 0;
+  }
   result = PQexec(gl.pgConn, insert);
   // ignore duplicate constraint failure (23505), report others
   if ((result == 0)

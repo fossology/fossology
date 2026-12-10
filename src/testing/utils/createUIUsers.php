@@ -85,7 +85,7 @@ class createUIUsers extends fossologyTestCase {
         NULL,1,$simple",
     );
 
-    $Svn = `svnversion`;
+    $Svn = shell_exec('svnversion');
     $date = date('Y-m-d');
     $time = date('h:i:s-a');
     print "Starting testcreateUIUsers on: " . $date . " at " . $time . "\n";

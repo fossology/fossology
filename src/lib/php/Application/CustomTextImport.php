@@ -70,7 +70,7 @@ class CustomTextImport
    * @param UserDao $userDao
    * @param LicenseDao $licenseDao Falls back to DI container when null.
    */
-  public function __construct(DbManager $dbManager, UserDao $userDao, LicenseDao $licenseDao = null)
+  public function __construct(DbManager $dbManager, UserDao $userDao, ?LicenseDao $licenseDao = null)
   {
     $this->dbManager = $dbManager;
     $this->userDao = $userDao;

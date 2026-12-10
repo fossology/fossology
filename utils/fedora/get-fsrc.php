@@ -99,7 +99,7 @@ if (array_key_exists("o",$options))
 
 chdir($fedora) or die("Can't chdir to $fedora, $php_errormsg\n");
 
-$date=`date`;
+$date=shell_exec('date');
 echo "Starting at: $date\n";
 
 // checkout and filter
@@ -128,13 +128,13 @@ foreach($list as $pkg){
   // case it.
   rtrim($pkg);
   //cli_PrintDebugMessage("\$pkg is:$pkg");
-  $dir = `pwd`;
+  $dir = shell_exec('pwd');
   print "Now at:$dir";
   if(!(chdir("$pkg"))){
     echo "ERROR: Can't chdir to $pkg, skipping: $php_errormsg\n";
     continue;
   }
-  $plist=`ls`;
+  $plist=shell_exec('ls');
 
   if (preg_match('/dead.package/', $plist)){
     echo "$pkg is a dead.package, skipping\n";
@@ -162,8 +162,8 @@ foreach($list as $pkg){
     chdir('..') or die("Can't chdir to .., $php_errormsg\n");
   }
   else{
-    $dir = `pwd`;
-    $date = `date`;
+    $dir = shell_exec('pwd');
+    $date = shell_exec('date');
     print "Now at:$dir";
     print "on $date";
     echo "Making $pkg\n";
@@ -185,7 +185,7 @@ foreach($list as $pkg){
   echo "-----\n\n";
 }
 
-$date=`date`;
+$date=shell_exec('date');
 print "Ending at: $date";
 
 /**

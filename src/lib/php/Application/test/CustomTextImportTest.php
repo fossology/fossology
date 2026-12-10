@@ -88,7 +88,6 @@ class CustomTextImportTest extends \PHPUnit\Framework\TestCase
   private function markAsCsvSource(): void
   {
     $prop = new \ReflectionProperty(CustomTextImport::class, 'unescapeNewlines');
-    $prop->setAccessible(true);
     $prop->setValue($this->importer, true);
   }
 

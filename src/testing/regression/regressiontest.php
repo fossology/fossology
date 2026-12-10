@@ -105,7 +105,6 @@ while (($FileName = readdir($DirH)) !== false)
   $ch = curl_init($URL);
   SetCurlArgs($ch);
   $contents = curl_exec( $ch );
-  curl_close( $ch );
 
   /* Save the output in $OutputDir */
   $OutFileName = $OutputDir . "/$FileName";

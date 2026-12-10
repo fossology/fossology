@@ -57,7 +57,7 @@ foreach ($jobStatuses as $jobStatus) {
     case JobStatus::FAILED:
       print "status=ERROR\n";
       exit(0);
-    case JobStatus::RUNNING;
+    case JobStatus::RUNNING:
       $runningJobs = true;
       break;
     default:
