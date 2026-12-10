@@ -339,6 +339,162 @@ static int dbgIdxGrep(int licTextIdx, char *buf, int show)
   return ret;
 }
 
+static regex_t *getInnerSourceRegex(int idx, regex_t *localRegc, int *needFree)
+{
+  if (licText[idx].compiled) {
+    *needFree = 0;
+    return idx_regc + idx;
+  }
+  if (regcomp(localRegc, licText[idx].regex, REG_ICASE | REG_EXTENDED) != 0) {
+    *needFree = 0;
+    return NULL;
+  }
+  *needFree = 1;
+  return localRegc;
+}
+
+static int hasInnerLicensingClause(const char *start, const char *end)
+{
+  static const char *const clauses[] = {
+      " licensed under ", " licenced under ", " released under ",
+      " distributed under ", " redistributed under ", " governed under "
+  };
+  const char *underPos = NULL;
+  const char *p;
+  size_t i;
+
+  for (p = start; p + 7 <= end; p++) {
+    if (strncasecmp(p, " under ", 7) == 0) {
+      underPos = p + 6;
+      break;
+    }
+  }
+  if (!underPos) {
+    return 0;
+  }
+  for (i = 0; i < sizeof(clauses) / sizeof(clauses[0]); i++) {
+    size_t cLen = strlen(clauses[i]);
+    for (p = underPos; p + cLen <= end; p++) {
+      if (strncasecmp(p, clauses[i], cLen) == 0) {
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
+
+static int matchOverlapsNegation(const char *win, size_t prefixLen, int negIdx)
+{
+  regex_t localRegc;
+  int needFree = 0;
+  regex_t *rp = getInnerSourceRegex(negIdx, &localRegc, &needFree);
+  regmatch_t rm;
+  const char *cursor = win;
+
+  if (!rp) {
+    return 0;
+  }
+  while (regexec(rp, cursor, 1, &rm, 0) == 0) {
+    size_t matchEnd = (size_t)(cursor - win) + (size_t)rm.rm_eo;
+    if (negIdx == _PHR_NOT_INNER_SOURCE_1 &&
+        hasInnerLicensingClause(cursor + rm.rm_so, cursor + rm.rm_eo)) {
+      cursor += rm.rm_so >= 0 ? (size_t)rm.rm_so + 1 : 1;
+      continue;
+    }
+    if (matchEnd > prefixLen) {
+      if (needFree) {
+        regfree(rp);
+      }
+      return 1;
+    }
+    cursor += rm.rm_eo > 0 ? rm.rm_eo : 1;
+  }
+  if (needFree) {
+    regfree(rp);
+  }
+  return 0;
+}
+
+static size_t findInnerSourceParagraphStart(const char *buf, size_t absStart)
+{
+  const char *sep = " xyzzy ";
+  size_t sepLen = 7;
+  size_t paraStart = 0;
+  const char *p = buf;
+
+  while ((p = strstr(p, sep)) != NULL) {
+    size_t nextStart = (size_t)(p - buf) + sepLen;
+    if (nextStart <= absStart) {
+      paraStart = nextStart;
+      p += sepLen;
+    }
+    else {
+      break;
+    }
+  }
+  return paraStart;
+}
+
+static int isInnerSourceMatchNegated(const char *buf, size_t absStart, size_t absEnd)
+{
+  char stackWin[512];
+  char *win = stackWin;
+  char *dynWin = NULL;
+  size_t winStart = findInnerSourceParagraphStart(buf, absStart);
+  size_t len;
+  size_t prefixLen;
+  int negated;
+
+  if (absEnd <= winStart) {
+    return 0;
+  }
+  len = absEnd - winStart;
+  if (len >= sizeof(stackWin)) {
+    dynWin = (char *)malloc(len + 1);
+    if (!dynWin) {
+      return 1;
+    }
+    win = dynWin;
+  }
+  prefixLen = absStart - winStart;
+  memcpy(win, buf + winStart, len);
+  win[len] = NULL_CHAR;
+  negated = matchOverlapsNegation(win, prefixLen, _PHR_NOT_INNER_SOURCE_1) ||
+      matchOverlapsNegation(win, prefixLen, _PHR_NOT_INNER_SOURCE_2);
+  if (dynWin) {
+    free(dynWin);
+  }
+  return negated;
+}
+
+static int hasPositiveInnerSourceInBuf(const char *buf, int patIdx)
+{
+  regex_t localRegc;
+  int needFree = 0;
+  regex_t *rp = getInnerSourceRegex(patIdx, &localRegc, &needFree);
+  regmatch_t rm;
+  const char *cursor = buf;
+
+  if (!rp) {
+    return 0;
+  }
+  while (regexec(rp, cursor, 1, &rm, 0) == 0) {
+    size_t absStart = (size_t)(cursor - buf) + (size_t)rm.rm_so;
+    size_t absEnd = (size_t)(cursor - buf) + (size_t)rm.rm_eo;
+    if (!isInnerSourceMatchNegated(buf, absStart, absEnd)) {
+      if (needFree) {
+        regfree(rp);
+      }
+      return 1;
+    }
+    cursor += rm.rm_eo > 0 ? rm.rm_eo : 1;
+  }
+  if (needFree) {
+    regfree(rp);
+  }
+  return 0;
+}
+
 /**
  * \brief Parse a file to check all the possible licenses and add them to
  * matches
@@ -13087,6 +13243,20 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   cleanLicenceBuffer();
   listClear(&whereList, NO);      /* clear "unused" matches */
   cleanLicenceBuffer();
+  if (maxInterest != IL_HIGH &&
+      (INFILE(_LT_INNER_SOURCE_1) || INFILE(_LT_INNER_SOURCE_2) ||
+          INFILE(_LT_INNER_SOURCE_3))) {
+    item_t *innerSp = listGetItem(&searchList, _SEED(_LT_INNER_SOURCE_1));
+    if (innerSp && innerSp->buf &&
+        (hasPositiveInnerSourceInBuf(innerSp->buf, _LT_INNER_SOURCE_1) ||
+            hasPositiveInnerSourceInBuf(innerSp->buf, _LT_INNER_SOURCE_2) ||
+            hasPositiveInnerSourceInBuf(innerSp->buf, _LT_INNER_SOURCE_3))) {
+      INTERESTING("Inner-source");
+    }
+    else {
+      (void) clearLastElementOfLicenceBuffer();
+    }
+  }
   /*
    * If we still haven't found anything, check for the really-low interest
    * items such as copyrights, and references to keywords (patent/trademark)

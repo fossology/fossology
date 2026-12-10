@@ -1,0 +1,2 @@
+Copyright 2026 ACME Corp.
+This component is licensed under ACME inner source license.

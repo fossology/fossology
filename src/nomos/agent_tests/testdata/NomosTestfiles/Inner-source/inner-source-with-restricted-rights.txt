@@ -1,0 +1,3 @@
+Use of software is restricted.
+Use, duplication, or disclosure is subject to restrictions.
+This component is licensed under ACME inner source license.

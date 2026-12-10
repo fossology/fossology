@@ -1,0 +1,2 @@
+Part A is licensed under custom rather than inner source.
+Part B is licensed under ACME inner source license.

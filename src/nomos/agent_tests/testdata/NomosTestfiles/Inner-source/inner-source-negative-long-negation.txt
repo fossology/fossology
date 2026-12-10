@@ -1,0 +1,1 @@
+This software is NOT being redistributed exclusively under company internal inner-source license.

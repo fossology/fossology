@@ -1,0 +1,2 @@
+The license of a Debian component may not restrict other software.
+Note: inner source license mentioned.

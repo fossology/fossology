@@ -3525,6 +3525,26 @@
 %KEY% "licen[cs]"
 %STR% "the inner net licen[cs]e version 2 applies to"
 #
+%ENTRY% _LT_INNER_SOURCE_1
+%KEY% "source"
+%STR% "(licen[cs]ed|released|r?e?-?distributed|governed) ((only|solely|exclusively|internally|now|also|hereby) )?under ([a-z0-9_-]+ ){0,3}\<inner[ -]?source\>"
+#
+%ENTRY% _LT_INNER_SOURCE_2
+%KEY% "source"
+%STR% "\<licen[cs]e:? \<inner[ -]?source\>"
+#
+%ENTRY% _LT_INNER_SOURCE_3
+%KEY% "source"
+%STR% "\<inner[ -]?source\> (software )?\<licen[cs]e\>"
+#
+%ENTRY% _PHR_NOT_INNER_SOURCE_1
+%KEY% "source"
+%STR% "(\<not\>|isnt|arent|wasnt|werent|doesnt|dont|didnt|cannot|never) (be |being )?(licen[cs]ed|released|r?e?-?distributed|governed) ((only|solely|exclusively|internally|now|also|hereby) )?under ([a-z0-9_-]+ ){0,3}\<inner[ -]?source\>"
+#
+%ENTRY% _PHR_NOT_INNER_SOURCE_2
+%KEY% "source"
+%STR% "(\<not\>|never|neither|rather than|instead of) (an? )?\<inner[ -]?source\>"
+#
 %ENTRY% _LT_INTEL
 %KEY% "licen[cs]"
 %STR% "intel open source licen[cs]e"

@@ -1,0 +1,3 @@
+END USER LICENSE AGREEMENT
+Use of this software is governed by license agreement.
+This component is licensed under ACME inner source license.

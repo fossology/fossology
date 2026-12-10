@@ -1,0 +1,3 @@
+Copyright 2026 ACME Corp.
+Universal Permissive License Version 1.0
+Note: inner source license reference.

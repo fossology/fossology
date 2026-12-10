@@ -1,0 +1,2 @@
+SPDX-License-Identifier: Apache-2.0
+This component is licensed under ACME inner source license.

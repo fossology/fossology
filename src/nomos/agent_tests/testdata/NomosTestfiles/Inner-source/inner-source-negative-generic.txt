@@ -1,0 +1,2 @@
+This component is licensed under a custom internal license.
+Read inner HTML source code from the document.
