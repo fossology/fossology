@@ -64,6 +64,16 @@ class SpdxTwoImportSource implements ImportSource
     }
   }
 
+  /**
+   * Check if a version returned by getVersion() belongs to SPDX 2.x
+   * @param string|null $version Version like "2.1"
+   * @return bool
+   */
+  public static function isSupportedVersion($version)
+  {
+    return is_string($version) && preg_match('/^2\.\d+$/', $version) === 1;
+  }
+
   private function loadGraph($filename, $uri = null)
   {
     /** @var Graph $graph */
