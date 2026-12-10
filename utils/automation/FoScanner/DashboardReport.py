@@ -92,13 +92,16 @@ class DashboardReport(ReportBase):
   # Result collection helpers
   # -----------------------------------------------------------------
  
-  def _collect_license_results(self) -> list[ScanResult | ScanResultList]:
-    """Return merged nomos+ojo results from all packages."""
-    results: list[ScanResult | ScanResultList] = []
-    parent = self.scanner.get_scan_packages().parent_package
-    results.extend(parent.get('SCANNER_RESULTS', []))
-    for dep in self.scanner.get_scan_packages().dependencies.values():
-      results.extend(dep.get('SCANNER_RESULTS', []))
+  def _collect_license_results(
+      self,
+  ) -> list[tuple[str | None, ScanResult | ScanResultList]]:
+    """Return merged scanner results with their dependency PURL, if any."""
+    packages = self.scanner.get_scan_packages()
+    results: list[tuple[str | None, ScanResult | ScanResultList]] = [
+      (None, res) for res in packages.parent_package.get('SCANNER_RESULTS', [])
+    ]
+    for purl, dep in packages.dependencies.items():
+      results.extend((purl, res) for res in dep.get('SCANNER_RESULTS', []))
     return results
  
   def _get_counts(self) -> tuple[int, int]:
@@ -123,11 +126,12 @@ class DashboardReport(ReportBase):
              component_count, dep_count.
     """
     license_counter: Counter = Counter()
-    files_with_license: set[str] = set()
-    all_files: set[str] = set()
+    files_with_license: set[tuple[str | None, str]] = set()
+    all_files: set[tuple[str | None, str]] = set()
 
-    for res in license_results:
-      all_files.add(res.file)
+    for purl, res in license_results:
+      file_key = (purl, res.file)
+      all_files.add(file_key)
       licenses = set()
       if isinstance(res, ScanResultList):
         for item in res.result:
@@ -141,7 +145,13 @@ class DashboardReport(ReportBase):
 
       for lic in licenses:
         license_counter[lic] += 1
-        files_with_license.add(res.file)
+        files_with_license.add(file_key)
+
+    path_counts = Counter(path for _, path in all_files)
+    unknown_files = sorted(
+      f'{path} ({purl or "parent"})' if path_counts[path] > 1 else path
+      for purl, path in all_files - files_with_license
+    )
 
     failed_by_license: dict[str, list[str]] = {}
     for res in failed_results:
@@ -155,7 +165,7 @@ class DashboardReport(ReportBase):
         license_counter.items(), key=lambda x: x[1], reverse=True
       ),
       'failed_by_license': failed_by_license,
-      'unknown_files': sorted(all_files - files_with_license),
+      'unknown_files': unknown_files,
       'unique_licenses': len(license_counter),
       'total_files': len(all_files),
       'component_count': component_count,
