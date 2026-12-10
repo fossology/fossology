@@ -185,6 +185,8 @@ if($dbManager->existsTable("author"))
 // Migration script to clear tables for new constraints
 require_once("$LIBEXECDIR/dbmigrate_3.3-3.4.php");
 Migrate_33_34($dbManager, $Verbose);
+require_once("$LIBEXECDIR/dbmigrate_highlight-constraints.php");
+Migrate_Highlight_Constraints($dbManager, $Verbose);
 
 $FailMsg = $libschema->applySchema($SchemaFilePath, $Verbose, $DatabaseName, $migrateColumns);
 if ($FailMsg)
