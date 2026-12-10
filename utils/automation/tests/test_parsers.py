@@ -8,6 +8,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import Mock, patch
 
 from ScanDeps.Downloader import Downloader
@@ -234,6 +235,36 @@ class DownloaderTest(unittest.TestCase):
             continue
         self.assertNotIn('escaped.txt', files)
         self.assertTrue(all(f.startswith('out' + os.sep) for f in files))
+
+  def test_archive_base_dir_is_an_extracted_directory(self):
+    layouts = [(['NOTICE'], ''),
+               (['NOTICE', 'README'], ''),
+               (['pkg/NOTICE'], 'pkg')]
+    for extension in ('zip', 'tar'):
+      for members, expected in layouts:
+        with self.subTest(extension=extension, members=members), \
+             tempfile.TemporaryDirectory() as directory:
+          archive_path = os.path.join(directory, f'source.{extension}')
+          if extension == 'zip':
+            with zipfile.ZipFile(archive_path, 'w') as archive:
+              for member in members:
+                archive.writestr(member, b'example')
+          else:
+            make_tar(archive_path, [(m, 'file', b'example') for m in members])
+          purl = 'pkg:pypi/example@1.0'
+          parser = make_parser(directory, [purl])
+          component = parser.parsed_components[purl]
+          component[DOWNLOAD_URL_KEY] = f'https://example.com/pkg.{extension}'
+          response = Mock()
+          with open(archive_path, 'rb') as archive:
+            response.iter_content.return_value = [archive.read()]
+          with patch('ScanDeps.Downloader.requests.get', return_value=response):
+            Downloader().download_concurrently(parser)
+          self.assertEqual(component['base_dir'], expected)
+          scan_dir = os.path.join(component['download_dir'], expected)
+          self.assertTrue(os.path.isdir(scan_dir), scan_dir)
+          with open(os.path.join(scan_dir, 'NOTICE'), 'rb') as extracted:
+            self.assertEqual(extracted.read(), b'example')
 
   def test_debian_source_download_survives_timeout(self):
     purl = 'pkg:deb/debian/bash@5.2?arch=source'

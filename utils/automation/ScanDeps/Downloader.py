@@ -73,12 +73,9 @@ class Downloader:
     else:
       tar_ref.extractall(destination, members=safe_members)
 
-  def __get_archive_base_dir(self, archive_path: str) -> str:
-    """
-    Determines the base directory within an extracted archive.
-    Assumes a common pattern where archives may contain a single top-level
-    directory or none.
-    """
+  def __get_archive_base_dir(self, archive_path: str,
+                             destination: str | Path) -> str:
+    """Return the single extracted wrapper directory, or an empty string."""
     base_dir = ""
     try:
       if zipfile.is_zipfile(archive_path):
@@ -111,7 +108,9 @@ class Downloader:
       logging.warning(
         f"Could not inspect archive {archive_path} for base directory: {e}"
       )
-    return base_dir
+    if base_dir and os.path.isdir(os.path.join(destination, base_dir)):
+      return base_dir
+    return ""
 
   def __download_package(self, component: dict) -> None:
     download_url = component.get(DOWNLOAD_URL_KEY)
@@ -177,15 +176,9 @@ class Downloader:
       if zipfile.is_zipfile(temp_archive_path):
         with zipfile.ZipFile(temp_archive_path, 'r') as zip_ref:
           self.__extract_zip(zip_ref, package_folder)
-        base_dir = self.__get_archive_base_dir(
-          temp_archive_path
-        )
       elif tarfile.is_tarfile(temp_archive_path):
         with tarfile.open(temp_archive_path, 'r:*') as tar_ref:
           self.__extract_tar(tar_ref, package_folder)
-        base_dir = self.__get_archive_base_dir(
-          temp_archive_path
-        )
       else:
         logging.warning(
           f"Unsupported file format for extraction: {file_extension} for "
@@ -193,6 +186,7 @@ class Downloader:
         )
         return
 
+      base_dir = self.__get_archive_base_dir(temp_archive_path, package_folder)
       # Update base_dir in parser's components, ensuring thread safety
       purl = component.get('purl')
       if purl and self.parser and purl in self.parser.parsed_components:
@@ -324,7 +318,8 @@ class Downloader:
         archive_path = archives[0]
         with tarfile.open(archive_path, 'r:*') as tar_ref:
           self.__extract_tar(tar_ref, package_folder)
-        base_dir = self.__get_archive_base_dir(str(archive_path))
+        base_dir = self.__get_archive_base_dir(str(archive_path),
+                                               package_folder)
         if not base_dir:
           raise RuntimeError('Patched source archive has no single base directory.')
         component['base_dir'] = base_dir
