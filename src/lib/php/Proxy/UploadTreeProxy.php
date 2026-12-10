@@ -28,6 +28,7 @@ class UploadTreeProxy extends DbViewProxy
   const OPT_SCAN_REF = 'scanRef';
   const OPT_CONCLUDE_REF = 'conRef';
   const OPT_SKIP_ALREADY_CLEARED = 'alreadyCleared';
+  const OPT_SKIP_NOT_TO_BE_DISCUSSED = 'notToBeDiscussed';
 
   /** @var string */
   private $uploadTreeTableName;
@@ -244,6 +245,7 @@ class UploadTreeProxy extends DbViewProxy
       case "noLicense":
       case "nolicensenocopyright":
       case self::OPT_SKIP_ALREADY_CLEARED:
+      case self::OPT_SKIP_NOT_TO_BE_DISCUSSED:
       case "noCopyright":
       case "noIpra":
       case "noEcc":
@@ -325,6 +327,11 @@ class UploadTreeProxy extends DbViewProxy
       "lf.pfile_fk = ut.pfile_fk $agentFilter))" .
       "OR EXISTS (SELECT 1 FROM clearing_decision AS cd " .
       "WHERE cd.group_fk = $groupId AND ut.uploadtree_pk = cd.uploadtree_fk))";
+    $decisionQuery = "
+SELECT cd.decision_type
+FROM clearing_decision cd
+WHERE $globalSql
+ORDER BY cd.clearing_decision_pk DESC LIMIT 1";
 
     switch ($skipThese) {
       case "noLicense":
@@ -334,13 +341,10 @@ class UploadTreeProxy extends DbViewProxy
               " OR EXISTS (SELECT 1 FROM copyright cp WHERE cp.pfile_fk=ut.pfile_fk)" .
               " OR EXISTS (SELECT 1 FROM copyright_decision AS cd WHERE ut.pfile_fk = cd.pfile_fk))";
       case self::OPT_SKIP_ALREADY_CLEARED:
-        $decisionQuery = "
-SELECT cd.decision_type
-FROM clearing_decision cd
-WHERE $globalSql
-ORDER BY cd.clearing_decision_pk DESC LIMIT 1";
         return " $conditionQueryHasLicense
             AND NOT EXISTS (SELECT 1 FROM ($decisionQuery) AS latest_decision WHERE latest_decision.decision_type IN (".DecisionTypes::IRRELEVANT.",".DecisionTypes::IDENTIFIED.",".DecisionTypes::DO_NOT_USE.",".DecisionTypes::NON_FUNCTIONAL."))";
+      case self::OPT_SKIP_NOT_TO_BE_DISCUSSED:
+        return "EXISTS (SELECT 1 FROM ($decisionQuery) AS latest_decision WHERE latest_decision.decision_type = ".DecisionTypes::TO_BE_DISCUSSED.")";
       case "noCopyright":
         return "(EXISTS (SELECT 1 FROM copyright cp WHERE cp.pfile_fk=ut.pfile_fk and cp.hash is not null)" .
               " OR EXISTS (SELECT 1 FROM copyright_decision AS cd WHERE ut.pfile_fk = cd.pfile_fk))";

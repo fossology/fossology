@@ -64,6 +64,11 @@ class AjaxExplorer extends DefaultPlugin
   /** @var UploadTreeProxy $noLicenseUploadTreeView
    * DB proxy view to hold upload tree entries for files with no license */
   private $noLicenseUploadTreeView;
+  /** @var array [uploadtree_id]=>cnt  pending files whose latest decision is To be discussed */
+  private $filesToBeDiscussed;
+  /** @var UploadTreeProxy $toBeDiscussedUploadTreeView
+   * DB proxy view to hold upload tree entries for pending files marked To be discussed */
+  private $toBeDiscussedUploadTreeView;
   /** @var array */
   protected $agentNames = AgentRef::AGENT_LIST;
   /** @var array $cacheClearedCounter
@@ -89,6 +94,8 @@ class AjaxExplorer extends DefaultPlugin
     $this->filesToBeCleared = [];
     $this->alreadyClearedUploadTreeView = NULL;
     $this->noLicenseUploadTreeView = NULL;
+    $this->filesToBeDiscussed = [];
+    $this->toBeDiscussedUploadTreeView = NULL;
     $this->cacheClearedCounter = [];
   }
 
@@ -100,6 +107,9 @@ class AjaxExplorer extends DefaultPlugin
     }
     if ($this->noLicenseUploadTreeView !== NULL) {
       $this->noLicenseUploadTreeView->unmaterialize();
+    }
+    if ($this->toBeDiscussedUploadTreeView !== NULL) {
+      $this->toBeDiscussedUploadTreeView->unmaterialize();
     }
   }
 
@@ -456,6 +466,8 @@ class AjaxExplorer extends DefaultPlugin
     $filesToBeCleared = array_key_exists($childItemTreeBounds->getItemId()
         , $this->filesToBeCleared) ? $this->filesToBeCleared[$childItemTreeBounds->getItemId()] : 0;
 
+    $filesToBeDiscussed = $this->filesToBeDiscussed[$childItemTreeBounds->getItemId()] ?? 0;
+
     $filesCleared = $filesToBeCleared - $filesThatShouldStillBeCleared;
 
     $img = ($filesCleared == $filesToBeCleared) ? 'green' : 'red';
@@ -469,8 +481,11 @@ class AjaxExplorer extends DefaultPlugin
              ) ? 'grey' : $img;
     }
 
-    // override green/red flag with yellow flag in case of single file with decision type "To Be Discussed"
-    $isDecisionTBD = $this->clearingDao->isDecisionCheck($childUploadTreeId, $groupId, DecisionTypes::TO_BE_DISCUSSED);
+    // override green/red flag with yellow flag if every file still to be cleared in a folder is "To Be Discussed",
+    // or in case of single file with that decision type
+    $isDecisionTBD = ($isContainer && $filesThatShouldStillBeCleared > 0
+        && $filesToBeDiscussed == $filesThatShouldStillBeCleared)
+      || $this->clearingDao->isDecisionCheck($childUploadTreeId, $groupId, DecisionTypes::TO_BE_DISCUSSED);
     $img = $isDecisionTBD ? 'yellow' : $img;
 
     // override green/red flag with greenRed flag in case of single file with decision type "Do Not Use" or "Non functional"
@@ -555,6 +570,22 @@ class AjaxExplorer extends DefaultPlugin
       $this->noLicenseUploadTreeView->materialize();
     }
 
+    if ($this->toBeDiscussedUploadTreeView === NULL && ! $isFlat) {
+      // Built from the pending view, so it can never count a file that is not pending
+      $this->toBeDiscussedUploadTreeView = new UploadTreeProxy(
+        $itemTreeBounds->getUploadId(),
+        $options = array(
+          UploadTreeProxy::OPT_SKIP_THESE => UploadTreeProxy::OPT_SKIP_NOT_TO_BE_DISCUSSED,
+          UploadTreeProxy::OPT_ITEM_FILTER => "AND (lft BETWEEN " .
+          $itemTreeBounds->getLeft() . " AND " . $itemTreeBounds->getRight() . ") " .
+          "AND uploadtree_pk IN (SELECT uploadtree_pk FROM " .
+          $this->alreadyClearedUploadTreeView->getDbViewName() . ")",
+          UploadTreeProxy::OPT_GROUP_ID => $groupId
+        ), $itemTreeBounds->getUploadTreeTableName(),
+        $viewName = 'to_be_discussed_uploadtree' . $itemTreeBounds->getUploadId());
+      $this->toBeDiscussedUploadTreeView->materialize();
+    }
+
     $this->updateFilesToBeCleared($isFlat, $itemTreeBounds);
     $allDecisions = $this->clearingDao->getFileClearingsFolder($itemTreeBounds,
       $groupId, $isFlat);
@@ -564,8 +595,8 @@ class AjaxExplorer extends DefaultPlugin
   }
 
   /**
-   * Update filesThatShouldStillBeCleared and filesToBeCleared counts if the
-   * passed item has not been cached yet.
+   * Update filesThatShouldStillBeCleared, filesToBeCleared and (tree view only)
+   * filesToBeDiscussed counts if the passed item has not been cached yet.
    * @param boolean $isFlat
    * @param ItemTreeBounds $itemTreeBounds
    */
@@ -584,6 +615,9 @@ class AjaxExplorer extends DefaultPlugin
           $itemId));
       $this->filesToBeCleared = array_replace($this->filesToBeCleared,
         $this->noLicenseUploadTreeView->countMaskedNonArtifactChildren(
+          $itemId));
+      $this->filesToBeDiscussed = array_replace($this->filesToBeDiscussed,
+        $this->toBeDiscussedUploadTreeView->countMaskedNonArtifactChildren(
           $itemId));
     } else {
       $this->filesThatShouldStillBeCleared = array_replace(
