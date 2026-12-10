@@ -1,0 +1,3 @@
+This program is governed exclusively by the GPL v2. Although the GPL v2 lets a
+licensee use version 2 or any later version, you do not have the option to
+choose to use it under any revised or new version of the GPL.

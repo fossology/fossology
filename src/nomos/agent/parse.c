@@ -801,7 +801,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mGPL] = 1;
   }
   cleanLicenceBuffer();
-  if (INFILE(_LT_GPL_3_0_APTANA)) {
+  if (INFILE(_LT_GPL_3_0_APTANA_title) && INFILE(_LT_GPL_3_0_APTANA)) {
     INTERESTING("GPL-3.0-with-Aptana-exception");
     lmem[_mGPL] = 1;
   }
@@ -3294,7 +3294,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
       lmem[_mGPL] = 1;
     }
     else if (INFILE(_LT_GPL_1) && !HASTEXT(_LT_GPL_EXCEPT_0, REG_EXTENDED)) {
-      if (INFILE(_PHR_GPL2_OR_LATER_1) && !HASTEXT(_LT_IGNORE_CLAUSE, REG_EXTENDED))
+      if (INFILE(_PHR_GPL2_OR_LATER_1) && NOT_INFILE(_PHR_GPL2_ONLY_7)
+          && !HASTEXT(_LT_IGNORE_CLAUSE, REG_EXTENDED))
       {
         INTERESTING(lDebug ? "PHR(GPL2_OR_LATER#1)" : "GPL-2.0-or-later");
         lmem[_mGPL] = 1;
@@ -3318,7 +3319,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
       }
     }
     else if ((INFILE(_LT_GPL_V2) || INFILE(_LT_GPL_V2_ref) || INFILE(_LT_GPL_V2_ref1) || INFILE(_LT_GPL_V2_ref2) || INFILE(_LT_GPL_V2_as_published)) && !HASTEXT(_LT_GPL_EXCEPT_0, REG_EXTENDED)) {
-      if (INFILE(_PHR_GPL2_OR_LATER_1) && !HASTEXT(_LT_IGNORE_CLAUSE, REG_EXTENDED))
+      if (INFILE(_PHR_GPL2_OR_LATER_1) && NOT_INFILE(_PHR_GPL2_ONLY_7)
+          && !HASTEXT(_LT_IGNORE_CLAUSE, REG_EXTENDED))
       {
         INTERESTING(lDebug ? "PHR(GPL2_OR_LATER#2)" : "GPL-2.0-or-later");
         lmem[_mGPL] = 1;
@@ -3343,11 +3345,11 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
         lmem[_mGPL] = 1;
       }
     }
-    else if (INFILE(_TITLE_GPL3_ref3_later)) {
+    else if (!lmem[_mGPL] && INFILE(_TITLE_GPL3_ref3_later)) {
       INTERESTING("GPL-3.0-or-later");
       lmem[_mGPL] = 1;
     }
-    else if (INFILE(_TITLE_GPL3_ref4_later)) {
+    else if (!lmem[_mGPL] && INFILE(_TITLE_GPL3_ref4_later)) {
       INTERESTING("GPL-3.0-or-later");
       lmem[_mGPL] = 1;
     }
@@ -3500,7 +3502,10 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
         INTERESTING(lDebug ? "LGPL(or)" : cp);
         lmem[_mLGPL] = 1;
       }
-      else if (INFILE(_PHR_LGPL21_OR_LATER_2)) {
+      else if (INFILE(_PHR_LGPL21_OR_LATER_2)
+          || ((INFILE(_PHR_LGPL21_OR_LATER_1) || HASTEXT(_PHR_LGPL21_OR_LATER_3, REG_EXTENDED))
+            && !HASTEXT(_LT_IGNORE_CLAUSE, REG_EXTENDED)
+            && NOT_INFILE(_PHR_LGPL21_ONLY_elect))) {
         INTERESTING(lDebug ? "LGPL-2.1-or-later(_LATER_2)" : "LGPL-2.1-or-later");
         lmem[_mLGPL] = 1;
       }
@@ -3521,7 +3526,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
         lmem[_mGPL] = 1;
       }
       else if ((GPL_INFILE(_LT_GPL3ref2) || GPL_INFILE(_PHR_GPL3_OR_LATER)
-            || GPL_INFILE(_PHR_GPL3_OR_LATER_ref1) || GPL_INFILE(_PHR_GPL3_OR_LATER_ref2))
+            || GPL_INFILE(_PHR_GPL3_OR_LATER_ref1) || GPL_INFILE(_PHR_GPL3_OR_LATER_ref2)
+            || GPL_INFILE(_LT_GPL_V3_NAMED_later) || GPL_INFILE(_LT_GPL_V3_NAMED_later2))
             && !HASTEXT(_LT_IGNORE_CLAUSE, REG_EXTENDED))
       {
         INTERESTING("GPL-3.0-or-later");
@@ -3822,7 +3828,16 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   else if ( !lmem[_mGPL] && !INFILE(_TITLE_MIROS) && (INFILE(_LT_GPL_V2_NAMED) || INFILE(_LT_GPL_V2_NAMED_ref1)))
   {
-    INTERESTING(lDebug ? "GPLV2(named)" : "GPL-2.0-only");
+    /* _PHR_GPL2_OR_LATER_1 also fires on "and no later version" */
+    if (INFILE(_PHR_GPL2_OR_LATER_1) && NOT_INFILE(_PHR_GPL2_ONLY_2)
+        && NOT_INFILE(_PHR_GPL2_ONLY_3) && NOT_INFILE(_PHR_GPL2_ONLY_6)
+        && NOT_INFILE(_PHR_GPL2_ONLY_7)
+        && !HASTEXT(_LT_IGNORE_CLAUSE, REG_EXTENDED)) {
+      INTERESTING(lDebug ? "GPLV2(named,later)" : "GPL-2.0-or-later");
+    }
+    else {
+      INTERESTING(lDebug ? "GPLV2(named)" : "GPL-2.0-only");
+    }
     lmem[_mGPL] = 1;
   }
   else if (!lmem[_mGPL] && INFILE(_LT_GPL_V3_NAMED_later))
@@ -14129,6 +14144,7 @@ char *lgplVersion(char *filetext, int size, int isML, int isPS)
   /* */
   if ((INFILE(_PHR_LGPL21_OR_LATER_1)
       || INFILE(_PHR_LGPL21_OR_LATER_2)
+      || INFILE(_PHR_LGPL21_OR_LATER_5)
       || HASTEXT(_PHR_LGPL21_OR_LATER_3, REG_EXTENDED)
       || HASTEXT(_PHR_LGPL21_OR_LATER_4, REG_EXTENDED))
       && !HASTEXT(_LT_IGNORE_CLAUSE, REG_EXTENDED))
@@ -14284,7 +14300,7 @@ char *gplVersion(char *filetext, int size, int isML, int isPS)
     }
     /* _PHR_GPL2_OR_LATER_1 also fires on "and no later version" */
     else if (INFILE(_PHR_GPL2_ONLY_2) || INFILE(_PHR_GPL2_ONLY_3)
-        || INFILE(_PHR_GPL2_ONLY_6)) {
+        || INFILE(_PHR_GPL2_ONLY_6) || INFILE(_PHR_GPL2_ONLY_7)) {
       lstr = "GPL-2.0-only";
     }
     else if (!HASTEXT(_LT_IGNORE_CLAUSE, REG_EXTENDED)) {
@@ -14998,6 +15014,11 @@ int findPhrase(int index, char *filetext, int size, int isML, int isPS,
           cp = sp->buf + seo;       /* "nil" loop */
         }
         for (ptr = sp->buf+seo; cp < ptr; cp++) {
+          /* the 0 of "3.0" is the same version */
+          if (*cp == '0' && cp - 1 >= sp->buf
+              && (*(cp - 1) == '3' || (cp - 2 >= sp->buf && *(cp - 2) == '3' && !isalnum(*(cp - 1))))) {
+            continue;
+          }
           if (isdigit(*cp) && *cp != '3') {
             if (lDiags) {
               printf("... vers %c!\n",

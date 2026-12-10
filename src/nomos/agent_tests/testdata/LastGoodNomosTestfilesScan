@@ -692,6 +692,12 @@ File NomosTestfiles/GPL/UploadWizardCampaign.php contains license(s) GPL-2.0-or-
 File NomosTestfiles/GPL/version.c contains license(s) GPL-3.0-or-later
 File NomosTestfiles/GPL/webserver.h contains license(s) Dual-license,GPL-2.0-or-later,Genivia.Commercial
 File NomosTestfiles/GPL/zconf.tab.c contains license(s) Bison-exception-2.2,GPL-3.0-or-later
+File NomosTestfiles/GPL/GPL-2.0-only_governed-exclusively.txt contains license(s) GPL-2.0-only
+File NomosTestfiles/GPL/GPL-2.0-only_gplv2-no-later.txt contains license(s) GPL-2.0-only
+File NomosTestfiles/GPL/GPL-2.0-or-later_at-your-option.txt contains license(s) GPL-2.0-or-later
+File NomosTestfiles/GPL/GPL-3.0-or-later_v3.0-plus.txt contains license(s) GPL-3.0-or-later
+File NomosTestfiles/GPL/GPL-3.0-only_v3.0.txt contains license(s) GPL-3.0-only
+File NomosTestfiles/GPL/GPL-3.0-only_grant.txt contains license(s) GPL-3.0-only
 File NomosTestfiles/gSOAP/gSOAP-1.3b.txt contains license(s) gSOAP-1.3b
 File NomosTestfiles/gSOAP/wsdx.h contains license(s) Dual-license,GPL-2.0-or-later,Genivia.Commercial,gSOAP-1.3b
 File NomosTestfiles/HP/hp-snmp-pp.txt contains license(s) hp-snmp-pp
@@ -838,6 +844,10 @@ File NomosTestfiles/LGPL/parsenv2.hxx contains license(s) LGPL-3.0-only
 File NomosTestfiles/LGPL/README.rst contains license(s) CC-BY-SA-3.0,LGPL-2.1-or-later
 File NomosTestfiles/LGPL/tracker-class.c contains license(s) LGPL-2.1-or-later
 File NomosTestfiles/LGPL/valaprojectgenerator.c contains license(s) GPL-3.0-or-later,LGPL-2.1-or-later
+File NomosTestfiles/LGPL/LGPL-3.0-only_v3.0.txt contains license(s) LGPL-3.0-only
+File NomosTestfiles/LGPL/LGPL-2.1-or-later_plus.txt contains license(s) LGPL-2.1-or-later
+File NomosTestfiles/LGPL/LGPL-2.1-or-later_version-of.txt contains license(s) LGPL-2.1-or-later
+File NomosTestfiles/LGPL/LGPL-2.1-only_elects.txt contains license(s) LGPL-2.1-only
 File NomosTestfiles/LIBGCJ/natStringBuilder.cc contains license(s) LIBGCJ
 File NomosTestfiles/Libpng/libmng-2007.txt contains license(s) libmng-2007
 File NomosTestfiles/Libpng/libpng-2.0.txt contains license(s) libpng-2.0
