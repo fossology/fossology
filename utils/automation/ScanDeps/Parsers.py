@@ -400,7 +400,20 @@ class ComposerParser:
         )
 
         download_url = None
-        for release in packages:
+        minified = data.get('minified') == 'composer/2.0'
+        expanded_release = {}
+        for index, release in enumerate(packages):
+          if minified:
+            # The first release is complete; later releases carry field deltas.
+            if index == 0:
+              expanded_release = release.copy()
+            else:
+              for key, value in release.items():
+                if value == '__unset':
+                  expanded_release.pop(key, None)
+                else:
+                  expanded_release[key] = value
+            release = expanded_release
           if (str(release.get('version', '')).lstrip('v') ==
               version.lstrip('v')):
             download_url = release.get('dist', {}).get('url')

@@ -97,6 +97,34 @@ class DependencyParsersTest(unittest.TestCase):
       self.assertEqual(parser.parsed_components[purl][DOWNLOAD_URL_KEY],
                        'https://example.com/l.zip')
 
+  def test_composer_expands_minified_release_metadata(self):
+    cases = [
+      ('1.2.2', 'https://example.com/new.zip', 'https://example.com/lib.git'),
+      ('1.2.1', None, None),
+      ('1.2.0', 'https://example.com/old.zip', None),
+    ]
+    response = Mock()
+    response.json.return_value = {
+      'minified': 'composer/2.0',
+      'packages': {'acme/lib': [
+        {'version': 'v1.2.3', 'dist': {'url': 'https://example.com/new.zip'},
+         'source': {'url': 'https://example.com/lib.git'}},
+        {'version': 'v1.2.2'},
+        {'version': 'v1.2.1', 'dist': '__unset', 'source': '__unset'},
+        {'version': 'v1.2.0', 'dist': {'url': 'https://example.com/old.zip'}},
+      ]},
+    }
+    with tempfile.TemporaryDirectory() as directory:
+      purls = [f'pkg:composer/acme/lib@{version}' for version, _, _ in cases]
+      parser = make_parser(directory, purls)
+      with patch('ScanDeps.Parsers.requests.get', return_value=response):
+        ComposerParser().parse_components(parser)
+      for purl, (_, expected_dist, expected_source) in zip(purls, cases):
+        with self.subTest(purl=purl):
+          component = parser.parsed_components[purl]
+          self.assertEqual(component.get(DOWNLOAD_URL_KEY), expected_dist)
+          self.assertEqual(component.get('vcs_url'), expected_source)
+
   def test_maven_prefers_sources_jar_and_falls_back_to_binary(self):
     purls = ['pkg:maven/org.acme/lib@1.0',
              'pkg:maven/org.acme/lib@1.0?classifier=javadoc']
