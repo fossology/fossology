@@ -261,14 +261,18 @@ class AjaxClearingView extends FO_Plugin
   {
     $classAttr = "color:#000000;";
     $value = "Click to add";
+    $title = "";
     if (empty($forValue) && $detectorType == 2 && $what == 2) {
       $classAttr = "color:red;font-weight:bold;";
     }
 
     if (!empty($forValue)) {
-      $value = convertToUTF8(substr(ltrim($forValue, " \t\n"), 0, 15)."...");
+      $utf8Value = convertToUTF8($forValue, false);
+      $preview = mb_substr(ltrim($utf8Value, " \t\n"), 0, 15, "UTF-8") . "...";
+      $value = htmlspecialchars($preview, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+      $title = convertToUTF8(htmlspecialchars($utf8Value, ENT_QUOTES, "UTF-8"), true);
     }
-    return "<a href=\"javascript:;\" style='$classAttr' id='clearingsForSingleFile$licenseId$what' onclick=\"openTextModel($uploadTreeId, $licenseId, $what);\" title='".convertToUTF8(htmlspecialchars($forValue, ENT_QUOTES), true)."'>$value</a>";
+    return "<a href=\"javascript:;\" style='$classAttr' id='clearingsForSingleFile$licenseId$what' onclick=\"openTextModel($uploadTreeId, $licenseId, $what);\" title='$title'>$value</a>";
   }
 
   /**
