@@ -35,6 +35,7 @@
       <file>www/ui_tests/Unit/AdminLicenseFileTest.php</file>
       <file>www/ui_tests/Unit/AdminFolderSizeTest.php</file>
       <directory suffix="Test.php">www/ui_tests/api</directory>
+      <directory suffix="Test.php">unifiedreportmarkdown/agent_tests/Unit</directory>
       <file>cli/tests/test_fo_copyright_list.php</file>
     </testsuite>
     <testsuite name="Fossology PhpUnit Agent Test Suite">

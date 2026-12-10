@@ -29,6 +29,7 @@ use Fossology\UI\Api\Models\Info;
 use Fossology\UI\Api\Models\InfoType;
 use Fossology\UI\Api\Models\ApiVersion;
 use Fossology\UnifiedReport\UI\FoUnifiedReportGenerator;
+use Fossology\UnifiedReportMarkdown\UI\FoUnifiedReportMarkdownGenerator;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Psr7\Factory\StreamFactory;
 use Slim\Psr7\Request as SlimRequest;
@@ -54,6 +55,7 @@ class ReportController extends RestController
     'spdx2csv',
     'readmeoss',
     'unifiedreport',
+    'unifiedreportmarkdown',
     'clixml',
     'decisionexporter',
     'cyclonedx',
@@ -127,6 +129,12 @@ class ReportController extends RestController
         /** @var FoUnifiedReportGenerator $unifiedGenerator */
         $unifiedGenerator = $this->restHelper->getPlugin('agent_founifiedreport');
         list ($jobId, $jobQueueId, $error) = $unifiedGenerator->scheduleAgent(
+          $this->restHelper->getGroupId(), $upload);
+        break;
+      case 'unifiedreportmarkdown':
+        /** @var FoUnifiedReportMarkdownGenerator $unifiedMarkdownGenerator */
+        $unifiedMarkdownGenerator = $this->restHelper->getPlugin('agent_founifiedreportmarkdown');
+        list ($jobId, $jobQueueId, $error) = $unifiedMarkdownGenerator->scheduleAgent(
           $this->restHelper->getGroupId(), $upload);
         break;
       case 'clixml':
