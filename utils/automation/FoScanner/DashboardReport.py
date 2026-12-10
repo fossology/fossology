@@ -102,9 +102,10 @@ class DashboardReport(ReportBase):
     return results
  
   def _get_counts(self) -> tuple[int, int]:
-    """Return (total_components, dependency_count)."""
+    """Return (parent_count, dependency_count) for the selected scan mode."""
+    parent_count = 0 if self.cli_options.scan_only_deps else 1
     dep_count = len(self.scanner.get_scan_packages().dependencies)
-    return 1 + dep_count, dep_count
+    return parent_count, dep_count
  
   # -----------------------------------------------------------------
   # Markdown builder
@@ -149,7 +150,7 @@ class DashboardReport(ReportBase):
         lic = _license_display_name(lic_raw)
         failed_by_license.setdefault(lic, []).append(res.file)
 
-    component_count, dep_count = self._get_counts()
+    parent_count, dep_count = self._get_counts()
     return {
       'sorted_licenses': sorted(
         license_counter.items(), key=lambda x: x[1], reverse=True
@@ -158,7 +159,8 @@ class DashboardReport(ReportBase):
       'unknown_files': sorted(all_files - files_with_license),
       'unique_licenses': len(license_counter),
       'total_files': len(all_files),
-      'component_count': component_count,
+      'component_count': parent_count + dep_count,
+      'parent_count': parent_count,
       'dep_count': dep_count,
       'unscanned': sorted(
         self.scanner.get_scan_packages().unscanned_dependencies
@@ -176,6 +178,7 @@ class DashboardReport(ReportBase):
     failed_by_license = data['failed_by_license']
     unknown_files = data['unknown_files']
     component_count = data['component_count']
+    parent_count = data['parent_count']
     dep_count = data['dep_count']
     total_files = data['total_files']
     unique_licenses = data['unique_licenses']
@@ -186,7 +189,8 @@ class DashboardReport(ReportBase):
     # KPI table
     md += "## Summary\n\n"
     md += "| Metric | Value |\n|--------|-------|\n"
-    md += f"| Components Scanned | {component_count} (1 parent + {dep_count} dependencies) |\n"
+    md += (f"| Components Scanned | {component_count} "
+           f"({parent_count} parent + {dep_count} dependencies) |\n")
     if unscanned:
       md += f"| Dependencies Not Scanned | {len(unscanned)} |\n"
     md += f"| Total Files Scanned | {total_files} |\n"

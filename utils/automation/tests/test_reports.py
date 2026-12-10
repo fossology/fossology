@@ -24,7 +24,7 @@ def make_scanner(dependencies, unscanned):
     is_excluded_path=lambda path: False,
     results_are_allow_listed=lambda whole=False: [])
   cli_options = types.SimpleNamespace(allowlist={'licenses': ['MIT']},
-                                      parser=None)
+                                      parser=None, scan_only_deps=False)
   return cli_options, scanner
 
 
@@ -131,6 +131,21 @@ class ReportTest(unittest.TestCase):
     self.assertIn(f'`{purl}`', dashboard._markdown)
     self.assertEqual(dashboard._stats['dependencies_not_scanned'], 1)
     self.assertEqual(dashboard._stats['dependencies'], 1)
+
+  def test_dashboard_counts_parent_only_when_parent_scan_is_enabled(self):
+    dependencies = dict([component('org.a')])
+    cases = [(True, {}, 0), (True, dependencies, 0), (False, dependencies, 1)]
+    for scan_only_deps, deps, expected_parent in cases:
+      with self.subTest(scan_only_deps=scan_only_deps, dependencies=len(deps)):
+        cli_options, scanner = make_scanner(deps, {})
+        cli_options.scan_only_deps = scan_only_deps
+        dashboard = DashboardReport(cli_options, scanner)
+        dashboard.finalize_document()
+        total = expected_parent + len(deps)
+        self.assertEqual(dashboard._stats['components_scanned'], total)
+        self.assertIn(f'| Components Scanned | {total} '
+                      f'({expected_parent} parent + {len(deps)} dependencies) |',
+                      dashboard._markdown)
 
 
 if __name__ == '__main__':
