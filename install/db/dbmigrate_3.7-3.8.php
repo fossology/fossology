@@ -17,7 +17,7 @@ use Fossology\Lib\Db\DbManager;
  * Maximum rows to process at once
  * @var integer MAX_ROW_SIZE
  */
-const MAX_ROW_SIZE = 100;
+const MAX_ROW_SIZE = 1000;
 
 /**
  * Tables which needs to be recoded
@@ -165,29 +165,38 @@ function startRecodingTables($dbManager, $MODDIR)
     $countSql = "SELECT count(*) AS cnt FROM $table $where;";
     $countStatement = __METHOD__ . ".getCountFor.$table";
     $contentSql = "SELECT " . $table . "_pk AS id, content " .
-      "FROM $table $where " .
+      "FROM $table $where AND " . $table . "_pk > $1 " .
       "ORDER BY " . $table . "_pk " .
-      "LIMIT $1 OFFSET $2;";
+      "LIMIT $2;";
     $contentStatement = __METHOD__ . ".getContentFor.$table";
 
     $length = $dbManager->getSingleRow($countSql, array(), $countStatement);
     $length = $length['cnt'];
     echo "*** Recoding $length records from $table table ***\n";
     $i = 0;
+    $lastPk = 0;
     $updatedCount = 0;
-    while ($i < $length) {
-      $rows = $dbManager->getRows($contentSql, array(MAX_ROW_SIZE, $i),
+    while (true) {
+      $rows = $dbManager->getRows($contentSql, array($lastPk, MAX_ROW_SIZE),
         $contentStatement);
+      if (empty($rows)) {
+        break;
+      }
       $i += count($rows);
       $data = array();
       foreach ($rows as $row) {
+        $lastPk = intval($row['id']);
         if (empty($row['content'])) {
           continue;
         }
         $data[$row['id']] = $row['content'];
       }
-      recodeContents($data, $MODDIR);
-      $updatedCount += updateRecodedValues($dbManager, $table, $data);
+      unset($rows);
+      if (!empty($data)) {
+        recodeContents($data, $MODDIR);
+        $updatedCount += updateRecodedValues($dbManager, $table, $data);
+      }
+      unset($data);
       if ($i % 10000 == 0) {
         echo "  Processed $i rows for $table table\n";
       }

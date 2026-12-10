@@ -70,7 +70,7 @@ $GLOBALS['container'] = $container;
 $logger = $container->get('logger');
 $logger->pushHandler(
   new ErrorLogHandler(ErrorLogHandler::OPERATING_SYSTEM, Logger::INFO));
-if (!$restCall) {
+if (!$restCall && PHP_SAPI !== 'cli') {
   $logger->pushHandler(new BrowserConsoleHandler(Logger::DEBUG));
 }
 
