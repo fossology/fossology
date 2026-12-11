@@ -58,7 +58,6 @@ class SolidDbManagerTest extends DbManagerTestCase
 
     $reflection = new \ReflectionClass(get_class($this->dbManager));
     $method = $reflection->getMethod('evaluateStatement');
-    $method->setAccessible(true);
 
     $params = array(7,'Mammalia',true);
     $sql = $method->invoke($this->dbManager,$stmt,$params);
@@ -76,7 +75,6 @@ class SolidDbManagerTest extends DbManagerTestCase
 
     $reflection = new \ReflectionClass(get_class($this->dbManager));
     $method = $reflection->getMethod('evaluateStatement');
-    $method->setAccessible(true);
 
     $exceptionMsg = false;
     $params = array(7,'Mammalia','non-used parameter');

@@ -40,7 +40,6 @@ $ch = curl_init($acmekeycheckurl);
 SetCurlArgs($ch);
 $contents = curl_exec( $ch );
 $response=json_decode($contents);
-curl_close( $ch );
 if (! $response->authorized) {
   echo "Invalid antelink acme key.\n";
   exit;
@@ -166,9 +165,6 @@ function QueryBinaryServer($ToAntelink, &$MasterFOSSarray)
     return $NumFound;
   }
 
-  //closing the curl
-  curl_close($curlch);
-
   $response = json_decode($curlresponse);
 
   // print any errors
@@ -230,9 +226,6 @@ function QueryTag($ToAntelink, $tag_pk, $PrintOnly, $Verbose)
     return 0;
     //    exit;
   }
-
-  //closing the curl
-  curl_close($curlch);
 
   $response = json_decode($response);
   //echo "response\n";

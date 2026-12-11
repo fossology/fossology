@@ -285,9 +285,13 @@ int main(int argc, char *argv[])
     mkdir(tempFolder, 0700);
     sprintf(outputFile, "%s/result.json", tempFolder);
 
-    sprintf(Cmd, "PYTHONPATH='/home/%s/pythondeps/' /home/%s/pythondeps/bin/scanoss-py "
+    int cmdLen = snprintf(Cmd, sizeof(Cmd), "PYTHONPATH='/home/%s/pythondeps/' /home/%s/pythondeps/bin/scanoss-py "
                  "scan %s %s -o %s %s", FO_USER_S, FO_USER_S, apiurl, key,
         outputFile, filename); /* Create the command to run */
+    if (cmdLen < 0 || (size_t) cmdLen >= sizeof(Cmd)) {
+      LOG_ERROR("Snippet scan: command for %s does not fit in %zu bytes", filename, sizeof(Cmd));
+      return -1;
+    }
     FILE *Fin = popen(Cmd, "r");  /* Run the command */
     if (!Fin) {
       LOG_ERROR("Snippet scan: failed to start scan %s", strerror(errno));

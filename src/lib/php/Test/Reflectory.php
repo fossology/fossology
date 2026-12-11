@@ -22,7 +22,6 @@ class Reflectory
     $reflection = new ReflectionClass($object);
     /** @var ReflectionMethod */
     $method = $reflection->getMethod($fun);
-    $method->setAccessible(true);
     return $method->invokeArgs($object,$args);
   }
 
@@ -31,7 +30,6 @@ class Reflectory
     $reflection = new ReflectionClass($object);
     /** @var ReflectionProperty */
     $property = $reflection->getProperty($prop);
-    $property->setAccessible(true);
     return $property->getValue($object);
   }
 
@@ -40,7 +38,6 @@ class Reflectory
     $reflection = new ReflectionClass($object);
     /** @var ReflectionProperty */
     $property = $reflection->getProperty($prop);
-    $property->setAccessible(true);
     $property->setValue($object, $value);
   }
 }

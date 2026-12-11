@@ -36,7 +36,6 @@ class LicenseViewProxyTest extends \PHPUnit\Framework\TestCase
 
     $reflection = new \ReflectionClass(get_class($licenseViewProxy));
     $method = $reflection->getMethod('queryOnlyLicenseRef');
-    $method->setAccessible(true);
 
     $options1 = array('columns'=>array('rf_pk','rf_shortname'));
     $query1 = $method->invoke($licenseViewProxy,$options1);
@@ -54,7 +53,6 @@ class LicenseViewProxyTest extends \PHPUnit\Framework\TestCase
 
     $reflection = new \ReflectionClass(get_class($licenseViewProxy));
     $method = $reflection->getMethod('queryLicenseCandidate');
-    $method->setAccessible(true);
 
     $options1 = array('columns'=>array('rf_pk','rf_shortname'));
     $query1 = $method->invoke($licenseViewProxy,$options1);

@@ -419,8 +419,8 @@ mkdir($test_repo_dir, 0755, TRUE)
    temp directory  */
 
 // be lazy and just use a system call to gather user and group name
-$user_name = rtrim(`id -un`);
-$group_name = rtrim(`id -gn`);
+$user_name = rtrim(shell_exec('id -un'));
+$group_name = rtrim(shell_exec('id -gn'));
 // generate a random port number above 10,000 to use for testing
 $fo_port_number = mt_rand(10001, 32768);
 

@@ -152,7 +152,7 @@ function _runTestEnvSetup() {
 } //_runTestEnvSetup
 
 function getSvnVer() {
-	return (`svnversion`);
+	return (shell_exec('svnversion'));
 }
 
 function LogAndPrint($FileHandle, $message) {
