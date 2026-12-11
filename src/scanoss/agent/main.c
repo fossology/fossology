@@ -147,12 +147,11 @@ int main(int argc, char *argv[])
   int c;
   char *agent_desc = "scanoss";
 
-  int ars_pk = 0;
-
   int upload_pk = 0; /* the upload primary key */
   int user_pk = 0;   // the user  primary key
   char *AgentARSName = "scanoss_ars";
   int rv;
+  int overall_result = 0;
   char sqlbuf[1024];
   char *COMMIT_HASH;
   char *VERSION;
@@ -204,7 +203,10 @@ int main(int argc, char *argv[])
     user_pk = fo_scheduler_userID(); /* get user_pk for user who queued the agent */
     while (fo_scheduler_next())
     {
+      int ars_pk = 0;
       upload_pk = atoi(fo_scheduler_current());
+      if (upload_pk == 0)
+        continue;
       if (GetUploadPerm(db_conn, upload_pk, user_pk) < PERM_WRITE)  /* Check Permissions */
       {
         LOG_ERROR("You have no update permissions on upload %d", upload_pk);
@@ -215,7 +217,11 @@ int main(int argc, char *argv[])
       {
         rv = fo_CreateARSTable(db_conn, AgentARSName);
         if (!rv)
-          return (0);
+        {
+          LOG_ERROR("Unable to create ScanOSS ARS table");
+          overall_result = -1;
+          break;
+        }
       }
       memset(sqlbuf, 0, sizeof(sqlbuf));
       snprintf(sqlbuf, sizeof(sqlbuf),
@@ -224,15 +230,24 @@ int main(int argc, char *argv[])
                and upload_fk='%d' and agent_fk='%d'",
                upload_pk, Agent_pk);
 
-      ars_pk = fo_WriteARS(db_conn, ars_pk, upload_pk, Agent_pk, AgentARSName, 0, 0);
-      if (upload_pk == 0)
-        continue;
+      ars_pk = fo_WriteARS(db_conn, 0, upload_pk, Agent_pk, AgentARSName, 0, 0);
+      if (ars_pk <= 0)
+      {
+        LOG_ERROR("Unable to create pending ScanOSS ARS record for upload %d", upload_pk);
+        overall_result = -1;
+        break;
+      }
       char  tempFolder[512];
       sprintf(tempFolder,"%s/%d",baseTMP,upload_pk);
       mkdir(tempFolder, 0700);
-      if (RebuildUpload(upload_pk,tempFolder) != 0) /* process the upload_pk code */{
-          LOG_ERROR("Error processing upload\n");
-      } else {
+      int rebuild_result = RebuildUpload(upload_pk,tempFolder);
+      if (rebuild_result != 0)
+      {
+        LOG_ERROR("Error restoring upload %d before ScanOSS scan", upload_pk);
+        overall_result = -1;
+      }
+      else
+      {
         char *proxy_url;
         proxy_url=NULL;
         proxy_url= fo_config_get(sysconfig, "FOSSOLOGY", "https_proxy", NULL); 
@@ -240,7 +255,7 @@ int main(int argc, char *argv[])
             proxy_url= fo_config_get(sysconfig, "FOSSOLOGY", "http_proxy", NULL); 
         }
         
-        if (proxy_url!=NULL) { 
+        if (proxy_url!=NULL) {
           if (setenv("https_proxy", proxy_url, 1) != 0) {
             perror("Error setting https_proxy env-var");
             return 1;
@@ -249,13 +264,37 @@ int main(int argc, char *argv[])
         }
         ScanFolder(tempFolder);
         ParseResults(tempFolder);
-        char cmdRemove[600];
-        memset(cmdRemove,0,600);
-        sprintf(cmdRemove,"rm  -r %s",tempFolder);
-        FILE *removes = popen(cmdRemove, "r");  /* Run the command */
-        pclose(removes);
       }
-      ars_pk = fo_WriteARS(db_conn, ars_pk, upload_pk, Agent_pk, AgentARSName, NULL, 1);
+
+      /* Remove the per-upload temporary directory after success or failure. */
+      char cmdRemove[600];
+      memset(cmdRemove,0,sizeof(cmdRemove));
+      sprintf(cmdRemove,"rm  -r %s",tempFolder);
+      FILE *removes = popen(cmdRemove, "r");
+      if (removes != NULL)
+        pclose(removes);
+
+      if (rebuild_result != 0)
+      {
+        ars_pk = fo_WriteARS(db_conn, ars_pk, upload_pk, Agent_pk,
+                             AgentARSName, "RebuildUpload failed", 0);
+        if (ars_pk <= 0 || PQstatus(db_conn) != CONNECTION_OK)
+        {
+          LOG_ERROR("Unable to record failed ScanOSS ARS status for upload %d", upload_pk);
+          overall_result = -1;
+          break;
+        }
+        continue;
+      }
+
+      ars_pk = fo_WriteARS(db_conn, ars_pk, upload_pk, Agent_pk,
+                           AgentARSName, NULL, 1);
+      if (ars_pk <= 0 || PQstatus(db_conn) != CONNECTION_OK)
+      {
+        LOG_ERROR("Unable to record successful ScanOSS ARS status for upload %d", upload_pk);
+        overall_result = -1;
+        break;
+      }
     }
   }
   else
@@ -333,6 +372,6 @@ int main(int argc, char *argv[])
     }
   }
   PQfinish(db_conn);
-  fo_scheduler_disconnect(0);
-  return (0);
+  fo_scheduler_disconnect(overall_result);
+  return (overall_result);
 } /* main() */
