@@ -2,6 +2,7 @@
 /*
  SPDX-FileCopyrightText: © 2010-2013 Hewlett-Packard Development Company, L.P.
  SPDX-FileCopyrightText: © 2014-2015 Siemens AG
+ SPDX-FileCopyrightText: © 2026 Fossology contributors
 
  SPDX-License-Identifier: GPL-2.0-only
 */
@@ -14,6 +15,9 @@ use Fossology\Lib\Plugin\AgentPlugin;
  */
 class CopyrightAgentPlugin extends AgentPlugin
 {
+  /** Bit of each type in the "-T" argument of the copyright agent */
+  const TYPE_BITS = array('copyright' => 1, 'url' => 2, 'email' => 4, 'author' => 8);
+
   /** @var copyrightDesc */
   private $copyrightDesc = "Performs file scanning to find text fragments that could be relevant to copyrights, emails, and URLs";
 
@@ -36,6 +40,37 @@ class CopyrightAgentPlugin extends AgentPlugin
   }
 
   /**
+   * @brief Build the "-T" argument for the types selected in the request
+   *
+   * Without a selection, or with every type selected, no argument is added and
+   * the agent searches for all types.
+   *
+   * @param Symfony\Component\HttpFoundation\Request|array|null $request
+   * @return string The agent argument or an empty string
+   */
+  private function getTypeArgs($request)
+  {
+    if ($request != null && !is_array($request)) {
+      $selected = $request->get('copyrightTypes');
+    } else {
+      $selected = $_POST['copyrightTypes'] ?? null;
+    }
+    if (!is_array($selected)) {
+      return '';
+    }
+    $mask = 0;
+    foreach (self::TYPE_BITS as $type => $bit) {
+      if (in_array($type, $selected, true)) {
+        $mask |= $bit;
+      }
+    }
+    if ($mask == 0 || $mask == array_sum(self::TYPE_BITS)) {
+      return '';
+    }
+    return '-T ' . $mask;
+  }
+
+  /**
    * @copydoc Fossology\Lib\Plugin\AgentPlugin::AgentAdd()
    * @see \Fossology\Lib\Plugin\AgentPlugin::AgentAdd()
    */
@@ -47,6 +82,7 @@ class CopyrightAgentPlugin extends AgentPlugin
     } else {
       $unpackArgs = intval(@$_POST['scm']) == 1 ? '-I' : '';
     }
+    $typeArgs = $this->getTypeArgs($request);
     if ($this->AgentHasResults($uploadId) == 1) {
       return 0;
     }
@@ -56,11 +92,11 @@ class CopyrightAgentPlugin extends AgentPlugin
       return $jobQueueId;
     }
 
-    $args = $unpackArgs;
+    $args = trim($unpackArgs . ' ' . $typeArgs);
     if (!empty($unpackArgs)) {
       return $this->doAgentAdd($jobId, $uploadId, $errorMsg, array("agent_mimetype"),$uploadId,$args,$request);
     } else {
-      return $this->doAgentAdd($jobId, $uploadId, $errorMsg, array("agent_adj2nest"), $uploadId, null, $request);
+      return $this->doAgentAdd($jobId, $uploadId, $errorMsg, array("agent_adj2nest"), $uploadId, empty($args) ? null : $args, $request);
     }
   }
 

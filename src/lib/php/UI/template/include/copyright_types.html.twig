@@ -1,0 +1,14 @@
+{# SPDX-FileCopyrightText: © 2026 Fossology contributors
+
+   SPDX-License-Identifier: GPL-2.0-only
+#}
+<div class="form-group">
+  <label>{{ 'Copyright/Email/URL/Author Analysis: search for'|trans }}</label>
+  <img src="images/info_16.png" data-toggle="tooltip" title="{{ 'Only used when the analysis is selected. Leaving out email and URL detection makes the scan faster.'|trans }}" alt="" class="info-bullet"/>
+  <br/>
+  {% for type, label in {'copyright': 'Copyright', 'url': 'URL', 'email': 'Email', 'author': 'Author'} %}
+    <input type="checkbox" class="browse-upload-checkbox view-license-rc-size" name="copyrightTypes[]" value="{{ type }}" id="copyrightType_{{ type }}" checked="checked"/>
+    <label for="copyrightType_{{ type }}">{{ label|trans }}</label>
+    &nbsp;
+  {% endfor %}
+</div>
