@@ -14,6 +14,7 @@ var statusId = 0;
 
 var assigneeSelected = 0;
 var statusSelected = 0;
+var includeSubfolders = 0;
 
 var staSel = null;
 
@@ -163,6 +164,12 @@ function filterStatus() {
   statusSelected = $('#statusSelector').val();
   var oTable = createBrowseTable();
   oTable.draw(false);
+}
+
+function filterSubfolders() {
+  includeSubfolders = $('#includeSubfolders').is(':checked') ? 1 : 0;
+  var oTable = createBrowseTable();
+  oTable.draw();
 }
 
 function changePriority(move, beyond) {
