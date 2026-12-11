@@ -4,6 +4,7 @@
 # SPDX-FileCopyrightText: © fabio.huser@siemens.com
 # SPDX-FileCopyrightText: © 2016 TNG Technology Consulting GmbH
 # SPDX-FileCopyrightText: © maximilian.huber@tngtech.com
+# SPDX-FileCopyrightText: © 2026 Fossology contributors
 #
 # SPDX-License-Identifier: FSFAP
 #
@@ -56,13 +57,16 @@ fi
 echo
 echo 'Fossology initialisation complete; Starting up...'
 echo
+# Apache treats SIGWINCH as "graceful stop". With "docker run -it" a terminal
+# resize sends it to the foreground process group, so start Apache in its own
+# session to keep it from being shut down by a window resize.
 if [[ $# -eq 0 ]]; then
   /etc/init.d/cron start
   /usr/local/share/fossology/scheduler/agent/fo_scheduler \
     --log /dev/stdout \
     --verbose=3 \
     --reset &
-  /usr/sbin/apache2ctl -D FOREGROUND
+  setsid -w /usr/sbin/apache2ctl -D FOREGROUND
 elif [[ $# -eq 1 && "$1" == "scheduler" ]]; then
   exec /usr/local/share/fossology/scheduler/agent/fo_scheduler \
     --log /dev/stdout \
@@ -70,7 +74,7 @@ elif [[ $# -eq 1 && "$1" == "scheduler" ]]; then
     --reset
 elif [[ $# -eq 1 && "$1" == "web" ]]; then
   /etc/init.d/cron start
-  exec /usr/sbin/apache2ctl -e info -D FOREGROUND
+  exec setsid -w /usr/sbin/apache2ctl -e info -D FOREGROUND
 else
   exec "$@"
 fi
