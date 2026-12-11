@@ -32,6 +32,7 @@
       <file>www/ui_tests/Unit/UploadPermissionPageTest.php</file>
       <file>www/ui_tests/Unit/UploadSrvPageTest.php</file>
       <file>www/ui_tests/Unit/UIExportListTest.php</file>
+      <file>www/ui_tests/Unit/BrowseLicenseTest.php</file>
       <file>www/ui_tests/Unit/AdminLicenseFileTest.php</file>
       <file>www/ui_tests/Unit/AdminFolderSizeTest.php</file>
       <directory suffix="Test.php">www/ui_tests/api</directory>
