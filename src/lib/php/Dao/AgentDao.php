@@ -43,10 +43,36 @@ class AgentDao
 
   public function createArsTable($agentName)
   {
-    $tableName = $this->getArsTableName($agentName);
-    $this->dbManager->queryOnce("CREATE TABLE ".$tableName."() INHERITS(ars_master);
-    ALTER TABLE ONLY ".$tableName." ADD CONSTRAINT ".$tableName."_agent_fk_fkc FOREIGN KEY (agent_fk) REFERENCES agent(agent_pk);
-    ALTER TABLE ONLY ".$tableName." ADD CONSTRAINT ".$tableName."_upload_fk_fkc FOREIGN KEY (upload_fk) REFERENCES upload(upload_pk) ON DELETE CASCADE", __METHOD__);
+    $tableName = strtolower($this->getArsTableName($agentName));
+    if (! preg_match('/^[a-z0-9_]+$/', $tableName)) {
+      throw new \InvalidArgumentException("invalid table name '$tableName'");
+    }
+    $constraints = array(
+      $tableName . "_agent_fk_fkc" => "FOREIGN KEY (agent_fk) REFERENCES agent(agent_pk)",
+      $tableName . "_upload_fk_fkc" => "FOREIGN KEY (upload_fk) REFERENCES upload(upload_pk) ON DELETE CASCADE",
+    );
+    $constraintChecks = '';
+    foreach ($constraints as $constraintName => $definition) {
+      $constraintChecks .= '
+      IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint c
+        JOIN pg_class r ON r.oid = c.conrelid
+        JOIN pg_namespace n ON n.oid = r.relnamespace
+        WHERE c.conname = \'' . $constraintName . '\'
+          AND r.relname = \'' . $tableName . '\'
+          AND n.nspname = current_schema()
+      ) THEN
+        ALTER TABLE ONLY ' . $tableName . ' ADD CONSTRAINT ' . $constraintName . ' ' . $definition . ';
+      END IF;';
+    }
+    $sql = 'DO $$
+    BEGIN
+      PERFORM pg_advisory_xact_lock(hashtext(\'' . $tableName . '\'));
+      CREATE TABLE IF NOT EXISTS ' . $tableName . '() INHERITS(ars_master);' . $constraintChecks . '
+    END
+    $$;';
+    $this->dbManager->queryOnce($sql, __METHOD__);
   }
 
   public function writeArsRecord($agentName,$agentId,$uploadId,$arsId=0,$success=false,$status="")
