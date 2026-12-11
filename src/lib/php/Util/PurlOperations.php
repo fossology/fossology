@@ -42,14 +42,14 @@ class PurlOperations
       $qualifiers = [];
       $parts = explode("&", $split[1]);
       foreach ($parts as $part) {
-        $pair = explode("=", $part);
+        $pair = explode("=", $part, 2);
         if (empty($pair[1])) {
           continue;
         }
         $qualifiers[$pair[0]] = urldecode($pair[1]);
       }
     }
-    $split = explode(":", $split[0]);
+    $split = explode(":", $split[0], 2);
     $scheme = strtolower($split[0]);
     $split = explode("/", trim($split[1], " /"));
     $type = strtolower($split[0]);
