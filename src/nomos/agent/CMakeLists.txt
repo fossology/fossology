@@ -67,6 +67,11 @@ foreach(FO_NOM_TARGET nomos nomos_cov nomos_exec nomos_cov_exec nomossa)
         target_compile_definitions(${FO_NOM_TARGET} PRIVATE STANDALONE=1)
         target_link_libraries(${FO_NOM_TARGET}
             PRIVATE ${json-c_LIBRARIES} ${glib_LIBRARIES} pthread rt)
+        find_library(SYSPROF_CAPTURE_LIB sysprof-capture-4)
+        if(SYSPROF_CAPTURE_LIB)
+            target_link_libraries(${FO_NOM_TARGET}
+                PRIVATE ${SYSPROF_CAPTURE_LIB})
+        endif()
     else()
         target_link_libraries(${FO_NOM_TARGET}
             PRIVATE fossology ${json-c_LIBRARIES} pthread rt)
