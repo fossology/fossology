@@ -99,8 +99,24 @@ void test_roundtrip() {
   assert_Licenses(licenses, returnedLicenses);
 }
 
+/* A knowledgebase written before the format had a header: the licences only. */
+void test_deserializeRefusesAnUnversionedKnowledgebase() {
+  Licenses* licenses = getNLicensesWithText2(1, "a b cde f");
+  char* ptr;
+  size_t size;
+  FILE* out = open_memstream(&ptr, &size);
+  serializeGArray(licenses->licenses, out);
+  fclose(out);
+
+  FILE* in = fmemopen(ptr, size, "r");
+  CU_ASSERT_PTR_NULL(deserialize(in, MIN_ADJACENT_MATCHES, MAX_LEADING_DIFF));
+  fclose(in);
+  free(ptr);
+}
+
 CU_TestInfo serialize_testcases[] = {
   {"Test roundtrip with empty:", test_roundtrip_one},
   {"Test roundtrip with some licenses with tokens:", test_roundtrip},
+  {"Testing an unversioned knowledgebase is refused:", test_deserializeRefusesAnUnversionedKnowledgebase},
   CU_TEST_INFO_NULL
 };

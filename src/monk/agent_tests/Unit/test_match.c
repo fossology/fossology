@@ -110,6 +110,132 @@ void test_findDiffsAtBeginning() {
   licenses_free(licenses);
 }
 
+void test_findDiffsAtBeginningKeepsShortLicenseRank() {
+  /* a short licence whose title the file leaves out is still that licence */
+  File* file = getFileWithText(
+    "w1^w2^w3^w4^w5^w6^w7^w8^w9^w10^w11^w12^w13^w14^"
+    "w15^w16^w17^w18^w19^w20^w21^w22^w23^w24^w25^w26^w27^w28");
+  Licenses* licenses = getNLicensesWithText(1,
+    "title^name^w1^w2^w3^w4^w5^w6^w7^w8^w9^w10^w11^w12^w13^w14^"
+    "w15^w16^w17^w18^w19^w20^w21^w22^w23^w24^w25^w26^w27^w28");
+  GArray* matches = findAllMatchesBetween(file, licenses, 20, 1, 2);
+
+  FO_ASSERT_EQUAL(matches->len, 1);
+  if (matches->len == 1) {
+    Match* match = g_array_index(matches, Match*, 0);
+    FO_ASSERT_EQUAL_FATAL(match->type, MATCH_TYPE_DIFF);
+    CU_ASSERT_TRUE(match->ptr.diff->rank >= 90);
+  }
+
+  matchesArray_free(matches);
+  file_free(file);
+  licenses_free(licenses);
+}
+
+/* Whether a scan with this phrase would decide on this text: both are
+ * tokenized as the agent tokenizes them, and only a full match makes a
+ * decision. Only the bulk scan matches any year. */
+static int fullyMatches(const char* phrase, const char* text, int anyYear) {
+  setYearMatching(anyYear);
+  GArray* licenseArray = g_array_new(FALSE, FALSE, sizeof(License));
+  License license = (License){ .refId = 1, .shortname = g_strdup("bulk") };
+  license.tokens = tokenize(phrase, DELIMITERS);
+  g_array_append_val(licenseArray, license);
+  Licenses* licenses = buildLicenseIndexes(licenseArray, MIN_ADJACENT_MATCHES, 0);
+
+  File file = (File){ .id = 1, .fileName = testFileName };
+  file.tokens = tokenize(text, DELIMITERS);
+
+  GArray* matches = findAllMatchesBetween(&file, licenses,
+    MAX_ALLOWED_DIFF_LENGTH, MIN_ADJACENT_MATCHES, MAX_LEADING_DIFF);
+  int full = 0;
+  for (guint i = 0; i < matches->len; i++)
+    if (g_array_index(matches, Match*, i)->type == MATCH_TYPE_FULL)
+      full = 1;
+
+  matchesArray_free(matches);
+  g_array_free(file.tokens, TRUE);
+  licenses_free(licenses);
+  setYearMatching(0);
+  return full;
+}
+
+static int bulkFullyMatches(const char* phrase, const char* text) {
+  return fullyMatches(phrase, text, 1);
+}
+
+void test_licenseScanKeepsExactYears() {
+  CU_ASSERT_FALSE(fullyMatches(
+    "Copyright (C) 2019 Free Software Foundation, Inc.",
+    "Copyright (C) 2007 Free Software Foundation, Inc.\n", 0));
+  CU_ASSERT_TRUE(fullyMatches(
+    "Copyright (C) 2007 Free Software Foundation, Inc.",
+    "Copyright (C) 2007 Free Software Foundation, Inc.\n", 0));
+  CU_ASSERT_FALSE(fullyMatches(
+    "Copyright 2000-2009 Foo",
+    "Copyright 2000, 2001, 2002 Foo\n", 0));
+}
+
+void test_bulkPhraseMatchesAnyYear() {
+  CU_ASSERT_TRUE(bulkFullyMatches(
+    "Copyright (C) 2019 Free Software Foundation, Inc.",
+    "Version 3\n Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>\n"));
+}
+
+void test_bulkPhraseYearMatchesARangeOrAList() {
+  CU_ASSERT_TRUE(bulkFullyMatches(
+    "Copyright 2019 The Example Authors",
+    "Copyright 2001-2009 The Example Authors\n"));
+  CU_ASSERT_TRUE(bulkFullyMatches(
+    "Copyright 2019 The Example Authors",
+    "Copyright 1998, 1999, 2000 The Example Authors\n"));
+}
+
+void test_phraseWithAYearListMatchesTheSameList() {
+  CU_ASSERT_TRUE(bulkFullyMatches(
+    "Copyright 1998, 1999 Example Corp. All rights reserved.",
+    "/* Copyright 1998, 1999 Example Corp. All rights reserved. */\n"));
+}
+
+void test_bulkPhraseYearMatchesInBracketsAndAtSentenceEnd() {
+  CU_ASSERT_TRUE(bulkFullyMatches(
+    "Example Library (2019) by Example Corp",
+    "Example Library (2007) by Example Corp\n"));
+  CU_ASSERT_TRUE(bulkFullyMatches(
+    "released in 2019. All rights reserved",
+    "released in 2007. All rights reserved\n"));
+}
+
+void test_bulkPhraseOtherFourDigitNumbersMustMatch() {
+  CU_ASSERT_FALSE(bulkFullyMatches(
+    "listening on port 8080 by default",
+    "listening on port 9090 by default\n"));
+}
+
+void test_bulkPhraseIgnoresPunctuationOnlyTokens() {
+  CU_ASSERT_TRUE(bulkFullyMatches(
+    "may be distributed -- under the terms of this license",
+    "may be distributed under the terms of this license\n"));
+  CU_ASSERT_TRUE(bulkFullyMatches(
+    "may be distributed under the terms of this license",
+    "may be distributed -- under the terms of this license\n"));
+}
+
+void test_bulkPhraseOtherNumbersMustMatch() {
+  CU_ASSERT_FALSE(bulkFullyMatches(
+    "under Version 2 of the License",
+    "under Version 3 of the License\n"));
+}
+
+void test_bulkPhraseWordKeepsItsFullStop() {
+  CU_ASSERT_FALSE(bulkFullyMatches(
+    "for software and other kinds of works",
+    "for software and other kinds of works.\n"));
+  CU_ASSERT_TRUE(bulkFullyMatches(
+    "for software and other kinds of works.",
+    "for software and other kinds of works.\n"));
+}
+
 void test_findAllMatchesWithDiff() {
   File* file = getFileWithText("a^b^c^d^e^f");
   Licenses* licenses = getNLicensesWithText(4, "a^c^d", "a^b^d^e", "d", "e^f");
@@ -241,7 +367,7 @@ Match* _matchWithARankStartAndEnd(int type, double rank, size_t start, size_t en
   if (type == MATCH_TYPE_FULL) {
     result->ptr.full->start = start;
     result->ptr.full->length = end - start;
-  } else {
+  } else if (type == MATCH_TYPE_DIFF) {
     DiffMatchInfo matchInfo;
     matchInfo.diffType = NULL;
     matchInfo.text.start = start;
@@ -636,6 +762,16 @@ void test_matchComparatorIncludedSameLicenseBiggerMatch() {
 CU_TestInfo match_testcases[] = {
   {"Testing match of all licenses with disjoint full matches:", test_findAllMatchesDisjoint},
   {"Testing match of all licenses with diff at beginning", test_findDiffsAtBeginning},
+  {"Testing match of a short license with its title missing keeps its rank:", test_findDiffsAtBeginningKeepsShortLicenseRank},
+  {"Testing the licence scan keeps exact years:", test_licenseScanKeepsExactYears},
+  {"Testing a bulk phrase matches any year:", test_bulkPhraseMatchesAnyYear},
+  {"Testing a bulk phrase year matches a year range or list:", test_bulkPhraseYearMatchesARangeOrAList},
+  {"Testing a phrase with a year list matches the same list:", test_phraseWithAYearListMatchesTheSameList},
+  {"Testing a bulk phrase year matches in brackets and at sentence end:", test_bulkPhraseYearMatchesInBracketsAndAtSentenceEnd},
+  {"Testing a bulk phrase still needs other 4-digit numbers to match:", test_bulkPhraseOtherFourDigitNumbersMustMatch},
+  {"Testing a bulk phrase ignores punctuation-only tokens:", test_bulkPhraseIgnoresPunctuationOnlyTokens},
+  {"Testing a bulk phrase still needs other numbers to match:", test_bulkPhraseOtherNumbersMustMatch},
+  {"Testing a bulk phrase word keeps its full stop:", test_bulkPhraseWordKeepsItsFullStop},
   {"Testing match of all licenses with diffs:", test_findAllMatchesWithDiff},
   {"Testing match of all licenses with included full matches:", test_findAllMatchesAllIncluded},
   {"Testing match of all licenses with two included group:", test_findAllMatchesTwoGroups},

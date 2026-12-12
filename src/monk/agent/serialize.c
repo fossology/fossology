@@ -13,6 +13,12 @@
 #include <stdio.h>
 #include <errno.h>
 
+/* Written before the licences. Tokens are only comparable when the file
+ * being scanned was tokenized the same way, so a knowledgebase from another
+ * tokenizer version is refused rather than matched against. */
+static const char KNOWLEDGEBASE_MAGIC[8] = "MONKKB\0";
+#define KNOWLEDGEBASE_VERSION 2u
+
 /*
  * serialization
  */
@@ -28,6 +34,10 @@ int serializeToFile(Licenses* licenses, char* filename) {
 }
 
 int serialize(Licenses* licenses, FILE* fp) {
+  uint32_t version = KNOWLEDGEBASE_VERSION;
+  if (fwrite(KNOWLEDGEBASE_MAGIC, sizeof(KNOWLEDGEBASE_MAGIC), 1, fp) != 1 ||
+      fwrite(&version, sizeof(version), 1, fp) != 1)
+    return 0;
   return serializeGArray(licenses->licenses, fp);
 }
 
@@ -80,10 +90,23 @@ Licenses* deserializeFromFile(char* filename, unsigned minAdjacentMatches, unsig
   }
   Licenses* result = deserialize(fp, minAdjacentMatches, maxLeadingDiff);
   fclose(fp);
+  if (result == NULL) {
+    fprintf(stderr, "ERROR: '%s' is not a knowledgebase of this monk version; "
+            "write it again with monk -s\n", filename);
+    exit(3);
+  }
   return result;
 }
 
 Licenses* deserialize(FILE* fp, unsigned minAdjacentMatches, unsigned maxLeadingDiff) {
+  char magic[sizeof(KNOWLEDGEBASE_MAGIC)];
+  uint32_t version;
+  if (fread(magic, sizeof(magic), 1, fp) != 1 ||
+      memcmp(magic, KNOWLEDGEBASE_MAGIC, sizeof(magic)) != 0 ||
+      fread(&version, sizeof(version), 1, fp) != 1 ||
+      version != KNOWLEDGEBASE_VERSION)
+    return NULL;
+
   GArray* licenses = g_array_new(TRUE, FALSE, sizeof(License));
 
   SerializingMeta meta;
