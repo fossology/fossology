@@ -10,7 +10,8 @@ namespace Fossology\Lib\Test;
 /**
  * Covers renameOrMergeLicense() from install/db/dbmigrate_legacy-license-names.php:
  * collision drop on custom_phrase_license_map, backfill of empty columns from
- * the dropped row, non-collision move, rerun, and rename.
+ * the dropped row, the kept removing flag, non-collision move, rerun, and
+ * rename.
  */
 class LegacyLicenseNamesMigrationTest extends \PHPUnit\Framework\TestCase
 {
@@ -152,6 +153,39 @@ class LegacyLicenseNamesMigrationTest extends \PHPUnit\Framework\TestCase
     $this->assertCount(1, $rows);
     $this->assertEquals(20, $rows[0]['rf_fk']);
     $this->assertEquals('kept comment', $rows[0]['comment']);
+  }
+
+  public function testMergeKeepsCurrentRemovingFlag()
+  {
+    $this->insertLicense(30, 'NewLic');
+    $this->insertLicense(40, 'OldLic');
+    $this->insertPhrase(8, 'phrase D');
+    $this->insertPhrase(9, 'phrase E');
+    /* Phrase D: current row adds, deprecated row removes. */
+    $this->insertMap(8, 30, 'new');
+    $this->insertMap(8, 40, 'old');
+    $this->dbManager->getSingleRow(
+      "UPDATE custom_phrase_license_map SET removing=true
+        WHERE cp_fk=8 AND rf_fk=40", array(), __METHOD__ . '.setD');
+    /* Phrase E: current row removes, deprecated row adds. */
+    $this->insertMap(9, 30, 'new');
+    $this->insertMap(9, 40, 'old');
+    $this->dbManager->getSingleRow(
+      "UPDATE custom_phrase_license_map SET removing=true
+        WHERE cp_fk=9 AND rf_fk=30", array(), __METHOD__ . '.setE');
+
+    renameOrMergeLicense($this->dbManager, 'OldLic', 'NewLic');
+
+    $rows = $this->dbManager->getRows(
+      "SELECT cp_fk, rf_fk, removing FROM custom_phrase_license_map
+        ORDER BY cp_fk", array(), __METHOD__ . '.rows');
+    $this->assertCount(2, $rows);
+    $this->assertEquals(8, $rows[0]['cp_fk']);
+    $this->assertEquals(30, $rows[0]['rf_fk']);
+    $this->assertFalse($this->dbManager->booleanFromDb($rows[0]['removing']));
+    $this->assertEquals(9, $rows[1]['cp_fk']);
+    $this->assertEquals(30, $rows[1]['rf_fk']);
+    $this->assertTrue($this->dbManager->booleanFromDb($rows[1]['removing']));
   }
 
   public function testRerunIsNoOp()
