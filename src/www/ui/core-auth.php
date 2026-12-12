@@ -14,6 +14,7 @@ use Fossology\Lib\Auth\Auth;
 use Fossology\Lib\Dao\UserDao;
 use Fossology\Lib\Db\DbManager;
 use Fossology\Lib\UI\Component\Menu;
+use Fossology\Lib\Util\HttpUtils;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use League\OAuth2\Client\Provider\GenericProvider;
@@ -222,15 +223,6 @@ class core_auth extends FO_Plugin
     $referrer = GetParm("HTTP_REFERER", PARM_TEXT);
     $getEmail = "";
     $providerCheck = GetParm("providerCheck", PARM_TEXT);
-    $proxy = "";
-    if (array_key_exists('http_proxy', $SysConf['FOSSOLOGY']) &&
-        ! empty($SysConf['FOSSOLOGY']['http_proxy'])) {
-      $proxy = $SysConf['FOSSOLOGY']['http_proxy'];
-    }
-    if (array_key_exists('https_proxy', $SysConf['FOSSOLOGY']) &&
-        ! empty($SysConf['FOSSOLOGY']['https_proxy'])) {
-      $proxy = $SysConf['FOSSOLOGY']['https_proxy'];
-    }
 
     if (! empty($providerCheck)) {
       $provider = new GenericProvider([
@@ -239,9 +231,8 @@ class core_auth extends FO_Plugin
         "redirectUri"             => $SysConf['SYSCONFIG']['OidcRedirectURL'],
         "urlAuthorize"            => $SysConf['SYSCONFIG']['OidcAuthorizeURL'],
         "urlAccessToken"          => $SysConf['SYSCONFIG']['OidcAccessTokenURL'],
-        "urlResourceOwnerDetails" => $SysConf['SYSCONFIG']['OidcResourceURL'],
-        "proxy"                   => $proxy
-      ]);
+        "urlResourceOwnerDetails" => $SysConf['SYSCONFIG']['OidcResourceURL']
+      ], ['httpClient' => HttpUtils::getGuzzleClient($SysConf, '', '', ['http_errors' => true])]);
       $authorizationUrl = $provider->getAuthorizationUrl([
         "scope" => ['email openid']
       ]);

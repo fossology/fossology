@@ -9,6 +9,7 @@ namespace Fossology\UI\Page;
 
 use Firebase\JWT\JWT;
 use Fossology\Lib\Plugin\DefaultPlugin;
+use Fossology\Lib\Util\HttpUtils;
 use Fossology\UI\Api\Helper\AuthHelper;
 use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 use League\OAuth2\Client\Provider\GenericProvider;
@@ -114,16 +115,6 @@ class HomePage extends DefaultPlugin
       }
       throw new \UnexpectedValueException('Invalid state');
     }
-    $proxy = "";
-    if (array_key_exists('http_proxy', $SysConf['FOSSOLOGY']) &&
-        ! empty($SysConf['FOSSOLOGY']['http_proxy'])) {
-      $proxy = $SysConf['FOSSOLOGY']['http_proxy'];
-    }
-    if (array_key_exists('https_proxy', $SysConf['FOSSOLOGY']) &&
-        ! empty($SysConf['FOSSOLOGY']['https_proxy'])) {
-      $proxy = $SysConf['FOSSOLOGY']['https_proxy'];
-    }
-
     $provider = new GenericProvider([
       "clientId"                => $SysConf['SYSCONFIG']['OidcAppId'],
       "clientSecret"            => $SysConf['SYSCONFIG']['OidcSecret'],
@@ -131,9 +122,8 @@ class HomePage extends DefaultPlugin
       "urlAuthorize"            => $SysConf['SYSCONFIG']['OidcAuthorizeURL'],
       "urlAccessToken"          => $SysConf['SYSCONFIG']['OidcAccessTokenURL'],
       "urlResourceOwnerDetails" => $SysConf['SYSCONFIG']['OidcResourceURL'],
-      "responseResourceOwnerId" => $SysConf['SYSCONFIG']['OidcResourceOwnerId'],
-      "proxy"                   => $proxy
-    ]);
+      "responseResourceOwnerId" => $SysConf['SYSCONFIG']['OidcResourceOwnerId']
+    ], ['httpClient' => HttpUtils::getGuzzleClient($SysConf, '', '', ['http_errors' => true])]);
     $accessToken = $provider->getAccessToken('authorization_code',
       ['code' => GetParm("code", PARM_TEXT)]);
 
