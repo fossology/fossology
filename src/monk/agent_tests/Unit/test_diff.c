@@ -34,7 +34,7 @@ int token_search_diff(char* text, char* search, unsigned int maxAllowedDiff,
   GArray* removals = g_array_new(TRUE, FALSE, sizeof (size_t));
 
   size_t textStartPosition = 0;
-  DiffResult* diffResult = findMatchAsDiffs(tokenizedText, tokenizedSearch, textStartPosition, 0, maxAllowedDiff, 1);
+  DiffResult* diffResult = findMatchAsDiffs(tokenizedText, tokenizedSearch, textStartPosition, 0, maxAllowedDiff, 1, 0);
   if(expectedAdditionsCount + expectedMatchCount + expectedRemovalsCount == 0) {
     CU_ASSERT_PTR_NULL(diffResult);
     result = diffResult != NULL;
@@ -292,7 +292,7 @@ int token_search(char* text, char* search, size_t expectedStart) {
 
   size_t matchStart = 0;
   size_t textStartPosition = 0;
-  DiffResult* diffResult = findMatchAsDiffs(tokenizedText, tokenizedSearch, textStartPosition, 0, 0, 1);
+  DiffResult* diffResult = findMatchAsDiffs(tokenizedText, tokenizedSearch, textStartPosition, 0, 0, 1, 0);
 
   int matched = 0;
 
@@ -683,6 +683,80 @@ void test_lookForReplaces2() {
           0, 0, 0));
 }
 
+/* matched and removed tokens of `search` in `text`, -1 when there is no match */
+static void appendixDiff(char* text, char* search, unsigned maxDiff, size_t termsEnd, long* matched, long* removed) {
+  GArray* tokenizedText = tokenize(text, "^");
+  GArray* tokenizedSearch = tokenize(search, "^");
+  DiffResult* diffResult = findMatchAsDiffs(tokenizedText, tokenizedSearch, 0, 0, maxDiff, 1, termsEnd);
+  *matched = diffResult ? (long) diffResult->matched : -1;
+  *removed = diffResult ? (long) diffResult->removed : -1;
+  if (diffResult)
+    diffResult_free(diffResult);
+  tokens_free(tokenizedText);
+  tokens_free(tokenizedSearch);
+}
+
+/* terms t1..t4, then an appendix a1..a14 */
+#define APPENDIX_SEARCH "t1^t2^t3^t4^a1^a2^a3^a4^a5^a6^a7^a8^a9^a10^a11^a12^a13^a14"
+
+void test_optionalAppendixAbsent() {
+  long matched, removed;
+  char search[] = APPENDIX_SEARCH;
+  char text[] = "t1^t2^t3^t4^x";
+  appendixDiff(text, search, 3, 0, &matched, &removed);
+  CU_ASSERT_EQUAL(matched, -1);
+  appendixDiff(text, search, 3, 4, &matched, &removed);
+  CU_ASSERT_EQUAL(matched, 4);
+  CU_ASSERT_EQUAL(removed, 14);
+}
+
+void test_optionalAppendixPresentWithAChange() {
+  long matched, removed;
+  char search[] = APPENDIX_SEARCH;
+  char text[] = "t1^t2^t3^t4^a1^x^a3^a4^a5^a6^a7^a8^a9^a10^a11^a12^a13^a14";
+  appendixDiff(text, search, 3, 4, &matched, &removed);
+  CU_ASSERT_EQUAL(matched, 17);
+  CU_ASSERT_EQUAL(removed, 1);
+}
+
+void test_optionalAppendixNotContinuedByASharedPhrase() {
+  long matched, removed;
+  char search[] = APPENDIX_SEARCH;
+  char text[] = "t1^t2^t3^t4^a1^x^a3^a4^y1^y2^y3^y4^y5^y6^y7^y8^y9^y10^y11^y12";
+  appendixDiff(text, search, 3, 4, &matched, &removed);
+  CU_ASSERT_EQUAL(matched, 5);
+  CU_ASSERT_EQUAL(removed, 13);
+}
+
+void test_optionalAppendixEndsAtADifferenceAcrossTheTermsEnd() {
+  long matched, removed;
+  char search[] = APPENDIX_SEARCH;
+  /* t3, t4 and a1 replaced: the terms' end is gone, so is the appendix */
+  char text[] = "t1^t2^x^a2^a3^y1^y2^y3^y4^y5^y6^y7^y8^y9^y10^y11^y12";
+  appendixDiff(text, search, 8, 4, &matched, &removed);
+  CU_ASSERT_EQUAL(matched, 2);
+  CU_ASSERT_EQUAL(removed, 16);
+}
+
+void test_finalSharedPhraseIsDropped() {
+  long matched, removed;
+  /* a short run, then more of the licence missing than it matched */
+  char search[] = "a1^a2^a3^a4^a5^a6^a7^a8^a9^a10^a11^a12^b1^b2^b3^c1^c2^c3^c4^c5^c6";
+  char text[] = "a1^a2^a3^a4^a5^a6^a7^a8^a9^a10^a11^a12^x^b1^b2^b3^y";
+  appendixDiff(text, search, 20, 0, &matched, &removed);
+  CU_ASSERT_EQUAL(matched, 12);
+  CU_ASSERT_EQUAL(removed, 9);
+}
+
+void test_finalShortRunEndingTheLicenceIsKept() {
+  long matched, removed;
+  char search[] = "a1^a2^a3^a4^a5^a6^a7^a8^a9^a10^a11^a12^b1^b2^b3^b4^b5^c1";
+  char text[] = "a1^a2^a3^a4^a5^a6^a7^a8^a9^a10^a11^a12^x^b1^b2^b3^b4^b5^y";
+  appendixDiff(text, search, 20, 0, &matched, &removed);
+  CU_ASSERT_EQUAL(matched, 17);
+  CU_ASSERT_EQUAL(removed, 1);
+}
+
 CU_TestInfo diff_testcases[] = {
   {"Testing token search:", test_token_search},
   {"Testing token diff functions, additions:", test_lookForAdditions},
@@ -693,5 +767,11 @@ CU_TestInfo diff_testcases[] = {
   {"Testing token diff functions, matchNTokens:", test_matchNTokens},
   {"Testing token diff functions, matchNTokens corner cases:", test_matchNTokensCorners},
   {"Testing token search_diffs:", test_token_search_diffs},
+  {"Testing an absent appendix after the terms:", test_optionalAppendixAbsent},
+  {"Testing a present appendix with a change:", test_optionalAppendixPresentWithAChange},
+  {"Testing an appendix is not continued by a shared phrase:", test_optionalAppendixNotContinuedByASharedPhrase},
+  {"Testing an appendix ends at a difference across the terms end:", test_optionalAppendixEndsAtADifferenceAcrossTheTermsEnd},
+  {"Testing a final shared phrase is dropped:", test_finalSharedPhraseIsDropped},
+  {"Testing a final short run ending the licence is kept:", test_finalShortRunEndingTheLicenceIsKept},
   CU_TEST_INFO_NULL
 };

@@ -37,6 +37,17 @@ typedef struct {
  * any tokenizing starts; it is read, never written, by parallel scans. */
 void setYearMatching(int enabled);
 
+/** The hash a token's text has without the punctuation around it. */
+uint32_t bareHash(const char* text, size_t length);
+
+/** Collects the token hashes of copyright notices' holders, and whether a
+ * notice named its holder with a <...> placeholder; stops with NULL. */
+void setNoticeSink(GArray* sink, unsigned char* placeholderHolder);
+
+/** Off by default; the licence scan drops copyright notices from both the
+ * file and the licence texts. Set it before any tokenizing starts. */
+void setCopyrightNoticeMasking(int enabled);
+
 GArray* tokenize(const char* inputString, const char* delimiters);
 
 int streamTokenize(const char* inputChunk, size_t inputSize, const char* delimiters,
