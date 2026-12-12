@@ -103,13 +103,20 @@ function getLegacyLicenseNames()
 
 /**
  * @brief Columns referencing license_ref.rf_pk, as table => column pairs
+ *
+ * An optional third element lists the other columns of a unique key that
+ * includes the license column, so callers can avoid collisions when both
+ * the old and the new license already have a row for the same key.
+ * An optional fourth element lists text columns whose value is carried over
+ * from a colliding old row when the kept new row leaves them empty.
  * @return array
  */
 function getLicenseRefReferences()
 {
   return array(
     array('clearing_event', 'rf_fk'),
-    array('custom_phrase_license_map', 'rf_fk'),
+    array('custom_phrase_license_map', 'rf_fk', array('cp_fk'),
+      array('comment', 'reportinfo', 'acknowledgement')),
     array('license_file', 'rf_fk'),
     array('license_map', 'rf_fk'),
     array('license_map', 'rf_parent'),
@@ -174,6 +181,16 @@ function updateExcludedObligationNames(DbManager $dbManager, $old, $new)
 
 /**
  * @brief Rename a license, or merge it away when the target already exists
+ *
+ * When both rows exist, every reference to the deprecated id is moved onto
+ * the current id. Tables whose unique key also spans the license column
+ * (see getLicenseRefReferences()) would collide when a row already exists
+ * for the new id under the same key; those colliding old rows are dropped
+ * first. The new license's existing row is kept; its non-empty values win,
+ * and the listed text columns it leaves empty (NULL or '') are filled from
+ * the old row. Any other column, such as custom_phrase_license_map.removing,
+ * keeps the new row's value even when the dropped old row differs.
+ *
  * @param DbManager $dbManager
  * @param string $old Deprecated shortname
  * @param string $new Current shortname
@@ -210,6 +227,37 @@ function renameOrMergeLicense(DbManager $dbManager, $old, $new, $verbose = false
     list ($table, $column) = $ref;
     if (!$dbManager->existsTable($table)) {
       continue;
+    }
+    if (!empty($ref[2])) {
+      /* Drop only old-license rows that would collide with an existing
+       * new-license row on the unique key; the new row is kept as-is. */
+      $correlate = '';
+      foreach ($ref[2] as $keyColumn) {
+        if ($correlate !== '') {
+          $correlate .= ' AND ';
+        }
+        $correlate .= "o.$keyColumn = m.$keyColumn";
+      }
+      if (!empty($ref[3])) {
+        /* Keep data held only on the old row before it is dropped. */
+        $assign = array();
+        foreach ($ref[3] as $dataColumn) {
+          $assign[] = "$dataColumn = COALESCE(NULLIF(m.$dataColumn, ''), o.$dataColumn)";
+        }
+        legacyLicenseWrite($dbManager,
+          "UPDATE $table m SET " . implode(', ', $assign) . "
+             FROM $table o
+            WHERE m.$column=$1 AND o.$column=$2 AND $correlate",
+          array($newId, $oldId),
+          __FUNCTION__ . ".backfill.$table.$column");
+      }
+      legacyLicenseWrite($dbManager,
+        "DELETE FROM $table m
+          WHERE m.$column=$1
+            AND EXISTS (SELECT 1 FROM $table o
+                         WHERE o.$column=$2 AND $correlate)",
+        array($oldId, $newId),
+        __FUNCTION__ . ".drop.$table.$column");
     }
     legacyLicenseWrite($dbManager, "UPDATE $table SET $column=$1 WHERE $column=$2",
       array($newId, $oldId), __FUNCTION__ . ".move.$table.$column");
