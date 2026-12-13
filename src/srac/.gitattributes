@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Fossology contributors
+# SPDX-License-Identifier: FSFAP
+
+# These fixtures are referenced by byte-exact SHA-256 digests.
+agent_tests/fixtures/*.json text eol=lf

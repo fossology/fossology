@@ -100,4 +100,32 @@ class SracIntegrityCheckerTest extends TestCase
     $this->expectExceptionMessage('Referenced SRAC artifact is unavailable');
     $this->checker->resolveAndVerifyArtifact($ref, __DIR__ . '/../fixtures');
   }
+
+  public function testSymlinkCannotEscapeToSiblingWithSamePrefix()
+  {
+    $root = sys_get_temp_dir() . '/srac_root_' . uniqid();
+    $sibling = $root . '_outside';
+    mkdir($root);
+    mkdir($sibling);
+    file_put_contents($sibling . '/sidecar.json', '{}');
+    $link = $root . '/sidecar.json';
+    try {
+      if (!@symlink($sibling . '/sidecar.json', $link)) {
+        $this->markTestSkipped('Creating symlinks is unavailable on this platform');
+      }
+      $this->expectException(\InvalidArgumentException::class);
+      $this->expectExceptionMessage('escapes artifact root');
+      $this->checker->resolveAndVerifyArtifact([
+        'uri' => 'sidecar.json',
+        'sha256' => hash('sha256', '{}'),
+      ], $root);
+    } finally {
+      if (is_link($link)) {
+        unlink($link);
+      }
+      unlink($sibling . '/sidecar.json');
+      rmdir($sibling);
+      rmdir($root);
+    }
+  }
 }

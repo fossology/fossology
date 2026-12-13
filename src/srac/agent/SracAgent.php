@@ -27,6 +27,8 @@ require_once __DIR__ . '/SracResult.php';
 require_once __DIR__ . '/SracParser.php';
 require_once __DIR__ . '/SracValidator.php';
 require_once __DIR__ . '/SracIntegrityChecker.php';
+require_once __DIR__ . '/SracCorrelator.php';
+require_once __DIR__ . '/SracReportGenerator.php';
 $vendorAutoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
 if (file_exists($vendorAutoload)) {
   require_once $vendorAutoload;
@@ -143,6 +145,9 @@ class SracAgent extends Agent
     $artifactRoot = $options[self::OPT_ARTIFACT_ROOT] ?? null;
     $outputPath = $options[self::OPT_OUTPUT] ?? $options['o'] ?? null;
     $format = strtolower($options[self::OPT_FORMAT] ?? 'json');
+    if (!in_array($format, ['json', 'text', 'txt'], true)) {
+      throw new \InvalidArgumentException('Unsupported report format: ' . $format);
+    }
 
     if (empty($sbomPath)) {
       throw new \InvalidArgumentException("Missing required parameter: --sbom=<path>");
@@ -199,7 +204,7 @@ class SracAgent extends Agent
     $result = $this->correlator->correlateAssertion($sracDoc, $sbom, $integrity, $discoveredRef);
 
     // Generate report
-    if ($format === 'text') {
+    if ($format === 'text' || $format === 'txt') {
       $comprehensive = $this->reportGenerator->generateComprehensiveReport([$result], $sourceFormat, [
         'sbomFile' => basename($sbomPath),
         'sracFile' => basename($resolvedSracPath),
@@ -215,10 +220,12 @@ class SracAgent extends Agent
     // Write to output file or return
     if (!empty($outputPath)) {
       $outDir = dirname($outputPath);
-      if (!is_dir($outDir)) {
-        mkdir($outDir, 0777, true);
+      if (!is_dir($outDir) && !@mkdir($outDir, 0777, true) && !is_dir($outDir)) {
+        throw new \RuntimeException("Cannot create report directory: $outDir");
       }
-      file_put_contents($outputPath, $outputContent);
+      if (@file_put_contents($outputPath, $outputContent) !== strlen($outputContent)) {
+        throw new \RuntimeException("Cannot write complete report: $outputPath");
+      }
     }
 
     $exitCode = ($result->getStatus() === SracResult::STATUS_MATCHED) ? 0 : 1;

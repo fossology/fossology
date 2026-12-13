@@ -79,6 +79,7 @@ Components and assertions are matched using an explicit, deterministic 3-tier pr
 ### Strict Matching Invariants:
 - **No Name Matching**: Matching by component or package name alone is **strictly prohibited** to prevent false correlations across versions or unrelated libraries.
 - **Ambiguity Detection**: If multiple components in the target SBOM satisfy a matching rule, the assertion is marked as `ambiguous`, listing all candidate component IDs. It is **never** automatically assigned to a candidate.
+- **Case Preservation**: PURL names, versions, and SBOM identifiers are compared without lowercasing, so distinct case-sensitive identifiers cannot silently match.
 
 ---
 
@@ -125,7 +126,7 @@ php /usr/share/fossology/srac/agent/srac.php \
 - `--sbom <file>`: Path to SPDX 2.x or CycloneDX JSON SBOM file.
 - `--srac <file>`: Path to SRAC JSON sidecar file. If omitted, the agent searches for an external reference declared inside the SBOM.
 - `--artifact-root <dir>`: Optional base directory to resolve relative sidecar paths declared in the SBOM.
-- `--format <json|txt>`: Output report format (`json` or `txt`, default: `json`).
+- `--format <json|text|txt>`: Output report format (`text` and `txt` select the text report, default: `json`). Unsupported formats and report write failures return an error.
 - `--output <file>`: Path to write the output correlation report (default: standard output).
 - `--help`, `-h`: Show usage information.
 

@@ -21,7 +21,7 @@ function printUsage()
   echo <<<EOF
 FOSSology SRAC Sidecar Correlation Agent
 Usage:
-  srac --sbom=<path> [--srac=<path>] [--artifact-root=<dir>] [--output=<path>] [--format=json|text]
+  srac --sbom=<path> [--srac=<path>] [--artifact-root=<dir>] [--output=<path>] [--format=json|text|txt]
   srac -c <sysconfdir> --scheduler_start (scheduler mode)
 
 Options:
@@ -30,7 +30,7 @@ Options:
                           the SBOM will be inspected for integrity-protected SRAC references.
   --artifact-root=<dir>   Directory containing referenced SRAC sidecar artifacts.
   --output=<path>         Path to write the resulting correlation report.
-  --format=<format>       Output format: json (default) or text.
+  --format=<format>       Output format: json (default), text, or txt.
   -h, --help              Show this help message.
 
 EOF;

@@ -239,4 +239,37 @@ class SracCorrelatorTest extends TestCase
     $this->assertEquals($sracOriginal, $sracCopy);
     $this->assertEquals($spdxOriginal, $spdxCopy);
   }
+
+  public function testIdentifierMatchIsCaseSensitive()
+  {
+    $srac = $this->parser->parseFile(__DIR__ . '/../fixtures/valid-srac.json');
+    $spdx = $this->parser->parseFile(__DIR__ . '/../fixtures/valid-spdx.json');
+    $srac['subject']['purl'] = 'pkg:generic/unrelated@9.0';
+    $srac['subject']['componentPath'] = strtolower($spdx['packages'][0]['SPDXID']);
+    $result = $this->correlator->correlateAssertion($srac, $spdx);
+    $this->assertEquals(SracResult::STATUS_UNMATCHED, $result->getStatus());
+  }
+
+  public function testPurlVersionIsCaseSensitive()
+  {
+    $srac = $this->parser->parseFile(__DIR__ . '/../fixtures/valid-srac.json');
+    $spdx = $this->parser->parseFile(__DIR__ . '/../fixtures/valid-spdx.json');
+    $srac['subject']['purl'] = 'pkg:generic/synthetic-brake-monitor@1.0-RC1';
+    $srac['subject']['version'] = '1.0-RC1';
+    $spdx['packages'][0]['externalRefs'][0]['referenceLocator'] = 'pkg:generic/synthetic-brake-monitor@1.0-rc1';
+    $result = $this->correlator->correlateAssertion($srac, $spdx);
+    $this->assertEquals(SracResult::STATUS_UNMATCHED, $result->getStatus());
+  }
+
+  public function testIdenticalComponentsRemainAmbiguousByIdentifier()
+  {
+    $srac = $this->parser->parseFile(__DIR__ . '/../fixtures/valid-srac.json');
+    $spdx = $this->parser->parseFile(__DIR__ . '/../fixtures/valid-spdx.json');
+    $srac['subject']['purl'] = 'pkg:generic/unrelated@9.0';
+    $srac['subject']['componentPath'] = $spdx['packages'][0]['SPDXID'];
+    $spdx['packages'][] = $spdx['packages'][0];
+    $result = $this->correlator->correlateAssertion($srac, $spdx);
+    $this->assertEquals(SracResult::STATUS_AMBIGUOUS, $result->getStatus());
+    $this->assertCount(2, $result->getMatchedComponents());
+  }
 }

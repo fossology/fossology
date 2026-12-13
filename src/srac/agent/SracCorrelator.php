@@ -312,14 +312,14 @@ class SracCorrelator
         list($basePurl, $purlVersion) = $this->decomposePurl($component['purl']);
         $version = $purlVersion ?: $component['version'];
         if ($version !== '') {
-          $key = strtolower($basePurl . '@' . $version);
+          $key = $basePurl . '@' . $version;
           $purlIndex[$key][] = $component;
         }
       }
 
       // Index by SBOM Identifier
       if (!empty($component['identifier'])) {
-        $idKey = strtolower($component['identifier']);
+        $idKey = $component['identifier'];
         $idIndex[$idKey][] = $component;
       }
 
@@ -380,7 +380,7 @@ class SracCorrelator
       return [];
     }
 
-    $key = strtolower($basePurl . '@' . $expectedVersion);
+    $key = $basePurl . '@' . $expectedVersion;
     if (isset($indexes['purl'][$key])) {
       return $indexes['purl'][$key];
     }
@@ -401,13 +401,13 @@ class SracCorrelator
 
     // Try componentPath
     if (!empty($subject['componentPath'])) {
-      $pathKey = strtolower($subject['componentPath']);
+      $pathKey = $subject['componentPath'];
       if (isset($indexes['id'][$pathKey])) {
         $candidates = array_merge($candidates, $indexes['id'][$pathKey]);
       }
     }
 
-    return array_values(array_unique($candidates, SORT_REGULAR));
+    return $candidates;
   }
 
   /**

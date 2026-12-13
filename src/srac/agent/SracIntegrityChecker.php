@@ -255,8 +255,12 @@ class SracIntegrityChecker
       );
     }
 
-    $cleanRoot = rtrim(realpath($artifactRoot) ?: $artifactRoot, '/');
-    $targetPath = $cleanRoot . '/' . $filename;
+    $cleanRoot = realpath($artifactRoot);
+    if ($cleanRoot === false || !is_dir($cleanRoot)) {
+      throw new \InvalidArgumentException("Invalid artifact root directory: $artifactRoot");
+    }
+    $cleanRoot = rtrim($cleanRoot, '/\\') . DIRECTORY_SEPARATOR;
+    $targetPath = $cleanRoot . $filename;
 
     if (!file_exists($targetPath)) {
       throw new \InvalidArgumentException(
