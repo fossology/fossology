@@ -2899,6 +2899,10 @@
 %KEY% "gpl"
 %STR% "[^al]gpl(-|v)3\.?0?\+([^A-Za-z]|$)"
 #
+%ENTRY% _LT_GPL_V3_NAMED_later2
+%KEY% "licen[cs]"
+%STR% "gnu general public licen[cs]e v3\.?0?\+([^A-Za-z]|$)"
+#
 %ENTRY% _LT_GPL_NAMED3_EXHIBIT
 %KEY% "licen[cs]"
 %STR% "Compatible Licences =SOME= (\<gpl\>|gnu general public license)"
@@ -3915,7 +3919,7 @@
 #
 %ENTRY% _LT_LGPL3ref
 %KEY% "\<under\>"
-%STR% "(free|distribu|develop|offere?d?|covered|released?|licen[cs]ed?|available|protected|provided|subject|comes|used|software|\<is\>|code|published) =SOME= under =SOME= (lgpl|lesser GNU general public licen[cs]e|GNU (lesser|library) (gpl|(general p|p)ublic licen[cs]e))(([v-]| ?version) ?)3"
+%STR% "(free|distribu|develop|offere?d?|covered|released?|licen[cs]ed?|available|protected|provided|subject|comes|used|software|\<is\>|code|published) =SOME= under =SOME= (lgpl|lesser GNU general public licen[cs]e|GNU (lesser|library) (gpl|(general p|p)ublic licen[cs]e))(( ?[v-]| ?version) ?)3"
 #
 %ENTRY% _LT_LGPL3_ref_later
 %KEY% "licen[cs]"
@@ -10519,6 +10523,10 @@ k
 %KEY% "l?gpl|general public"
 %STR% "(\<gpl ?v? ?2(\.?0)?|general public licen[cs]e[ v]*2(\.?0)?) =FEW= n(o|ot any) =FEW= later version"
 #
+%ENTRY% _PHR_GPL2_ONLY_7
+%KEY% "gpl"
+%STR% "(governed exclusively by the gpl ?v? ?2|not have the option to choo?se =SOME= under any revised or new version of the gpl)"
+#
 %ENTRY% _PHR_GPL2_ONLY_3
 %KEY% "l?gpl"
 %STR% "released under the GPL v2 =FEW= and only v2 not any later version"
@@ -10537,7 +10545,7 @@ k
 #
 %ENTRY% _PHR_GPL2_OR_LATER_1
 %KEY% "(\<gnu|free\>|l?gpl)"
-%STR% "(([^l-]gp(l|l licen[cs]e)|gnu (general p|p)ublic licen[cs]e) =SOME= (\<v2\.?0?\>|[^_-]versions? (two|\<2\.?0?\>))|[^l]gpl[_-]?v?2) =SOME= (\<or\>|\<alternatively\>|\<and\>) =FEW= (later|newer|higher|greater|subsequent|more recent|above)"
+%STR% "(([^l-]gp(l|l licen[cs]e)|gnu (general p|p)ublic licen[cs]e) =SOME= (\<v2\.?0?\>|[^_-]versions? (two|\<2\.?0?\>))|[^l]gpl[_-]?v?2) =SOME= (\<or\>|\<alternatively\>|\<and\>|at your option) =FEW= (later|newer|higher|greater|subsequent|more recent|above)"
 #
 %ENTRY% _PHR_GPL2_OR_LATER_2
 %KEY% "licen[cs]"
@@ -10565,7 +10573,7 @@ k
 #
 %ENTRY% _PHR_GPL3_OR_LATER
 %KEY% "(\<gnu|free\>|l?gpl)"
-%STR% "(([^l-]gp(l|l licen[cs]e)|gnu (general p|p)ublic licen[cs]e) =SOME= (\<v3\.?0?\>|[^_-]versions? (three|\<3\>))|[^l]gpl(_|-|v| )?3) =SOME= \<or\> =SOME= (later|newer|higher|greater|subsequent|more recent)"
+%STR% "(([^l-]gp(l|l licen[cs]e)|gnu (general p|p)ublic licen[cs]e) =SOME= (\<v3\.?0?\>|[^_-]versions? (three|\<3\.?0?\>))|[^l]gpl(_|-|v| )?3) =SOME= \<or\> =SOME= (later|newer|higher|greater|subsequent|more recent)"
 #
 %ENTRY% _PHR_GPL3_OR_LATER_ref1
 %KEY% "licen[cs]"
@@ -10577,7 +10585,7 @@ k
 #
 %ENTRY% _PHR_GPL3_OR_LATER_ref3
 %KEY% "(\<gnu|free\>|l?gpl)"
-%STR% "([^l-]gp(l|l licen[cs]e)|gnu (general p|p)ublic licen[cs]e) =SOME= versions? (three|\<3\>) =SOME= or =SOME= (later|newer|higher|greater|subsequent|more recent)"
+%STR% "([^l-]gp(l|l licen[cs]e)|gnu (general p|p)ublic licen[cs]e) =SOME= versions? (three|\<3\.?0?\>) =SOME= or =SOME= (later|newer|higher|greater|subsequent|more recent)"
 #
 %ENTRY% _PHR_GPL_10plus
 %KEY% "licen[cs]e"
@@ -10813,11 +10821,19 @@ k
 #
 %ENTRY% _PHR_LGPL21_OR_LATER_3
 %KEY% =NULL=
-%STR% "lgpl( v|v|-)2\.1\+"
+%STR% "lgpl( v|v|-)2\.?1\+"
 #
 %ENTRY% _PHR_LGPL21_OR_LATER_4
 %KEY% =NULL=
 %STR% "lgpl( ?v|-)?2\.1-or-later"
+#
+%ENTRY% _PHR_LGPL21_ONLY_elect
+%KEY% "elect"
+%STR% "elects? to use only =FEW= (lgpl|gnu (lesser|library) (general p|p)ublic licen[cs]e) =FEW= (v|version )?2\.?1"
+#
+%ENTRY% _PHR_LGPL21_OR_LATER_5
+%KEY% "licen[cs]"
+%STR% "version 2\.?1 or (later|newer|higher|greater|subsequent|more recent) of the gnu (lesser|library) (general p|p)ublic licen[cs]e"
 #
 %ENTRY% _PHR_LGPL3_ONLY
 %KEY% "(\<gnu|free\>|l?gpl)"
@@ -19857,6 +19873,10 @@ k
 %ENTRY% _LT_GPL_3_0_APTANA
 %KEY% "redistribute"
 %STR% "you can redistribute it and/or modify =SOME= gnu general public license version 3"
+#
+%ENTRY% _LT_GPL_3_0_APTANA_title
+%KEY% "appcelerator"
+%STR% "appcelerator gpl exception"
 #
 %ENTRY% _LT_GPL_3_0_BISON
 %KEY% "redistribute"

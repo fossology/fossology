@@ -274,6 +274,24 @@ void test_4_removeBackslashesAndGTroffIndicators()
 }
 
 /**
+ * \brief A version's "+" survives the punctuation after it
+ * \test
+ * -# "GPLv3+." and "(GPL-2+)" keep the "+" the or-later patterns read
+ * -# A "+" between letters is still blanked
+ */
+void test_5b_plusBeforePunctuation()
+{
+  initializeCurScan(&cur);
+  int isCR = NO;
+  char* textBuffer = g_strdup_printf("under GPLv3+. and (GPL-2+) or a+b");
+  convertWhitespaceToSpaceAndRemoveSpecialChars(textBuffer, isCR);
+  CU_ASSERT_PTR_NOT_NULL(strstr(textBuffer, "GPLv3+"));
+  CU_ASSERT_PTR_NOT_NULL(strstr(textBuffer, "GPL-2+ "));
+  CU_ASSERT_PTR_NOT_NULL(strstr(textBuffer, "a b"));
+  g_free(textBuffer);
+}
+
+/**
  * \brief Test for convertWhitespaceToSpaceAndRemoveSpecialChars()
  * \test
  * Step 5: convert white-space to real spaces, and remove
@@ -472,6 +490,7 @@ CU_TestInfo doctorBuffer_testcases[] =
 { "Testing cleanUpPostscript:", test_3_cleanUpPostscript },
 { "Testing removeBackslashes:", test_4_removeBackslashesAndGTroffIndicators },
 { "Testing convertWhitespace:", test_5_convertWhitespaceToSpaceAndRemoveSpecialChars },
+{ "Testing plus before punctuation:", test_5b_plusBeforePunctuation },
 { "Testing dehyphen:", test_6_dehyphen },
 { "Testing dehyphen2:", test_6a_dehyphen },
 { "Testing removePunctuation:", test_7_removePunctuation },

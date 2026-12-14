@@ -328,7 +328,9 @@ void convertWhitespaceToSpaceAndRemoveSpecialChars(char* buf, int isCR )
       break;
       /* allow + only within the regex " [Mm]\+ " */
     case '+':
-      if (*(cp + 1) == 0 || *(cp + 1) == ' ' || *(cp + 1) == '\t' || *(cp + 1) == '\n' || *(cp + 1) == '\r')
+      /* kept before the punctuation this pass removes as well: "GPLv3+." */
+      if (*(cp + 1) == 0 || *(cp + 1) == ' ' || *(cp + 1) == '\t' || *(cp + 1) == '\n' || *(cp + 1) == '\r'
+          || (!isCR && strchr(".,:;)", *(cp + 1)) != NULL))
         break;
       else if (cp > buf + 1 && (*(cp - 1) == 'M' || *(cp - 1) == 'm') && *(cp - 2) == ' ' && *(cp + 1) == ' ')
       {

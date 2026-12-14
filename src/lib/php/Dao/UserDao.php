@@ -435,7 +435,21 @@ class UserDao
 
   /**
    * @param $groupId
-   * @return array
+   * @return string|null
+   */
+  public function getGroupNameByIdOrNull($groupId)
+  {
+    $groupRow =  $this->dbManager->getSingleRow("SELECT group_name FROM groups WHERE group_pk = $1",array($groupId),__METHOD__);
+    if (empty($groupRow)) {
+      return null;
+    }
+    return $groupRow['group_name'];
+  }
+
+  /**
+   * @param $groupId
+   * @return string
+   * @throws \Exception if the group does not exist
    */
   public function getGroupNameById($groupId)
   {
