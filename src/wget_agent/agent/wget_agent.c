@@ -1004,118 +1004,246 @@ void Usage(char *Name)
   printf("  no file :: process data from the scheduler.\n");
 } /* Usage() */
 
- /**
-  * \brief Translate authentication of git clone
-  *
-  * Translate authentication of git clone
-  * from http://git.code.sf.net/p/fossology/fossology.git --username --password password (input)
-  * to http://username:password@git.code.sf.net/p/fossology/fossology.git
-  */
-void replace_url_with_auth()
+/**
+ * \brief Percent-encode a URL credential component per RFC 3986.
+ */
+static void url_encode_component(const char *src, char *dst, size_t dst_size)
 {
-#define PREFIXMAX 10
-
-  const char needle[] = " ";
-  const char needle2[] = "//";
-  int index = 0;
-  char *username = NULL;
-  char *password = NULL;
-  char http[PREFIXMAX] = "";
-  char URI[FILEPATH] = "";
-  char *token = NULL;
-  char *temp = NULL;
-  char *additionalParams = NULL;
-
-  if (strstr(GlobalParam, "password") && strstr(GlobalParam, "username"))
+  size_t si, di = 0;
+  if (!dst || dst_size == 0)
   {
-    temp = strstr(GlobalURL, needle2);
-    if (!temp || (temp - GlobalURL) < 3)
+    return;
+  }
+  if (!src)
+  {
+    dst[0] = '\0';
+    return;
+  }
+  for (si = 0; src[si] != '\0' && di + 1 < dst_size; si++)
+  {
+    unsigned char ch = (unsigned char)src[si];
+    if (isalnum(ch) || ch == '-' || ch == '.' || ch == '_' || ch == '~')
     {
-      return;
+      dst[di++] = (char)ch;
     }
-    strcpy(URI, temp + 2);
-    if (strlen(GlobalURL) - strlen(URI) > PREFIXMAX - 1)
+    else
     {
-      return;
-    }
-
-    strncpy(http, GlobalURL, strlen(GlobalURL) - strlen(URI));
-    /* get the first token */
-    token = strtok(GlobalParam, needle);
-    /* walk through other tokens */
-    while( token != NULL )
-    {
-      if (1 == index) username = token;
-      if (3 == index) {
-        password = token;
-        additionalParams = token + strlen(token) + 1;
+      if (di + 3 >= dst_size)
+      {
         break;
       }
-      token = strtok(NULL, needle);
-      index++;
-    }
-    snprintf(GlobalURL, URLMAX-1, "%s%s:%s@%s", http, username, password, URI);
-
-    if (strlen(additionalParams) > 0) {
-      memmove(GlobalParam, additionalParams, strlen(additionalParams) +1);
-    }
-    else {
-      memset(GlobalParam,'\0',STRMAX);
+      snprintf(dst + di, 4, "%%%02X", ch);
+      di += 3;
     }
   }
+  dst[di] = '\0';
 }
 
 /**
- * \brief Get the username from GlobalParam and create new parameters without password
+ * \brief Locate the '@' separating userinfo from host in a URL authority, or NULL.
+ */
+static const char* find_url_userinfo_at(const char *authority)
+{
+  size_t auth_len = strcspn(authority, "/?#");
+  const char *at_pos = NULL;
+  size_t i;
+  for (i = 0; i < auth_len; i++)
+  {
+    if (authority[i] == '@')
+    {
+      at_pos = authority + i;
+    }
+  }
+  return at_pos;
+}
+
+static void append_buf_token(char *buf, size_t buf_size, size_t *len, const char *tok, size_t tok_len)
+{
+  if (*len > 0 && *len + 1 < buf_size)
+  {
+    buf[(*len)++] = ' ';
+  }
+  if (tok_len < buf_size - *len)
+  {
+    memcpy(buf + *len, tok, tok_len);
+    *len += tok_len;
+  }
+  buf[*len] = '\0';
+}
+
+ /**
+  * \brief Translate authentication of git clone
+  *
+  * Extract --username / --password from GlobalParam and inject RFC 3986
+  * percent-encoded credentials into GlobalURL (git clone has no --password flag).
+  */
+void replace_url_with_auth()
+{
+  char username[STRMAX] = "";
+  char password[STRMAX] = "";
+  char remaining[STRMAX] = "";
+  size_t rem_len = 0;
+  int has_username = 0;
+  int has_password = 0;
+  const char *p = GlobalParam;
+
+  while (*p)
+  {
+    const char *tok;
+    size_t tok_len;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (!*p) break;
+    tok = p;
+    while (*p && !isspace((unsigned char)*p)) p++;
+    tok_len = (size_t)(p - tok);
+
+    if ((tok_len == 10 && strncmp(tok, "--username", 10) == 0) ||
+        (tok_len == 10 && strncmp(tok, "--password", 10) == 0))
+    {
+      int is_user = (tok[2] == 'u');
+      while (*p && isspace((unsigned char)*p)) p++;
+      if (*p)
+      {
+        const char *val = p;
+        size_t val_len;
+        while (*p && !isspace((unsigned char)*p)) p++;
+        val_len = (size_t)(p - val);
+        if (val_len < STRMAX)
+        {
+          char *dst = is_user ? username : password;
+          memcpy(dst, val, val_len);
+          dst[val_len] = '\0';
+          if (is_user) has_username = 1;
+          else has_password = 1;
+        }
+      }
+      continue;
+    }
+
+    append_buf_token(remaining, sizeof(remaining), &rem_len, tok, tok_len);
+  }
+
+  if (!has_username && !has_password)
+  {
+    return;
+  }
+
+  memcpy(GlobalParam, remaining, rem_len + 1);
+
+  char *scheme_end = strstr(GlobalURL, "://");
+  if (!scheme_end)
+  {
+    return;
+  }
+  char *authority = scheme_end + 3;
+  const char *existing_at = find_url_userinfo_at(authority);
+
+  char enc_user[URLMAX] = "";
+  char enc_pass[URLMAX] = "";
+  if (has_username)
+  {
+    url_encode_component(username, enc_user, sizeof(enc_user));
+  }
+  else if (existing_at != NULL)
+  {
+    const char *colon = memchr(authority, ':', (size_t)(existing_at - authority));
+    size_t ulen = (size_t)((colon ? colon : existing_at) - authority);
+    if (ulen > 0 && ulen < sizeof(enc_user))
+    {
+      memcpy(enc_user, authority, ulen);
+      enc_user[ulen] = '\0';
+    }
+  }
+  if (has_password)
+  {
+    url_encode_component(password, enc_pass, sizeof(enc_pass));
+  }
+
+  const char *host_and_path = existing_at ? (existing_at + 1) : authority;
+  size_t scheme_len = (size_t)(authority - GlobalURL);
+  char *new_url = NULL;
+  int written = -1;
+
+  if (enc_user[0] && enc_pass[0])
+  {
+    written = asprintf(&new_url, "%.*s%s:%s@%s",
+      (int)scheme_len, GlobalURL, enc_user, enc_pass, host_and_path);
+  }
+  else if (enc_user[0])
+  {
+    written = asprintf(&new_url, "%.*s%s@%s",
+      (int)scheme_len, GlobalURL, enc_user, host_and_path);
+  }
+  else if (enc_pass[0])
+  {
+    /* Token-only auth uses the token as URL userinfo so git sends Basic auth without prompting for a username. */
+    written = asprintf(&new_url, "%.*s%s@%s",
+      (int)scheme_len, GlobalURL, enc_pass, host_and_path);
+  }
+
+  if (written > 0 && (size_t)written < sizeof(GlobalURL))
+  {
+    memcpy(GlobalURL, new_url, (size_t)written + 1);
+  }
+  free(new_url);
+}
+
+/**
+ * \brief Mask password/token in GlobalParam and GlobalURL before logging
  */
 void MaskPassword()
 {
-  const char needle[] = " ";
-  int index = 0;
-  int secondIndex = 0;
-  char *username = NULL;
-  char *token = NULL;
-  char newParam[STRMAX];
-  char *beg = NULL;
-  char *end = NULL;
+  char masked_param[STRMAX] = "";
+  size_t mp_len = 0;
+  const char *p = GlobalParam;
 
-  memset(newParam, '\0', STRMAX);
-  // SVN if parameters exists
-  if (strstr(GlobalParam, "password") && strstr(GlobalParam, "username")) {
-    /* get the first token */
-    token = strtok(GlobalParam, needle);
-    /* walk through other tokens */
-    while( token != NULL )
+  while (*p)
+  {
+    const char *tok;
+    size_t tok_len;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (!*p) break;
+    tok = p;
+    while (*p && !isspace((unsigned char)*p)) p++;
+    tok_len = (size_t)(p - tok);
+
+    append_buf_token(masked_param, sizeof(masked_param), &mp_len, tok, tok_len);
+
+    if (tok_len == 10 && strncmp(tok, "--password", 10) == 0)
     {
-      if (1 == index) {  //username is the first parameter
-        username = token;
-        break;
+      while (*p && isspace((unsigned char)*p)) p++;
+      if (*p)
+      {
+        while (*p && !isspace((unsigned char)*p)) p++;
+        append_buf_token(masked_param, sizeof(masked_param), &mp_len, "****", 4);
       }
-      token = strtok(NULL, needle);
-      index++;
-    }
-    // Create new parameters with masked password
-    sprintf(newParam, " --username %s --password ****", username);
-    memset(GlobalParam, '\0', STRMAX);
-    strcpy(GlobalParam, newParam);
-  }
-  // GIT
-  else {
-    // First : from http://
-    index = strcspn(GlobalURL, ":");
-    // Second after username
-    secondIndex = strcspn(GlobalURL + index + 1, ":");
-    index = index + secondIndex + 1;
-    if(index < strlen(GlobalURL)) {  // Contains second :
-      beg = (char *)malloc(index + 2);
-      memset(beg, '\0', index + 2);
-      strncpy(beg, GlobalURL, index + 1);
-      // Place where password ends
-      end = strchr(GlobalURL, '@');
-      sprintf(newParam, "%s****%s", beg, end);
-      strcpy(GlobalURL, newParam);
     }
   }
+  memcpy(GlobalParam, masked_param, mp_len + 1);
+
+  char *scheme_end = strstr(GlobalURL, "://");
+  if (!scheme_end)
+  {
+    return;
+  }
+  char *authority = scheme_end + 3;
+  const char *at_pos = find_url_userinfo_at(authority);
+  if (!at_pos)
+  {
+    return;
+  }
+
+  const char *colon = memchr(authority, ':', (size_t)(at_pos - authority));
+  const char *mask_start = colon ? (colon + 1) : authority;
+  size_t prefix_len = (size_t)(mask_start - GlobalURL);
+  char *masked_url = NULL;
+  int written = asprintf(&masked_url, "%.*s****%s",
+    (int)prefix_len, GlobalURL, at_pos);
+  if (written > 0 && (size_t)written < sizeof(GlobalURL))
+  {
+    memcpy(GlobalURL, masked_url, (size_t)written + 1);
+  }
+  free(masked_url);
 }
 
 /**
@@ -1126,9 +1254,9 @@ void MaskPassword()
 char* GetVersionControlCommand(int withPassword)
 {
   char Type[][4] = {"SVN", "Git", "CVS"};
-  char *command;
+  char *command = NULL;
   char *tmpfile_dir;
-  int res;
+  int res = -1;
 
   /** save each upload files in /srv/fossology/repository/localhost/wget/wget.xxx.dir/ */
   res = asprintf(&tmpfile_dir, "%s.dir", GlobalTempFile);
@@ -1137,7 +1265,10 @@ char* GetVersionControlCommand(int withPassword)
     return NULL;
   }
 
-  if(withPassword < 0) MaskPassword();
+  if (withPassword < 0)
+  {
+    MaskPassword();
+  }
   if (0 == strcmp(GlobalType, Type[0]))
   {
     if (GlobalProxy[0] && GlobalProxy[0][0])
@@ -1151,19 +1282,22 @@ char* GetVersionControlCommand(int withPassword)
   }
   else if (0 == strcmp(GlobalType, Type[1]))
   {
-    replace_url_with_auth();
+    if (withPassword >= 0)
+    {
+      replace_url_with_auth();
+    }
     if (GlobalProxy[0] && GlobalProxy[0][0])
     {
-      res = asprintf(&command, "git config --global http.proxy %s && git clone %s %s %s  && rm -rf %s/.git", GlobalProxy[0], GlobalURL, GlobalParam, tmpfile_dir, tmpfile_dir);
+      res = asprintf(&command, "git config --global http.proxy %s && git clone '%s' %s %s  && rm -rf %s/.git", GlobalProxy[0], GlobalURL, GlobalParam, tmpfile_dir, tmpfile_dir);
     }
     else
     {
-      res = asprintf(&command, "git clone %s %s %s && rm -rf %s/.git", GlobalURL, GlobalParam, tmpfile_dir, tmpfile_dir);
+      res = asprintf(&command, "git clone '%s' %s %s && rm -rf %s/.git", GlobalURL, GlobalParam, tmpfile_dir, tmpfile_dir);
     }
   }
+  free(tmpfile_dir);
   if (res == -1)
   {
-    free(tmpfile_dir);
     return NULL;
   }
 
