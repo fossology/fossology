@@ -43,7 +43,7 @@ class PurlOperations
       $parts = explode("&", $split[1]);
       foreach ($parts as $part) {
         $pair = explode("=", $part, 2);
-        if (empty($pair[1])) {
+        if (!isset($pair[1]) || $pair[1] === '') {
           continue;
         }
         $qualifiers[$pair[0]] = urldecode($pair[1]);
@@ -53,11 +53,13 @@ class PurlOperations
     $scheme = strtolower($split[0]);
     $split = explode("/", trim($split[1], " /"));
     $type = strtolower($split[0]);
-    $split = explode("@", implode("/", array_slice($split, 1)));
-    if (count($split) > 1) {
-      $version = urldecode($split[1]);
+    $rest = implode("/", array_slice($split, 1));
+    $pos = strrpos($rest, "@");
+    if ($pos !== false && strpos($rest, "/", $pos) === false) {
+      $version = urldecode(substr($rest, $pos + 1));
+      $rest = substr($rest, 0, $pos);
     }
-    $split = explode("/", $split[0]);
+    $split = explode("/", $rest);
     $splitClone = array_values($split);
     $name = end($splitClone);
     $name = urldecode($name);
