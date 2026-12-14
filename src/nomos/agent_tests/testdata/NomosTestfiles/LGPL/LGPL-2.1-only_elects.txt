@@ -1,0 +1,2 @@
+The distributor elects to use only the GNU Lesser General Public License
+version 2.1 where a choice of LGPLv2.1 or any later version is offered.
