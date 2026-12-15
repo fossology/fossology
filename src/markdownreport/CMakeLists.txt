@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: © 2026 Ananya Singh <ananya.singh@siemens-healthineers.
 #]=======================================================================]
 
 cmake_minimum_required(VERSION 3.18 FATAL_ERROR)
-project(unifiedreportmarkdown)
+project(markdownreport)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/SetDefaults.cmake)
 
@@ -13,13 +13,13 @@ generate_version()
 
 install(DIRECTORY ui
     DESTINATION ${FO_MODDIR}/${PROJECT_NAME}
-    COMPONENT unifiedreportmarkdown
+    COMPONENT markdownreport
     FILES_MATCHING
     PATTERN *.php)
 
-install(FILES unifiedreportmarkdown.conf "${CMAKE_CURRENT_BINARY_DIR}/VERSION"
+install(FILES markdownreport.conf "${CMAKE_CURRENT_BINARY_DIR}/VERSION"
     DESTINATION ${FO_MODDIR}/${PROJECT_NAME}
-    COMPONENT unifiedreportmarkdown)
+    COMPONENT markdownreport)
 
 add_symlink()
 

@@ -4435,7 +4435,7 @@ paths:
               - spdx2csv
               - readmeoss
               - unifiedreport
-              - unifiedreportmarkdown
+              - markdownreport
               - clixml
               - cyclonedx
               - spdx3json

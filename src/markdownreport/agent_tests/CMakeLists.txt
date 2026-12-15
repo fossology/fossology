@@ -7,5 +7,5 @@ if(NOT TARGET phpunit)
     prepare_phpunit()
 endif()
 
-add_test(NAME unifiedreportmarkdown_unit_test
+add_test(NAME markdownreport_unit_test
     COMMAND ${PHPUNIT} --bootstrap ${PHPUNIT_BOOTSTRAP} ${CMAKE_CURRENT_LIST_DIR}/Unit/MarkdownReportWriterTest.php)

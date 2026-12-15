@@ -7,7 +7,7 @@ generate_version_php()
 
 install(DIRECTORY ./
     DESTINATION ${FO_MODDIR}/${PROJECT_NAME}/agent
-    COMPONENT unifiedreportmarkdown
+    COMPONENT markdownreport
     FILES_MATCHING
     PATTERN *.php
     PATTERN version.php EXCLUDE
@@ -15,7 +15,7 @@ install(DIRECTORY ./
 
 install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gen/
     DESTINATION ${FO_MODDIR}/${PROJECT_NAME}/agent
-    COMPONENT unifiedreportmarkdown
+    COMPONENT markdownreport
     FILES_MATCHING
     PATTERN *.php
 )

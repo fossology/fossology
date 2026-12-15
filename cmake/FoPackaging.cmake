@@ -73,7 +73,7 @@ set(CPACK_COMPONENTS_ALL
     pkgagent
     readmeoss
     unifiedreport
-    unifiedreportmarkdown
+    markdownreport
     reuser
     reso
     scancode
@@ -585,18 +585,18 @@ set(CPACK_DEBIAN_UNIFIEDREPORT_PACKAGE_DEPENDS
 
 set(CPACK_DEBIAN_UNIFIEDREPORT_PACKAGE_SECTION "utils")
 
-## FOSSOLOGY-UNIFIEDREPORTMARKDOWN PACKAGE
-set(CPACK_DEBIAN_UNIFIEDREPORTMARKDOWN_PACKAGE_NAME "fossology-unifiedreportmarkdown")
-set(CPACK_DEBIAN_UNIFIEDREPORTMARKDOWN_FILE_NAME "fossology-unifiedreportmarkdown_${FO_PACKAGE_VERSION}-1_amd64.deb")
-set(CPACK_DEBIAN_UNIFIEDREPORTMARKDOWN_DESCRIPTION
+## FOSSOLOGY-MARKDOWNREPORT PACKAGE
+set(CPACK_DEBIAN_MARKDOWNREPORT_PACKAGE_NAME "fossology-markdownreport")
+set(CPACK_DEBIAN_MARKDOWNREPORT_FILE_NAME "fossology-markdownreport_${FO_PACKAGE_VERSION}-1_amd64.deb")
+set(CPACK_DEBIAN_MARKDOWNREPORT_DESCRIPTION
 "architecture for analyzing software, Markdown report generator
 ${FO_PACKAGE_COMMON_DESCRIPTION}
-This package contains the unifiedreportmarkdown agent programs and their resources.")
+This package contains the markdownreport agent programs and their resources.")
 
-set(CPACK_DEBIAN_UNIFIEDREPORTMARKDOWN_PACKAGE_DEPENDS
+set(CPACK_DEBIAN_MARKDOWNREPORT_PACKAGE_DEPENDS
     "fossology-common")
 
-set(CPACK_DEBIAN_UNIFIEDREPORTMARKDOWN_PACKAGE_SECTION "utils")
+set(CPACK_DEBIAN_MARKDOWNREPORT_PACKAGE_SECTION "utils")
 
 ## FOSSOLOGY-REUSER PACKAGE
 set(CPACK_DEBIAN_REUSER_PACKAGE_NAME "fossology-reuser")

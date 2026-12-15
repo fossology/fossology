@@ -6,15 +6,15 @@
 */
 /**
  * @dir
- * @brief Unit tests for unified report Markdown agent
+ * @brief Unit tests for Markdown report agent
  * @file
  * @brief Unit tests for MarkdownReportWriter
  */
 
-namespace Fossology\UnifiedReportMarkdown\Test;
+namespace Fossology\MarkdownReport\Test;
 
 use Fossology\Lib\Dao\UploadDao;
-use Fossology\UnifiedReportMarkdown\MarkdownReportWriter;
+use Fossology\MarkdownReport\MarkdownReportWriter;
 use InvalidArgumentException;
 
 require_once __DIR__ . '/../../agent/MarkdownReportWriter.php';

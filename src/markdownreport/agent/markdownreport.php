@@ -6,31 +6,31 @@
 */
 /**
  * @dir
- * @brief Source for Unified report Markdown agent
+ * @brief Source for Markdown report agent
  * @file
- * @brief Source for Unified report Markdown agent
- * @page unifiedreportmarkdown Unified report Markdown agent
+ * @brief Source for Markdown report agent
+ * @page markdownreport Markdown report agent
  * @tableofcontents
- * @section unifiedreportmarkdownabout About Unified report Markdown agent
- * Generates the unified clearing report as a GitHub flavoured Markdown (`.md`)
+ * @section markdownreportabout About Markdown report agent
+ * Generates the clearing report as a GitHub flavoured Markdown (`.md`)
  * file. It collects the same data as the @ref unifiedreport agent and follows
  * the same section order and the same "Report Conf" section settings.
  *
- * @section unifiedreportmarkdownactions Supported actions
+ * @section markdownreportactions Supported actions
  * Currently, the agent does not support CLI commands and reads only from
  * scheduler.
  *
- * @section unifiedreportmarkdownsource Agent source
- *   - @link src/unifiedreportmarkdown/agent @endlink
- *   - @link src/unifiedreportmarkdown/ui @endlink
- *   - Unit test cases \link src/unifiedreportmarkdown/agent_tests/Unit @endlink
+ * @section markdownreportsource Agent source
+ *   - @link src/markdownreport/agent @endlink
+ *   - @link src/markdownreport/ui @endlink
+ *   - Unit test cases \link src/markdownreport/agent_tests/Unit @endlink
  */
 
 /**
  * @var string REPORT_AGENT_NAME
  * Agent name
  */
-define("REPORT_AGENT_NAME", "unifiedreportmarkdown");
+define("REPORT_AGENT_NAME", "markdownreport");
 
 use Fossology\Lib\Agent\Agent;
 use Fossology\Lib\Dao\UploadDao;
@@ -45,16 +45,16 @@ use Fossology\Lib\Report\ObligationsGetter;
 use Fossology\Lib\Report\OtherGetter;
 use Fossology\Lib\Report\ReportUtils;
 use Fossology\Lib\Report\XpClearedGetter;
-use Fossology\UnifiedReportMarkdown\MarkdownReportWriter;
+use Fossology\MarkdownReport\MarkdownReportWriter;
 
 include_once(__DIR__ . "/version.php");
 include_once(__DIR__ . "/MarkdownReportWriter.php");
 
 /**
- * @class UnifiedReportMarkdown
- * @brief Generates unified report in Markdown format
+ * @class MarkdownReport
+ * @brief Generates clearing report in Markdown format
  */
-class UnifiedReportMarkdown extends Agent
+class MarkdownReport extends Agent
 {
   /** @var LicenseClearedGetter $licenseClearedGetter */
   private $licenseClearedGetter;
@@ -267,7 +267,7 @@ class UnifiedReportMarkdown extends Agent
   }
 }
 
-$agent = new UnifiedReportMarkdown();
+$agent = new MarkdownReport();
 $agent->scheduler_connect();
 $agent->run_scheduler_event_loop();
 $agent->scheduler_disconnect(0);

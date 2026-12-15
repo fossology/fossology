@@ -6,10 +6,10 @@
 */
 /**
  * @file
- * @brief Renders unified report data as Markdown
+ * @brief Renders clearing report data as Markdown
  */
 
-namespace Fossology\UnifiedReportMarkdown;
+namespace Fossology\MarkdownReport;
 
 use Fossology\Lib\Dao\UploadDao;
 use Fossology\Lib\Data\Package\ComponentType;

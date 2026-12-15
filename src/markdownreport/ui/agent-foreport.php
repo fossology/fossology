@@ -7,11 +7,11 @@
 
 /**
  * @dir
- * @brief Contains UI plugin for unified report Markdown agent
+ * @brief Contains UI plugin for Markdown report agent
  * @file
- * @brief Contains UI plugin for unified report Markdown agent
+ * @brief Contains UI plugin for Markdown report agent
  */
-namespace Fossology\UnifiedReportMarkdown\UI;
+namespace Fossology\MarkdownReport\UI;
 
 use Exception;
 use Fossology\Lib\Auth\Auth;
@@ -21,17 +21,17 @@ use Fossology\Lib\Plugin\DefaultPlugin;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * @class FoUnifiedReportMarkdownGenerator
- * @brief Unified report Markdown generator UI plugin
+ * @class FoMarkdownReportGenerator
+ * @brief Markdown report generator UI plugin
  */
-class FoUnifiedReportMarkdownGenerator extends DefaultPlugin
+class FoMarkdownReportGenerator extends DefaultPlugin
 {
-  const NAME = 'agent_founifiedreportmarkdown';       ///< Plugin mod name
+  const NAME = 'agent_fomarkdownreport';       ///< Plugin mod name
 
   function __construct()
   {
     parent::__construct(self::NAME, array(
-        self::TITLE => _("Unified Report Markdown generation"),
+        self::TITLE => _("Markdown Report generation"),
         self::PERMISSION => Auth::PERM_WRITE,
         self::REQUIRES_LOGIN => TRUE
     ));
@@ -60,7 +60,7 @@ class FoUnifiedReportMarkdownGenerator extends DefaultPlugin
     $vars = array('jqPk' => $jobQueueId,
                   'downloadLink' => Traceback_uri(). "?mod=download&report=".$jobId,
                   'showJobsLink' => Traceback_uri(). "?mod=showjobs&upload=".$upload->getId(),
-                  'reportType' => "Unified Markdown");
+                  'reportType' => "Markdown");
     $text = sprintf(_("Generating new report for '%s'"), $upload->getFilename());
     $vars['content'] = "<h2>".$text."</h2>";
     $content = $this->renderer->load("report.html.twig")->render($vars);
@@ -103,11 +103,11 @@ class FoUnifiedReportMarkdownGenerator extends DefaultPlugin
   function preInstall()
   {
     $text = _("Generate Markdown Report");
-    menu_insert("Browse-Pfile::Export&nbsp;Unified&nbsp;Report&nbsp;(Markdown)", 0, self::NAME, $text);
+    menu_insert("Browse-Pfile::Markdown&nbsp;Report&nbsp;", 0, self::NAME, $text);
   }
 
   /**
-   * Schedules unified report Markdown agent to generate report
+  * Schedules Markdown report agent to generate report
    *
    * @param int $groupId
    * @param Upload $upload
@@ -115,7 +115,7 @@ class FoUnifiedReportMarkdownGenerator extends DefaultPlugin
    */
   public function scheduleAgent($groupId, $upload)
   {
-    $reportGenAgent = plugin_find('agent_unifiedreportmarkdown');
+    $reportGenAgent = plugin_find('agent_markdownreport');
     $userId = Auth::getUserId();
     $uploadId = $upload->getId();
     $jobId = JobAddJob($userId, $groupId, $upload->getFilename(), $uploadId);
@@ -127,4 +127,4 @@ class FoUnifiedReportMarkdownGenerator extends DefaultPlugin
   }
 }
 
-register_plugin(new FoUnifiedReportMarkdownGenerator());
+register_plugin(new FoMarkdownReportGenerator());
