@@ -26,8 +26,8 @@ class TestInstaller
     $confFile = $sysConf."/fossology.conf";
     $fakeInstallationDir = "$sysConf/inst";
 
-    $projectGroup = `id -g -n`;
-    $projectUser = `id -u -n`;
+    $projectGroup = shell_exec('id -g -n');
+    $projectUser = shell_exec('id -u -n');
     $config = "[FOSSOLOGY]\ndepth = 0\npath = $sysConf/repo\n" .
       "[DIRECTORIES]\nMODDIR = $fakeInstallationDir\n" .
       "PROJECTGROUP = $projectGroup\n" .

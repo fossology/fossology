@@ -467,7 +467,6 @@ class JobControllerTest extends \PHPUnit\Framework\TestCase
       ->andReturn("0");
     $reflection = new \ReflectionClass(get_class($this->jobController));
     $method = $reflection->getMethod('getUploadEtaInSeconds');
-    $method->setAccessible(true);
 
     $result = $method->invokeArgs($this->jobController, [$jobId, $uploadId]);
     $this->assertEquals((3 * 3600) + (10 * 60) + 23, $result);
