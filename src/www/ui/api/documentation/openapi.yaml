@@ -6588,7 +6588,7 @@ components:
         - highlights
       properties:
         copyrights:
-          description: Copyright, email and URL findings returned by the CEU scanner.
+          description: This array can be empty even when `highlights[].infoText` contains copyright, email or URL findings.
           type: array
           items:
             type: string
