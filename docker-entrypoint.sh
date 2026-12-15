@@ -58,15 +58,30 @@ echo
 echo 'Fossology initialisation complete; Starting up...'
 echo
 # Apache treats SIGWINCH as "graceful stop". With "docker run -it" a terminal
-# resize sends it to the foreground process group, so start Apache in its own
-# session to keep it from being shut down by a window resize.
+# resize sends it to the foreground process group, so run Apache in its own
+# session while forwarding INT/TERM so Ctrl+C and docker stop still work.
+run_apache() {
+  setsid -w "$@" &
+  local apache_pid=$!
+  trap 'kill -INT -"$apache_pid" 2>/dev/null || kill -INT "$apache_pid" 2>/dev/null || true' INT
+  trap 'kill -TERM -"$apache_pid" 2>/dev/null || kill -TERM "$apache_pid" 2>/dev/null || true' TERM
+  while kill -0 "$apache_pid" 2>/dev/null; do
+    wait "$apache_pid" && return 0 || {
+      local rc=$?
+      if ! kill -0 "$apache_pid" 2>/dev/null; then
+        return "$rc"
+      fi
+    }
+  done
+}
+
 if [[ $# -eq 0 ]]; then
   /etc/init.d/cron start
   /usr/local/share/fossology/scheduler/agent/fo_scheduler \
     --log /dev/stdout \
     --verbose=3 \
     --reset &
-  setsid -w /usr/sbin/apache2ctl -D FOREGROUND
+  run_apache /usr/sbin/apache2ctl -D FOREGROUND
 elif [[ $# -eq 1 && "$1" == "scheduler" ]]; then
   exec /usr/local/share/fossology/scheduler/agent/fo_scheduler \
     --log /dev/stdout \
@@ -74,7 +89,7 @@ elif [[ $# -eq 1 && "$1" == "scheduler" ]]; then
     --reset
 elif [[ $# -eq 1 && "$1" == "web" ]]; then
   /etc/init.d/cron start
-  exec setsid -w /usr/sbin/apache2ctl -e info -D FOREGROUND
+  run_apache /usr/sbin/apache2ctl -e info -D FOREGROUND
 else
   exec "$@"
 fi
