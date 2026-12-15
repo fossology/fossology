@@ -25,7 +25,7 @@ global $USER;
 global $PASSWORD;
 
 $start = new timer();
-$Svn = `svnversion`;
+$Svn = shell_exec('svnversion');
 $date = date('Y-m-d');
 $time = date('h:i:s-a');
 print "\nStarting Site Tests on: " . $date . " at " . $time . "\n";

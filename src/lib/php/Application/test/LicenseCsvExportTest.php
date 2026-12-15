@@ -217,7 +217,6 @@ class LicenseCsvExportTest extends \PHPUnit\Framework\TestCase
     $licenseCsvExport = new LicenseCsvExport($dbManager);
     $reflection = new \ReflectionClass($licenseCsvExport);
     $delimiter = $reflection->getProperty('delimiter');
-    $delimiter->setAccessible(true);
 
     $licenseCsvExport->setDelimiter('|');
     assertThat($delimiter->getValue($licenseCsvExport),is('|'));
@@ -241,7 +240,6 @@ class LicenseCsvExportTest extends \PHPUnit\Framework\TestCase
     $licenseCsvExport = new LicenseCsvExport($dbManager);
     $reflection = new \ReflectionClass($licenseCsvExport);
     $enclosure = $reflection->getProperty('enclosure');
-    $enclosure->setAccessible(true);
 
     $licenseCsvExport->setEnclosure('|');
     assertThat($enclosure->getValue($licenseCsvExport),is('|'));
