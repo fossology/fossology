@@ -40,7 +40,7 @@ FUNCTION long add2license_ref(char *licenseName)
   PGresult *result;
   char query[myBUFSIZ];
   char insert[myBUFSIZ];
-  char escLicName[myBUFSIZ];
+  char escLicName[myBUFSIZ] = {0};
   char *specialLicenseText;
   long rf_pk;
 
