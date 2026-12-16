@@ -6625,7 +6625,7 @@ k
 #
 %ENTRY% _LT_SEE_OTHER_12
 %KEY% "copyright"
-%STR% "see copyright notice in (lua\.?h|main\.?c)"
+%STR% "see copyright notice in (the )?(file )?[a-z0-9_/]+(h|hh|hpp|hxx|c|cc|cpp|cxx|java|py|js|ts|go|rs|rb|php|pl|pm|cs|lua|swift|kt|scala|sh)\>"
 #
 %ENTRY% _LT_SEE_OTHER_13
 %KEY% "copyright"
