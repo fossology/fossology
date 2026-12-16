@@ -6,7 +6,11 @@ create role fossy with createdb login password 'fossy';
 -- PostgreSQL database dump
 --
 -- The database name comes from the psql variable "dbname", which dbcreate
--- passes with -v dbname=<name> (FOSSOLOGY_DB_NAME, default fossology).
+-- reads from Db.conf and passes with -v dbname=<name>.
+\if :{?dbname}
+\else
+  \set dbname fossology
+\endif
 
 SET client_encoding = 'UTF8';
 SET check_function_bodies = false;

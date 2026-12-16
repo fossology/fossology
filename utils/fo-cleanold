@@ -69,6 +69,25 @@ if [ "$(id -u)" != "0" ] ; then
    exit 1
 fi
 
+# Read the database name from Db.conf now, before Db.conf is moved away below.
+# The default is fossology.
+if [ $RMDB ]; then
+   DBNAME=""
+   for DBCONF in /usr/local/etc/fossology/Db.conf /etc/fossology/Db.conf; do
+      if [ -r "$DBCONF" ]; then
+         DBNAME=$(sed -n 's/^[[:space:]]*dbname[[:space:]]*=[[:space:]]*\([^;[:space:]]*\).*$/\1/p' "$DBCONF" | head -n 1)
+         break
+      fi
+   done
+   DBNAME="${DBNAME:-fossology}"
+   case "$DBNAME" in
+      *[!A-Za-z0-9_]*)
+         echo "ERROR: invalid database name '$DBNAME' in $DBCONF"
+         exit 1
+         ;;
+   esac
+fi
+
 # BUCKET DATA EXCEPTION
 # NOTE: for a little while the buckets agent instructed users to install
 # bucket data and scripts in $DATADIR/bucketpools/ which was not the right
@@ -221,18 +240,18 @@ if [ $RMDB ]; then
       echo "ERROR: postgresql isn't running, not deleting database"
    else
       # and next that the db exists
-      su postgres -c 'psql -l' |grep -q fossology
+      su postgres -c "psql --tuples-only --no-align --command \"select 1 from pg_database where datname = '$DBNAME';\"" |grep -q 1
       if [ $? = 0 ]; then
-         echo "*** Deleting database ***"
+         echo "*** Deleting database $DBNAME ***"
          # stop all users of the fossology db
          pkill -f -u postgres fossy || true
-         su postgres -c 'echo "drop database fossology"|psql'
+         su postgres -c "psql --command 'drop database \"$DBNAME\";'"
          if [ $? != 0 ]; then
             echo "ERROR: failed to delete database"
             exit 1
          fi
       else
-         echo "NOTE: fossology database does not exist, not deleting"
+         echo "NOTE: $DBNAME database does not exist, not deleting"
       fi
    fi
 fi
