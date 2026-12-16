@@ -439,7 +439,7 @@ class fo_libschema
         continue;
       }
       foreach ($IndexInfo as $name => $sql) {
-        if (empty($name) || $this->schema['INDEX'][$table][$name] == $sql) {
+        if (empty($name) || ($this->schema['INDEX'][$table][$name] ?? null) == $sql) {
           continue;
         }
         $sql = "DROP INDEX \"$name\"";

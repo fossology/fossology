@@ -130,6 +130,26 @@ function bootstrap($sysconfdir="")
 }
 
 /**
+ * @brief Get the database name from Db.conf.
+ *
+ * @param string $sysconfdir FOSSology system configuration directory
+ * @return string
+ */
+function getDatabaseNameFromConfig($sysconfdir)
+{
+  $dbConfFile = "$sysconfdir/Db.conf";
+  if (!is_readable($dbConfFile)) {
+    return "fossology";
+  }
+  $dbConf = parse_ini_file($dbConfFile, false, INI_SCANNER_RAW);
+  if ($dbConf === false || !array_key_exists('dbname', $dbConf) ||
+      $dbConf['dbname'] === '') {
+    return "fossology";
+  }
+  return $dbConf['dbname'];
+}
+
+/**
  * @brief Using bash's read command, read input from STDIN.
  *
  * This function runs a new bash shell and execute read command on it with a
