@@ -9,6 +9,6 @@
         create 660 fossy fossy
         sharedscripts
         postrotate
-                /usr/bin/killall -HUP fo_scheduler
+                /usr/bin/killall -HUP fo_scheduler >/dev/null 2>&1 || true
         endscript
 }

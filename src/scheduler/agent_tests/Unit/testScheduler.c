@@ -12,6 +12,7 @@
 #include <testRun.h>
 
 /* scheduler includes */
+#include <signal.h>
 #include <scheduler.h>
 #include <utils.h>
 
@@ -121,6 +122,53 @@ void test_scheduler_clear_config()
   FO_ASSERT_PTR_NULL(scheduler->sysconfig);
 
   scheduler_destroy(scheduler);
+}
+
+/**
+ * \brief Test that SIGHUP reopens the log file after rotation
+ * \test
+ * -# Initialize scheduler with a command-line log file path
+ * -# Write a log entry and rename the file to simulate logrotate
+ * -# Deliver SIGHUP and verify new logs go to the recreated file
+ */
+void test_scheduler_sighup_reopens_log()
+{
+  gchar* tmpdir = g_dir_make_tmp("fo_logrotate_XXXXXX", NULL);
+  FO_ASSERT_PTR_NOT_NULL_FATAL(tmpdir);
+
+  gchar* log_path = g_strdup_printf("%s/fossology.log", tmpdir);
+  gchar* rotated_path = g_strdup_printf("%s/fossology.log.1", tmpdir);
+  gchar* rotated_contents = NULL;
+  gchar* new_contents = NULL;
+
+  scheduler_t* scheduler = scheduler_init(testdb, log_new(log_path, NULL, getpid()));
+  scheduler->logdir = log_path;
+  scheduler->logcmdline = TRUE;
+
+  log_printf("before rotation\n");
+  int renamed = rename(log_path, rotated_path);
+  FO_ASSERT_EQUAL(renamed, 0);
+
+  scheduler_sig_handle(SIGHUP);
+  scheduler_signal(scheduler);
+
+  log_printf("after rotation\n");
+
+  FO_ASSERT_TRUE_FATAL(g_file_get_contents(rotated_path, &rotated_contents, NULL, NULL));
+  FO_ASSERT_TRUE_FATAL(g_file_get_contents(log_path, &new_contents, NULL, NULL));
+  FO_ASSERT_PTR_NOT_NULL(strstr(rotated_contents, "before rotation"));
+  FO_ASSERT_PTR_NULL(strstr(rotated_contents, "after rotation"));
+  FO_ASSERT_PTR_NOT_NULL(strstr(new_contents, "after rotation"));
+
+  scheduler_destroy(scheduler);
+  g_free(rotated_contents);
+  g_free(new_contents);
+  unlink(rotated_path);
+  unlink(log_path);
+  rmdir(tmpdir);
+  g_free(rotated_path);
+  g_free(log_path);
+  g_free(tmpdir);
 }
 /*
 void test_database_update_job()
@@ -236,6 +284,7 @@ CU_TestInfo tests_scheduler[] =
     {"Test string is number",       test_string_is_num       },
 //TODO not working  {"Test scheduler_daemonize",       test_scheduler_daemonize       },
     {"Test scheduler_clear_config",       test_scheduler_clear_config       },
+    {"Test scheduler SIGHUP log reopen",  test_scheduler_sighup_reopens_log },
     CU_TEST_INFO_NULL
 };
 
