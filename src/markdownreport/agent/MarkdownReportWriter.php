@@ -89,9 +89,8 @@ class MarkdownReportWriter
 
   public function renderAssessment(array $data): string
   {
-    $settings = $data['unifiedColumns']['assessment'] ?? UploadDao::UNIFIED_REPORT_HEADINGS['assessment'];
-    $heading = array_key_first($settings);
-    if ($heading === null || !$settings[$heading]) {
+    $heading = $this->sectionHeading($data, 'assessment');
+    if ($heading === null) {
       return '';
     }
     $info = $data['reportInfo'] ?? array();
@@ -119,18 +118,24 @@ class MarkdownReportWriter
       array('Additional notes', $info['ri_ga_additional'] ?? ''),
       array('General Risks (optional)', $info['ri_ga_risk'] ?? '')
     );
+    $warnings = '';
+    if (!empty($data['contents']['licensesDNU']['statements'])) {
+      $warnings .= '**' . $this->escapeText('NOTE: DO NOT USE files found! Please check Do not use files section') . "**\n\n";
+    }
+    if (!empty($data['contents']['licensesNonFunctional']['statements'])) {
+      $warnings .= '**' . $this->escapeText('NOTE: Non functional files found! Please check Non functional files section') . "**\n\n";
+    }
     return '## ' . $this->escapeText($heading) . "\n\n" .
       "The following table only contains significant obligations, restrictions & risks\n" .
       "for a quick overview; all obligations, restrictions & risks in the Required\n" .
       "license compliance tasks section must be considered.\n\n" .
-      $this->renderTable(array('Field', 'Assessment'), $rows);
+      $this->renderTable(array('Field', 'Assessment'), $rows) . $warnings;
   }
 
   public function renderCommonObligations(array $data): string
   {
-    $settings = $data['unifiedColumns']['compliancetasks'] ?? UploadDao::UNIFIED_REPORT_HEADINGS['compliancetasks'];
-    $heading = array_key_first($settings);
-    if ($heading === null || !$settings[$heading]) {
+    $heading = $this->sectionHeading($data, 'compliancetasks');
+    if ($heading === null) {
       return '';
     }
     $configuration = $data['configuration'] ?? array();
@@ -157,9 +162,7 @@ class MarkdownReportWriter
 
   public function renderAdditionalObligations(array $data): string
   {
-    $settings = $data['unifiedColumns']['compliancetasks'] ?? UploadDao::UNIFIED_REPORT_HEADINGS['compliancetasks'];
-    $heading = array_key_first($settings);
-    if ($heading === null || !$settings[$heading]) {
+    if ($this->sectionHeading($data, 'compliancetasks') === null) {
       return '';
     }
     $rows = array();
@@ -179,9 +182,8 @@ class MarkdownReportWriter
 
   public function renderAcknowledgements(array $data): string
   {
-    $settings = $data['unifiedColumns']['acknowledgements'] ?? UploadDao::UNIFIED_REPORT_HEADINGS['acknowledgements'];
-    $heading = array_key_first($settings);
-    if ($heading === null || !$settings[$heading]) {
+    $heading = $this->sectionHeading($data, 'acknowledgements');
+    if ($heading === null) {
       return '';
     }
     $rows = array();
@@ -200,31 +202,11 @@ class MarkdownReportWriter
 
   public function renderExportRestrictions(array $data): string
   {
-    $settings = $data['unifiedColumns']['exportrestrictions'] ?? UploadDao::UNIFIED_REPORT_HEADINGS['exportrestrictions'];
-    $heading = array_key_first($settings);
-    if ($heading === null || !$settings[$heading]) {
+    $heading = $this->sectionHeading($data, 'exportrestrictions');
+    if ($heading === null) {
       return '';
     }
     $findings = $data['contents']['ecc'] ?? array();
-    if (array_key_exists('statements', $findings)) {
-      throw new InvalidArgumentException('Export restrictions require separate scannerFindings and userFindings');
-    }
-    $rows = array();
-    foreach (array('userFindings', 'scannerFindings') as $source) {
-      foreach ($findings[$source] ?? array() as $finding) {
-        if (empty($finding['content'])) {
-          continue;
-        }
-        $content = $source === 'scannerFindings' ?
-          htmlspecialchars_decode($finding['content'], ENT_NOQUOTES) : $finding['content'];
-        $files = $finding['files'] ?? array();
-        asort($files);
-        $rows[] = array($content, $finding['comments'] ?? '', implode("\n", $files));
-      }
-    }
-    if (empty($rows)) {
-      $rows[] = array('', '', '');
-    }
     return '## ' . $this->escapeText($heading) . "\n\n" .
       "The content of this paragraph is not the result of the evaluation of the export\n" .
       "control experts (the ECCN). It contains information found by the scanner which\n" .
@@ -232,7 +214,7 @@ class MarkdownReportWriter
       "evaluation process. If the scanner identifies an ECCN it will be listed here.\n" .
       "(NOTE: The ECCN is seen as an attribute of the component release and thus it\n" .
       "shall be present in the component catalogue.)\n\n" .
-      $this->renderTable(array('Statements', 'Comments', 'File path'), $rows);
+      $this->findingsTable($findings, array('statements'));
   }
 
   public function renderPatentStatements(array $data): string
@@ -241,14 +223,11 @@ class MarkdownReportWriter
       return '';
     }
     $findings = $data['contents']['ipra'] ?? array();
-    if (array_key_exists('statements', $findings)) {
-      throw new InvalidArgumentException('Patent statements require separate scannerFindings and userFindings');
-    }
     return "## Patent Relevant Statements\n\n" .
       "The content of this paragraph is not the result of the evaluation of the IP\n" .
       "professionals. It contains information found by the scanner which shall be taken\n" .
       "in consideration by the IP professionals during the evaluation process.\n\n" .
-      $this->findingsTable($findings, array('userFindings', 'scannerFindings'));
+      $this->findingsTable($findings, array('statements'));
   }
 
   public function renderNotes(array $data): string
@@ -280,12 +259,6 @@ class MarkdownReportWriter
     $rows = array();
     foreach ($data['contents']['licensesHist']['statements'] ?? array() as $statement) {
       $counts = array($statement['scannerCount'] ?? '', $statement['editedCount'] ?? '');
-      foreach ($counts as $count) {
-        if ($count !== '' && !(is_int($count) && $count >= 0) &&
-          !(is_string($count) && preg_match('/^(0|[1-9][0-9]*)$/D', $count))) {
-          throw new InvalidArgumentException('License counts must be nonnegative integers or empty');
-        }
-      }
       $rows[] = array($counts[0], $counts[1], $statement['licenseShortname'] ?? '');
     }
     return $this->sectionTable($heading, array('Scanner count', 'Concluded license count', 'License name'), $rows);
@@ -453,8 +426,13 @@ class MarkdownReportWriter
     foreach ($sources as $source) {
       foreach ($findings[$source] ?? array() as $finding) {
         if (!empty($finding['content'])) {
-          $rows[] = array($source === 'scannerFindings' ?
-            htmlspecialchars_decode($finding['content'], ENT_NOQUOTES) : $finding['content'],
+          $content = $finding['content'];
+          if ($source === 'statements') {
+            $content = html_entity_decode($content);
+          } elseif ($source === 'scannerFindings') {
+            $content = htmlspecialchars_decode($content, ENT_NOQUOTES);
+          }
+          $rows[] = array($content,
             $finding['comments'] ?? '', $this->sortedLines($finding['files'] ?? array()));
         }
       }
@@ -489,8 +467,8 @@ class MarkdownReportWriter
     }
     $rows = array();
     foreach ($decoded as $key => $value) {
-      if (!is_string($value)) {
-        throw new InvalidArgumentException('Obligation JSON must contain string row values');
+      if (is_array($value)) {
+        return array(array('', $text));
       }
       $rows[] = array($key, $value);
     }
@@ -560,7 +538,7 @@ class MarkdownReportWriter
     if ($parts === false || empty($parts['host']) ||
       !in_array(strtolower($parts['scheme'] ?? ''), array('http', 'https'), true) ||
       preg_match('/[\x00-\x1f\x7f]/', $url)) {
-      throw new InvalidArgumentException('Report links must be absolute HTTP(S) URLs without control characters');
+      return $this->escapeText($url);
     }
     $destination = strtr($url, array(' ' => '%20', '\\' => '%5C', '<' => '%3C', '>' => '%3E',
       '(' => '%28', ')' => '%29', '"' => '%22', '`' => '%60', '|' => '%7C'));

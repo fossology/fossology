@@ -103,7 +103,7 @@ class FoMarkdownReportGenerator extends DefaultPlugin
   function preInstall()
   {
     $text = _("Generate Markdown Report");
-    menu_insert("Browse-Pfile::Markdown&nbsp;Report&nbsp;", 0, self::NAME, $text);
+    menu_insert("Browse-Pfile::Export&nbsp;Markdown&nbsp;Report", 0, self::NAME, $text);
   }
 
   /**

@@ -14,8 +14,9 @@
 namespace Fossology\MarkdownReport\Test;
 
 use Fossology\Lib\Dao\UploadDao;
+use Fossology\Lib\Report\XpClearedGetter;
+use Fossology\Lib\Test\Reflectory;
 use Fossology\MarkdownReport\MarkdownReportWriter;
-use InvalidArgumentException;
 
 require_once __DIR__ . '/../../agent/MarkdownReportWriter.php';
 
@@ -162,15 +163,180 @@ class MarkdownReportWriterTest extends \PHPUnit\Framework\TestCase
   /**
    * @test
    * -# Pass a non HTTP(S) upload link
-   * -# Check that the writer rejects it
+    * -# Check that the writer renders escaped text without a hyperlink
    */
-  public function testUnsafeUploadLinkIsRejected()
+    public function testUnsafeUploadLinkIsPlainText()
   {
     $data = $this->reportData();
     $data['packageName'] = 'upload.tar';
     $data['packageUri'] = 'javascript:alert(1)';
 
-    $this->expectException(InvalidArgumentException::class);
-    $this->writer->renderSummary($data);
+    $markdown = $this->writer->render($data);
+
+    $this->assertStringContainsString('javascript\:alert\(1\)', $markdown);
+    $this->assertStringNotContainsString('](<javascript', $markdown);
+  }
+
+  public function testRelativeUploadLinkIsPlainText()
+  {
+    $data = $this->reportData();
+    $data['packageUri'] = '/repo/?mod=showjobs&upload=1';
+
+    $markdown = $this->writer->render($data);
+
+    $this->assertStringContainsString('/repo/?mod=showjobs&amp;upload=1', $markdown);
+    $this->assertStringNotContainsString('](</repo/', $markdown);
+  }
+
+  public function testAbsoluteUploadLinkEscapesMarkdownCharacters()
+  {
+    $data = $this->reportData();
+    $data['packageName'] = 'upload[1].tar';
+    $data['packageUri'] = 'https://example.org/a (b)|c?x=1&y=2';
+
+    $this->assertStringContainsString(
+      '[upload\[1\]\.tar](<https://example.org/a%20%28b%29%7Cc?x=1&amp;y=2>)',
+      $this->writer->render($data));
+  }
+
+  public function testUploadLinkWithNewlineIsPlainText()
+  {
+    $data = $this->reportData();
+    $data['packageUri'] = "https://example.org/\n<script>alert(1)</script>";
+
+    $markdown = $this->writer->render($data);
+
+    $this->assertStringContainsString('&lt;script&gt;alert\(1\)&lt;/script&gt;', $markdown);
+    $this->assertStringNotContainsString('](<https', $markdown);
+    $this->assertStringNotContainsString('<script>', $markdown);
+  }
+
+  /** @dataProvider assessmentWarningsProvider */
+  public function testAssessmentWarnings($hasDnu, $hasNonFunctional)
+  {
+    $data = $this->reportData();
+    $data['contents']['licensesDNU']['statements'] = $hasDnu ? array(array()) : array();
+    $data['contents']['licensesNonFunctional']['statements'] = $hasNonFunctional ? array(array()) : array();
+
+    $markdown = $this->writer->renderAssessment($data);
+
+    $this->assertSame($hasDnu, strpos($markdown, 'NOTE\: DO NOT USE files found\!') !== false);
+    $this->assertSame($hasNonFunctional, strpos($markdown, 'NOTE\: Non functional files found\!') !== false);
+    $data['unifiedColumns']['assessment'] = array('Assessment Summary' => false);
+    $this->assertSame('', $this->writer->renderAssessment($data));
+  }
+
+  public static function assessmentWarningsProvider()
+  {
+    return array(array(false, false), array(true, false), array(false, true), array(true, true));
+  }
+
+  /** @dataProvider sectionSettingsProvider */
+  public function testSharedSectionHeadingSettings($key, $method, $hasHeading)
+  {
+    $data = $this->reportData();
+    $data['unifiedColumns'][$key] = array('Custom heading' => true);
+    if ($hasHeading) {
+      $this->assertStringContainsString("## Custom heading\n", $this->writer->$method($data));
+    } else {
+      $this->assertNotSame('', $this->writer->$method($data));
+    }
+    $data['unifiedColumns'][$key] = array('Custom heading' => false);
+    $this->assertSame('', $this->writer->$method($data));
+  }
+
+  public static function sectionSettingsProvider()
+  {
+    return array(
+      array('assessment', 'renderAssessment', true),
+      array('compliancetasks', 'renderCommonObligations', true),
+      array('compliancetasks', 'renderAdditionalObligations', false),
+      array('acknowledgements', 'renderAcknowledgements', true),
+      array('exportrestrictions', 'renderExportRestrictions', true)
+    );
+  }
+
+  /** @dataProvider mergedFindingsProvider */
+  public function testMergedFindingsMatchDocReport($key, $method)
+  {
+    $data = $this->reportData();
+    $data['contents'][$key]['statements'] = array(
+      array('content' => 'Statement &amp; &quot;restriction&quot;',
+        'comments' => "reviewed|comment\nsecond line", 'files' => array('b', 'a')),
+      array('content' => '', 'comments' => 'empty finding', 'files' => array('c'))
+    );
+
+    $markdown = $this->writer->$method($data);
+
+    $this->assertStringContainsString(
+      '| Statement &amp; "restriction" | reviewed\|comment<br>second line | a<br>b |', $markdown);
+    $this->assertSame(1, substr_count($markdown, 'Statement &amp;'));
+    $this->assertStringNotContainsString('empty finding', $markdown);
+  }
+
+  public static function mergedFindingsProvider()
+  {
+    return array(array('ecc', 'renderExportRestrictions'), array('ipra', 'renderPatentStatements'));
+  }
+
+  /** @dataProvider mergedFindingsProvider */
+  public function testCommentedFindingsAreGroupedLikeDoc($key, $method)
+  {
+    $getter = (new \ReflectionClass(XpClearedGetter::class))->newInstanceWithoutConstructor();
+    $agent = new class {
+      public function heartbeat($count)
+      {
+      }
+    };
+    $statements = array();
+    foreach (array('b', 'a') as $fileName) {
+      $statements[] = array('content' => 'Scanner finding', 'text' => '',
+        'textfinding' => 'User finding', 'comments' => 'Reviewed',
+        'fileName' => $fileName, 'fileHash' => $fileName);
+    }
+    $data = $this->reportData();
+    $data['contents'][$key] = Reflectory::invokeObjectsMethodnameWith($getter,
+      'groupStatements', array($statements, true, $key, false, $agent));
+
+    $markdown = $this->writer->$method($data);
+
+    $this->assertCount(2, $data['contents'][$key]['statements']);
+    $this->assertSame(1, substr_count($markdown, '| Scanner finding | Reviewed | a<br>b |'));
+    $this->assertSame(1, substr_count($markdown, '| User finding | Reviewed | a<br>b |'));
+  }
+
+  public function testObligationJsonAcceptsScalarValues()
+  {
+    $data = $this->reportData();
+    $data['configuration']['CommonObligation'] = '{"1":"a","2":3,"3":null,"4":true}';
+
+    $markdown = $this->writer->render($data);
+
+    $this->assertStringContainsString('| 1 | a |', $markdown);
+    $this->assertStringContainsString('| 2 | 3 |', $markdown);
+    $this->assertStringContainsString('| 3 |  |', $markdown);
+    $this->assertStringContainsString('| 4 | 1 |', $markdown);
+  }
+
+  public function testNestedObligationJsonFallsBackToText()
+  {
+    $data = $this->reportData();
+    $data['configuration']['CommonObligation'] = '{"1":{"nested":"a|b"}}';
+
+    $this->assertStringContainsString('{"1"\:{"nested"\:"a\|b"}}', $this->writer->render($data));
+  }
+
+  public function testLicenseCountsAreEscapedDisplayValues()
+  {
+    $data = $this->reportData();
+    $data['contents']['licensesHist']['statements'] = array(
+      array('scannerCount' => -1, 'editedCount' => '-2', 'licenseShortname' => 'MIT'),
+      array('scannerCount' => 'unknown|count', 'editedCount' => '', 'licenseShortname' => 'BSD')
+    );
+
+    $markdown = $this->writer->render($data);
+
+    $this->assertStringContainsString('| \-1 | \-2 | MIT |', $markdown);
+    $this->assertStringContainsString('| unknown\|count |  | BSD |', $markdown);
   }
 }

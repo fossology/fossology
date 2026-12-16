@@ -163,10 +163,9 @@ class MarkdownReport extends Agent
     $licensesNonFunctional = $this->licenseNonFunctionalGetter->getCleared($uploadId, $this, $groupId, true, null, false);
     $licensesNonFunctionalComment = $this->licenseNonFunctionalCommentGetter->getCleared($uploadId, $this, $groupId, true, null, false);
 
-    // "copyright" mode splits scanner and user findings, the writer needs both for ECC and IPRA too
     $copyrights = $this->cpClearedGetter->getCleared($uploadId, $this, $groupId, true, "copyright", true);
-    $ecc = $this->eccClearedGetter->getCleared($uploadId, $this, $groupId, true, "copyright", true);
-    $ipra = $this->ipraClearedGetter->getCleared($uploadId, $this, $groupId, true, "copyright", true);
+    $ecc = $this->eccClearedGetter->getCleared($uploadId, $this, $groupId, true, "ecc", false);
+    $ipra = $this->ipraClearedGetter->getCleared($uploadId, $this, $groupId, true, "ipra", false);
 
     $contents = array(
       "licenses" => $licenses,
