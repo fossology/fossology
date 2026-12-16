@@ -2711,6 +2711,48 @@ paths:
 
         default:
           $ref: '#/components/responses/defaultResponse'
+  /users/tokens/{id}:
+    parameters:
+      - name: id
+        required: true
+        in: path
+        description: >
+          Id of the token to revoke, as returned in the `id` field of
+          GET /users/tokens/{type}, in the form `<tokenId>.<userId>`
+        schema:
+          type: string
+          example: "12.3"
+    delete:
+      operationId: revokeRestApiToken
+      tags:
+        - User
+      summary: Revoke a REST API Token
+      description: >
+        Revoke (mark inactive) a REST API Token of the current user. The
+        revoked token can no longer be used and is listed with the expired
+        tokens.
+      responses:
+        '200':
+          description: Token revoked successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        '400':
+          description: Invalid token id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        '404':
+          description: >
+            Token not found, or the token belongs to another user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        default:
+          $ref: '#/components/responses/defaultResponse'
 
   /uploads/{id}/item/{itemId}/copyrights:
     parameters: *cxGetParams
