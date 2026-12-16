@@ -132,4 +132,51 @@ class test_fossinit_common extends TestCase
       getDatabaseNameFromConfig($this->configDirectory)
     );
   }
+
+  /**
+   * \brief Test that Db.conf is used when -d is not given.
+   */
+  public function testResolveDatabaseNameWithoutOption(): void
+  {
+    file_put_contents(
+      $this->configDirectory . '/Db.conf',
+      "dbname=custom_fossology;\nhost=localhost;\n"
+    );
+
+    $this->assertSame(
+      'custom_fossology',
+      resolveDatabaseName(null, $this->configDirectory)
+    );
+  }
+
+  /**
+   * \brief Test that a -d value matching Db.conf is accepted.
+   */
+  public function testResolveDatabaseNameWithMatchingOption(): void
+  {
+    file_put_contents(
+      $this->configDirectory . '/Db.conf',
+      "dbname=custom_fossology;\nhost=localhost;\n"
+    );
+
+    $this->assertSame(
+      'custom_fossology',
+      resolveDatabaseName('custom_fossology', $this->configDirectory)
+    );
+  }
+
+  /**
+   * \brief Test that a -d value different from Db.conf is rejected.
+   */
+  public function testResolveDatabaseNameWithMismatchingOption(): void
+  {
+    file_put_contents(
+      $this->configDirectory . '/Db.conf',
+      "dbname=custom_fossology;\nhost=localhost;\n"
+    );
+
+    $this->assertFalse(
+      resolveDatabaseName('other_db', $this->configDirectory)
+    );
+  }
 }
