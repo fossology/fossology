@@ -260,21 +260,25 @@ class CycloneDXAgent extends Agent
       $seenLicenseIds[$reportLicId] = true;
     }
 
+    // A license counts as concluded for the whole package when some cleared
+    // file concludes it, not merely the first file that reports it, so a
+    // license concluded on a cleared file is never downgraded to declared by
+    // an earlier file whose decision is still open (issue #4132).
+    $concludedLicenseIds = ReportUtils::concludedLicensesOfClearedFiles($filesWithLicenses);
+
     foreach ($filesWithLicenses as $fileNode) {
-      $isConcluded = !empty($fileNode->getConcludedLicenses());
-      $licenseIds = $isConcluded
-        ? $fileNode->getConcludedLicenses()
-        : $fileNode->getScanners();
+      [$licenseIds, ] = ReportUtils::licensesToReport($fileNode);
       foreach ($licenseIds as $licenseId) {
         if (array_key_exists($licenseId, $this->licensesInDocument) && !array_key_exists($licenseId, $seenLicenseIds)) {
           $seenLicenseIds[$licenseId] = true;
           $licObj = $this->licensesInDocument[$licenseId]->getLicenseObj();
           $isCustomText = $this->licensesInDocument[$licenseId]->isCustomText();
           $licensedata = $this->getLicenseDataForCycloneDX($licObj, $licenseId, $customLicenseTexts, $isCustomText);
-          $refPrefix = $isConcluded ? 'clearing' : 'scanner';
+          $isConcludedLicense = array_key_exists($licenseId, $concludedLicenseIds);
+          $refPrefix = $isConcludedLicense ? 'clearing' : 'scanner';
           $licensedata['bom-ref'] = 'lic-' . $refPrefix . '-main-' . $licenseId;
-          $licensedata['acknowledgement'] = $isConcluded ? 'concluded' : 'declared';
-          $this->citations['cite-' . ($isConcluded ? 'analyst' : 'scanner')]['expressions'][] = '$..[?(@.bom-ref=="lic-' . $refPrefix . '-main-' . $licenseId . '")]';
+          $licensedata['acknowledgement'] = $isConcludedLicense ? 'concluded' : 'declared';
+          $this->citations['cite-' . ($isConcludedLicense ? 'analyst' : 'scanner')]['expressions'][] = '$..[?(@.bom-ref=="lic-' . $refPrefix . '-main-' . $licenseId . '")]';
           $mainLicenses[] = $this->reportGenerator->createLicense($licensedata);
         }
       }
@@ -407,27 +411,16 @@ class CycloneDXAgent extends Agent
       $fileName = $treeDao->getFullPath($fileId, $treeTableName, 0);
       $licensesfound = [];
 
-      if (!empty($licenses->getConcludedLicenses())) {
-        foreach ($licenses->getConcludedLicenses() as $licenseId) {
-          if (array_key_exists($licenseId, $this->licensesInDocument)) {
-            $licObj = $this->licensesInDocument[$licenseId]->getLicenseObj();
-            $isCustomText = $this->licensesInDocument[$licenseId]->isCustomText();
-            $licensedata = $this->getLicenseDataForCycloneDX($licObj, $licenseId, $customLicenseTexts, $isCustomText, $stateOsselot);
-            $licensedata['bom-ref'] = 'lic-clearing-' . $licenseId . '-' . $fileId;
-            $licensedata['acknowledgement'] = 'concluded';
-            $licensesfound[] = $this->reportGenerator->createLicense($licensedata, false);
-          }
-        }
-      } else {
-        foreach ($licenses->getScanners() as $licenseId) {
-          if (array_key_exists($licenseId, $this->licensesInDocument)) {
-            $licObj = $this->licensesInDocument[$licenseId]->getLicenseObj();
-            $isCustomText = $this->licensesInDocument[$licenseId]->isCustomText();
-            $licensedata = $this->getLicenseDataForCycloneDX($licObj, $licenseId, $customLicenseTexts, $isCustomText, $stateOsselot);
-            $licensedata['bom-ref'] = 'lic-scanner-' . $licenseId . '-' . $fileId;
-            $licensedata['acknowledgement'] = 'declared';
-            $licensesfound[] = $this->reportGenerator->createLicense($licensedata, false);
-          }
+      [$licenseIds, $isConcluded] = ReportUtils::licensesToReport($licenses);
+      $refPrefix = $isConcluded ? 'clearing' : 'scanner';
+      foreach ($licenseIds as $licenseId) {
+        if (array_key_exists($licenseId, $this->licensesInDocument)) {
+          $licObj = $this->licensesInDocument[$licenseId]->getLicenseObj();
+          $isCustomText = $this->licensesInDocument[$licenseId]->isCustomText();
+          $licensedata = $this->getLicenseDataForCycloneDX($licObj, $licenseId, $customLicenseTexts, $isCustomText, $stateOsselot);
+          $licensedata['bom-ref'] = 'lic-' . $refPrefix . '-' . $licenseId . '-' . $fileId;
+          $licensedata['acknowledgement'] = $isConcluded ? 'concluded' : 'declared';
+          $licensesfound[] = $this->reportGenerator->createLicense($licensedata, false);
         }
       }
       if (!empty($fileName)) {
