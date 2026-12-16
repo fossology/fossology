@@ -47,7 +47,14 @@ int  PQntuples(const PGresult *res){return(1);}
 PGresult *PQexec(PGconn *conn, const char *query){return(0);}
 void PQclear(PGresult *res){}
 char *PQgetvalue(const PGresult *res, int tup_num, int field_num){return("1");}
-size_t PQescapeStringConn(PGconn *conn, 
-                   char *to, const char *from, size_t length, int *error){*error=0;return(0);}
+size_t PQescapeStringConn(PGconn *conn,
+                   char *to, const char *from, size_t length, int *error)
+{
+  if (to)
+    to[0] = '\0';
+  if (error)
+    *error = 0;
+  return (0);
+}
 void PQfinish(PGconn *conn){}
 
