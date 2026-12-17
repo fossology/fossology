@@ -394,8 +394,9 @@ class CycloneDXAgent extends Agent
         $lastValue = $filesProceeded;
       }
 
-      if ($stateWoInfos && empty($licenses->getConcludedLicenses()) &&
-          empty($licenses->getScanners()) && empty($licenses->getCopyrights())) {
+      [$licenseIds, $isConcluded] = ReportUtils::licensesToReport($licenses);
+
+      if ($stateWoInfos && empty($licenseIds) && empty($licenses->getCopyrights())) {
         continue;
       }
 
@@ -411,7 +412,6 @@ class CycloneDXAgent extends Agent
       $fileName = $treeDao->getFullPath($fileId, $treeTableName, 0);
       $licensesfound = [];
 
-      [$licenseIds, $isConcluded] = ReportUtils::licensesToReport($licenses);
       $refPrefix = $isConcluded ? 'clearing' : 'scanner';
       foreach ($licenseIds as $licenseId) {
         if (array_key_exists($licenseId, $this->licensesInDocument)) {

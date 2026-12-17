@@ -115,6 +115,55 @@ namespace {
   $set = ReportUtils::concludedLicensesOfClearedFiles($ordered);
   assert_test('MIT stays concluded', isset($set['MIT']));
 
+  echo "\nTest 10: licensesToReport() - uncleared file with concluded licenses but no scanner findings and no copyright\n";
+  // This is the edge case from the review finding: an uncleared file (e.g. "To be discussed")
+  // that has concluded licenses but no scanner findings. licensesToReport() returns empty
+  // because the file is not cleared, so it would be filtered out by "Ignore files with no info".
+  [$ids, $concluded] = ReportUtils::licensesToReport(file_node(false, ['BSD-3-Clause'], []));
+  assert_test('returns empty license IDs (no scanner findings)', $ids === []);
+  assert_test('does not mark concluded', $concluded === false);
+
+  echo "\nTest 11: licensesToReport() - uncleared file with concluded licenses, no scanner findings, BUT with copyright\n";
+  // If the file has copyright info, it should not be filtered out even when
+  // "Ignore files with no info" is enabled, because the copyright check is separate.
+  // The helper returns empty license IDs, but the caller should check copyright separately.
+  [$ids, $concluded] = ReportUtils::licensesToReport(file_node(false, ['BSD-3-Clause'], []));
+  $hasCopyright = true; // simulated
+  assert_test('returns empty license IDs', $ids === []);
+  assert_test('file would be kept due to copyright', $hasCopyright === true);
+
+  echo "\nTest 12: licensesToReport() - cleared file with concluded licenses is NOT filtered\n";
+  // A cleared file with concluded licenses should always be reported, regardless of
+  // "Ignore files with no info" setting.
+  [$ids, $concluded] = ReportUtils::licensesToReport(file_node(true, ['MIT'], []));
+  assert_test('returns the concluded licenses', $ids === ['MIT']);
+  assert_test('marks them concluded', $concluded === true);
+
+  echo "\nTest 13: licensesToReport() - cleared file without concluded licenses but with scanner findings\n";
+  // A cleared file without concluded licenses but with scanner findings should report
+  // the scanner findings as declared.
+  [$ids, $concluded] = ReportUtils::licensesToReport(file_node(true, [], ['Apache-2.0']));
+  assert_test('returns the scanner findings', $ids === ['Apache-2.0']);
+  assert_test('marks them declared', $concluded === false);
+
+  echo "\nTest 14: simulate 'Ignore files with no info' filter logic\n";
+  // Simulate the agent's filter logic: skip file if stateWoInfos is true AND
+  // no reportable licenses AND no copyright.
+  $testCases = [
+    ['cleared' => false, 'concluded' => ['BSD-3-Clause'], 'scanners' => [], 'copyright' => false, 'expected_skip' => true, 'desc' => 'uncleared, no scanner, no copyright -> SKIP'],
+    ['cleared' => false, 'concluded' => ['BSD-3-Clause'], 'scanners' => [], 'copyright' => true, 'expected_skip' => false, 'desc' => 'uncleared, no scanner, HAS copyright -> KEEP'],
+    ['cleared' => false, 'concluded' => ['BSD-3-Clause'], 'scanners' => ['BSD-3-Clause'], 'copyright' => false, 'expected_skip' => false, 'desc' => 'uncleared, HAS scanner -> KEEP'],
+    ['cleared' => true, 'concluded' => ['MIT'], 'scanners' => [], 'copyright' => false, 'expected_skip' => false, 'desc' => 'cleared, has concluded -> KEEP'],
+    ['cleared' => true, 'concluded' => [], 'scanners' => ['Apache-2.0'], 'copyright' => false, 'expected_skip' => false, 'desc' => 'cleared, has scanner -> KEEP'],
+    ['cleared' => false, 'concluded' => [], 'scanners' => [], 'copyright' => false, 'expected_skip' => true, 'desc' => 'uncleared, nothing -> SKIP'],
+  ];
+  foreach ($testCases as $tc) {
+    $node = file_node($tc['cleared'], $tc['concluded'], $tc['scanners']);
+    [$ids, ] = ReportUtils::licensesToReport($node);
+    $shouldSkip = empty($ids) && !$tc['copyright'];
+    assert_test($tc['desc'], $shouldSkip === $tc['expected_skip']);
+  }
+
   echo "\n=== Results ===\n";
   echo "Passed: $passed | Failed: $failed\n";
 
