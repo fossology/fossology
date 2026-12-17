@@ -39,18 +39,30 @@ class SoftwareHeritageDao
   }
 
   /**
-  * @brief Get all the pfile_fk stored in software heritage table
-  * @param Integer $uploadId
-  * @return array
-  */
-  public function getSoftwareHeritagePfileFk($uploadId)
+   * @brief Get the files of an upload which still need a Software Heritage lookup
+   *
+   * Each pfile is returned only once, even if it occurs at several paths.
+   * Artifacts, containers, entries without a pfile, pfiles without a SHA256 and
+   * pfiles which already have a record are left out.
+   * @param int $uploadId
+   * @return array Rows with keys pfile_pk and pfile_sha256
+   */
+  public function getUncheckedPfiles($uploadId)
   {
     $uploadTreeTableName = $this->uploadDao->getUploadtreeTableName($uploadId);
-    $stmt = __METHOD__.$uploadTreeTableName;
-    $sql = "SELECT DISTINCT(SWH.pfile_fk) FROM $uploadTreeTableName UT
-              INNER JOIN software_heritage SWH ON SWH.pfile_fk = UT.pfile_fk
-            WHERE UT.upload_fk = $1";
-    return $this->dbManager->getRows($sql,array($uploadId),$stmt);
+    $stmt = __METHOD__ . $uploadTreeTableName;
+    $sql = "SELECT DISTINCT PF.pfile_pk, PF.pfile_sha256
+            FROM $uploadTreeTableName UT
+              INNER JOIN pfile PF ON PF.pfile_pk = UT.pfile_fk
+              LEFT JOIN software_heritage SWH ON SWH.pfile_fk = PF.pfile_pk
+            WHERE UT.upload_fk = $1
+              AND (UT.ufile_mode & (3<<28)) = 0
+              AND UT.pfile_fk > 0
+              AND PF.pfile_sha256 IS NOT NULL
+              AND PF.pfile_sha256 != ''
+              AND SWH.pfile_fk IS NULL
+            ORDER BY PF.pfile_pk";
+    return $this->dbManager->getRows($sql, array($uploadId), $stmt);
   }
 
 
@@ -113,7 +125,8 @@ class SoftwareHeritageDao
             LEFT JOIN software_heritage SWH ON SWH.pfile_fk = UT.pfile_fk
             WHERE UT.upload_fk = $2
               AND UT.lft BETWEEN $3 AND $4
-              AND UT.ufile_mode & (1<<29) = 0";
+              AND (UT.ufile_mode & (3<<28)) = 0
+              AND UT.pfile_fk > 0";
 
     $row = $this->dbManager->getSingleRow($sql, array(self::SWH_STATUS_OK, $uploadId, $left, $right), $stmt);
 
@@ -133,7 +146,8 @@ class SoftwareHeritageDao
                      INNER JOIN software_heritage SWH ON SWH.pfile_fk = UT.pfile_fk
                      WHERE UT.upload_fk = $1
                        AND UT.lft BETWEEN $2 AND $3
-                       AND UT.ufile_mode & (1<<29) = 0
+                       AND (UT.ufile_mode & (3<<28)) = 0
+                       AND UT.pfile_fk > 0
                        AND SWH.swh_shortnames IS NOT NULL
                        AND SWH.swh_shortnames != ''";
       $licenseRows = $this->dbManager->getRows($licenseSql, array($uploadId, $left, $right), $licenseStmt);
