@@ -112,13 +112,18 @@ class fo_libschema
    * @brief Make schema match $Filename. This is a single transaction.
    * @param string $filename Schema file written by schema-export.php
    * @param bool $debug Turn on debugging (echo sql as it is being executed)
-   * @param string $catalog Optional database name
+   * @param string $catalog Optional database name, defaults to dbname from Db.conf
    * @param array[] $migrateColumns array('tablename'=>array('col1','col2'),...) of columns which should not be deleted
    * @return false=success, on error return string with error message.
    **/
-  function applySchema($filename = NULL, $debug = false, $catalog = 'fossology', $migrateColumns = array())
+  function applySchema($filename = NULL, $debug = false, $catalog = null, $migrateColumns = array())
   {
     global $PG_CONN;
+    global $SysConf;
+
+    if (empty($catalog)) {
+      $catalog = $SysConf['DBCONF']['dbname'];
+    }
 
     // first check to make sure we don't already have the plpgsql language installed
     $result = $this->dbman->getSingleRow(
@@ -439,7 +444,7 @@ class fo_libschema
         continue;
       }
       foreach ($IndexInfo as $name => $sql) {
-        if (empty($name) || $this->schema['INDEX'][$table][$name] == $sql) {
+        if (empty($name) || ($this->schema['INDEX'][$table][$name] ?? null) == $sql) {
           continue;
         }
         $sql = "DROP INDEX \"$name\"";
@@ -1143,10 +1148,10 @@ $libschema = new fo_libschema($dbManager);
  * @brief Make schema match $Filename.  This is a single transaction.
  * @param string $Filename Schema file written by schema-export.php
  * @param bool   $Debug Turn on debugging (echo sql as it is being executed)
- * @param string $Catalog Optional database name
+ * @param string $Catalog Optional database name, defaults to dbname from Db.conf
  * @return false=success, on error return string with error message.
  **/
-function ApplySchema($Filename = NULL, $Debug = false, $Catalog = 'fossology')
+function ApplySchema($Filename = NULL, $Debug = false, $Catalog = null)
 {
   global $libschema;
   return $libschema->applySchema($Filename, $Debug, $Catalog);
