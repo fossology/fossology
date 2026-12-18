@@ -57,6 +57,7 @@ class ReportUtils
    * ClearingDao object
    */
   private $clearingDao;
+  private $licenseCache = array();
 
   function __construct()
   {
@@ -68,6 +69,15 @@ class ReportUtils
     $this->licenseDao = $this->container->get('dao.license');
     $this->clearingDao = $this->container->get('dao.clearing');
     $this->licenseMap = null;
+  }
+
+  protected function getLicenseById($licenseId, $groupId = null)
+  {
+    $cacheKey = $licenseId . '.' . ($groupId ?? '');
+    if (!array_key_exists($cacheKey, $this->licenseCache)) {
+      $this->licenseCache[$cacheKey] = $this->licenseDao->getLicenseById($licenseId, $groupId);
+    }
+    return $this->licenseCache[$cacheKey];
   }
 
   /**
@@ -133,7 +143,7 @@ class ReportUtils
     $rows = $this->dbManager->getRows($sql, $param, $stmt);
     foreach ($rows as $row) {
       $reportedLicenseId = $this->licenseMap->getProjectedId($row['rf_fk']);
-      $foundLicense = $this->licenseDao->getLicenseById($reportedLicenseId);
+      $foundLicense = $this->getLicenseById($reportedLicenseId);
       if ($foundLicense !== null && $foundLicense->getShortName() != 'Void') {
         $reportLicId =  "$reportedLicenseId-" . md5($foundLicense->getText());
         $listedLicense = !StringOperation::stringStartsWith(
@@ -247,7 +257,7 @@ class ReportUtils
         $filesWithLicenses[$clearingDecision->getUploadTreeId()]
           ->addAcknowledgement($clearingLicense->getAcknowledgement());
         $reportedLicenseId = $this->licenseMap->getProjectedId($clearingLicense->getLicenseId());
-        $concludedLicense = $this->licenseDao->getLicenseById($reportedLicenseId, $groupId);
+        $concludedLicense = $this->getLicenseById($reportedLicenseId, $groupId);
         if ($concludedLicense === null) {
           error_log(
               "ReportUtils: warning: clearing-license {$reportedLicenseId} not found; skipping event."
@@ -280,7 +290,7 @@ class ReportUtils
           $filesWithLicenses[$clearingDecision->getUploadTreeId()]
             ->addConcludedLicense($reportLicId);
           if (!array_key_exists($reportLicId, $licensesInDocument)) {
-            $licenseObj = $this->licenseDao->getLicenseById($reportedLicenseId, $groupId);
+            $licenseObj = $this->getLicenseById($reportedLicenseId, $groupId);
             $listedLicense = !StringOperation::stringStartsWith(
               $licenseObj->getSpdxId(), LicenseRef::SPDXREF_PREFIX);
             $licensesInDocument[$reportLicId] = (new SpdxLicenseInfo())
