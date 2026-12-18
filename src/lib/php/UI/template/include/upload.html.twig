@@ -90,6 +90,9 @@
         </div>
       </li>
       {% endif %}
+      <li>
+        {% include "include/copyright_types.html.twig" %}
+      </li>
       {% for aContent in parmAgentContents %}
         {{ aContent }}
       {% endfor %}

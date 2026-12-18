@@ -43,7 +43,11 @@
           </div>
         </div>
         {{ out }}
-      </li> 
+      </li>
+      <br/>
+      <li>
+        {% include "include/copyright_types.html.twig" %}
+      </li>
     </ol>
     <input type="submit" value="{{ 'Analyze'|trans}}"/>
   </form>
