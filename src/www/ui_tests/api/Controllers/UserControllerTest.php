@@ -2,6 +2,7 @@
 /*
  SPDX-FileCopyrightText: © 2020 Siemens AG
  Author: Gaurav Mishra <mishra.gaurav@siemens.com>
+ SPDX-FileCopyrightText: © 2026 Priya Sharma <priyasharma1001a@gmail.com>
 
  SPDX-License-Identifier: GPL-2.0-only
 */
@@ -58,6 +59,12 @@ class UserControllerTest extends \PHPUnit\Framework\TestCase
   private $restHelper;
 
   /**
+   * @var M\MockInterface $manageTokenPlugin
+   * AjaxManageToken (manage-token) plugin mock
+   */
+  private $manageTokenPlugin;
+
+  /**
    * @brief Setup test objects
    * @see PHPUnit_Framework_TestCase::setUp()
    */
@@ -68,8 +75,11 @@ class UserControllerTest extends \PHPUnit\Framework\TestCase
     $this->dbHelper = M::mock(DbHelper::class);
     $this->restHelper = M::mock(RestHelper::class);
     $this->userDao = M::mock(UserDao::class);
+    $this->manageTokenPlugin = M::mock('AjaxManageToken');
 
     $this->restHelper->shouldReceive('getDbHelper')->andReturn($this->dbHelper);
+    $this->restHelper->shouldReceive('getPlugin')
+      ->withArgs(['manage-token'])->andReturn($this->manageTokenPlugin);
     $this->restHelper->shouldReceive('getUserDao')
       ->andReturn($this->userDao);
 
@@ -434,5 +444,168 @@ class UserControllerTest extends \PHPUnit\Framework\TestCase
     $this->expectExceptionMessage("Username must be specified.");
 
     $this->userController->addUser($request, new ResponseHelper(), []);
+  }
+
+  /**
+   * @test
+   * -# Test UserController::revokeRestApiToken() for own token for version 1
+   * -# Check if the token is invalidated and response status is 200
+   */
+  public function testRevokeRestApiTokenV1()
+  {
+    $this->testRevokeRestApiToken(ApiVersion::V1);
+  }
+  /**
+   * @test
+   * -# Test UserController::revokeRestApiToken() for own token for version 2
+   * -# Check if the token is invalidated and response status is 200
+   */
+  public function testRevokeRestApiTokenV2()
+  {
+    $this->testRevokeRestApiToken();
+  }
+  /**
+   * @param int $version Version to test
+   * @return void
+   */
+  private function testRevokeRestApiToken($version = ApiVersion::V2)
+  {
+    $request = M::mock(Request::class);
+    $request->shouldReceive('getAttribute')->andReturn($version);
+    $this->restHelper->shouldReceive('getUserId')->andReturn(3);
+    $this->manageTokenPlugin->shouldReceive('isTokenOwnedByUser')
+      ->withArgs([12, 3])->andReturn(true);
+    $this->manageTokenPlugin->shouldReceive('invalidateToken')
+      ->withArgs([12])->once();
+    $info = new Info(200, "Token revoked successfully", InfoType::INFO);
+    $expectedResponse = (new ResponseHelper())->withJson($info->getArray(),
+      $info->getCode());
+
+    $actualResponse = $this->userController->revokeRestApiToken($request,
+      new ResponseHelper(), ['id' => '12.3']);
+    $this->assertEquals($expectedResponse->getStatusCode(),
+      $actualResponse->getStatusCode());
+    $this->assertEquals($this->getResponseJson($expectedResponse),
+      $this->getResponseJson($actualResponse));
+  }
+
+  /**
+   * @test
+   * -# Test UserController::revokeRestApiToken() with malformed token ids for
+   *    version 1
+   * -# Check if HttpBadRequestException is thrown and no token is invalidated
+   */
+  public function testRevokeRestApiTokenMalformedIdV1()
+  {
+    $this->testRevokeRestApiTokenMalformedId(ApiVersion::V1);
+  }
+  /**
+   * @test
+   * -# Test UserController::revokeRestApiToken() with malformed token ids for
+   *    version 2
+   * -# Check if HttpBadRequestException is thrown and no token is invalidated
+   */
+  public function testRevokeRestApiTokenMalformedIdV2()
+  {
+    $this->testRevokeRestApiTokenMalformedId();
+  }
+  /**
+   * @param int $version Version to test
+   * @return void
+   */
+  private function testRevokeRestApiTokenMalformedId($version = ApiVersion::V2)
+  {
+    $request = M::mock(Request::class);
+    $request->shouldReceive('getAttribute')->andReturn($version);
+    $this->restHelper->shouldReceive('getUserId')->andReturn(3);
+    $this->manageTokenPlugin->shouldNotReceive('isTokenOwnedByUser');
+    $this->manageTokenPlugin->shouldNotReceive('invalidateToken');
+
+    $malformedIds = ['abc', '12', '12.3.4', '0.3', '-1.3', '12.abc', '1e1.3',
+      '2147483648.3', '12.2147483648'];
+    foreach ($malformedIds as $tokenId) {
+      try {
+        $this->userController->revokeRestApiToken($request,
+          new ResponseHelper(), ['id' => $tokenId]);
+        $this->fail("No exception thrown for token id '$tokenId'");
+      } catch (HttpBadRequestException $e) {
+        $this->assertEquals(400, $e->getCode());
+      }
+    }
+  }
+
+  /**
+   * @test
+   * -# Test UserController::revokeRestApiToken() for a token which does not
+   *    exist or is owned by another user for version 1
+   * -# Check if HttpNotFoundException is thrown and no token is invalidated
+   */
+  public function testRevokeRestApiTokenNotFoundV1()
+  {
+    $this->testRevokeRestApiTokenNotFound(ApiVersion::V1);
+  }
+  /**
+   * @test
+   * -# Test UserController::revokeRestApiToken() for a token which does not
+   *    exist or is owned by another user for version 2
+   * -# Check if HttpNotFoundException is thrown and no token is invalidated
+   */
+  public function testRevokeRestApiTokenNotFoundV2()
+  {
+    $this->testRevokeRestApiTokenNotFound();
+  }
+  /**
+   * @param int $version Version to test
+   * @return void
+   */
+  private function testRevokeRestApiTokenNotFound($version = ApiVersion::V2)
+  {
+    $request = M::mock(Request::class);
+    $request->shouldReceive('getAttribute')->andReturn($version);
+    $this->restHelper->shouldReceive('getUserId')->andReturn(3);
+    $this->manageTokenPlugin->shouldReceive('isTokenOwnedByUser')
+      ->withArgs([999, 3])->andReturn(false);
+    $this->manageTokenPlugin->shouldNotReceive('invalidateToken');
+    $this->expectException(HttpNotFoundException::class);
+
+    $this->userController->revokeRestApiToken($request, new ResponseHelper(),
+      ['id' => '999.3']);
+  }
+
+  /**
+   * @test
+   * -# Test UserController::revokeRestApiToken() for a token id listing
+   *    another user for version 1
+   * -# Check if HttpNotFoundException is thrown and no token is invalidated
+   */
+  public function testRevokeRestApiTokenOtherUserIdV1()
+  {
+    $this->testRevokeRestApiTokenOtherUserId(ApiVersion::V1);
+  }
+  /**
+   * @test
+   * -# Test UserController::revokeRestApiToken() for a token id listing
+   *    another user for version 2
+   * -# Check if HttpNotFoundException is thrown and no token is invalidated
+   */
+  public function testRevokeRestApiTokenOtherUserIdV2()
+  {
+    $this->testRevokeRestApiTokenOtherUserId();
+  }
+  /**
+   * @param int $version Version to test
+   * @return void
+   */
+  private function testRevokeRestApiTokenOtherUserId($version = ApiVersion::V2)
+  {
+    $request = M::mock(Request::class);
+    $request->shouldReceive('getAttribute')->andReturn($version);
+    $this->restHelper->shouldReceive('getUserId')->andReturn(3);
+    $this->manageTokenPlugin->shouldNotReceive('isTokenOwnedByUser');
+    $this->manageTokenPlugin->shouldNotReceive('invalidateToken');
+    $this->expectException(HttpNotFoundException::class);
+
+    $this->userController->revokeRestApiToken($request, new ResponseHelper(),
+      ['id' => '12.5']);
   }
 }
