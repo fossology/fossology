@@ -311,6 +311,9 @@ class AjaxShowJobs extends \FO_Plugin
             case 'unifiedreport':
               $reportName = "Unified Report";
               break;
+            case 'markdownreport':
+              $reportName = "Markdown Report";
+              break;
             case 'clixml':
               $reportName = "Clixml Report";
               break;

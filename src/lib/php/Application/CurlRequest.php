@@ -66,10 +66,9 @@ class CurlRequest
   }
 
   /**
-   * Close the curl handle.
+   * Kept for callers; curl handles are freed automatically since PHP 8.0.
    */
   public function close()
   {
-    curl_close($this->handle);
   }
 }

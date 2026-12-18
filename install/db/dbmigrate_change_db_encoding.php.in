@@ -39,7 +39,7 @@ function explainRecodeUsage()
   $usage = "Usage: " . basename($argv[0]) . " [options]
   Recode the contents in copyright and child tables. Options are:
   -c  path to fossology configuration files
-  -d  {database name} default is 'fossology'
+  -d  {database name} must match dbname in Db.conf (default)
   -h  this help usage";
   print "$usage\n";
   exit(0);
@@ -57,7 +57,7 @@ if (!checkCorrectUser()) {
 $AllPossibleOpts = "abc:d:efghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 /* defaults */
-$DatabaseName = "fossology";
+$DatabaseName = null;
 $sysconfdir = "@FO_SYSCONFDIR@";
 $force = true;
 
@@ -84,12 +84,17 @@ foreach($Options as $optKey => $optVal)
 
 /* Set SYSCONFDIR and set global (for backward compatibility) */
 $SysConf = bootstrap($sysconfdir);
+$DatabaseName = resolveDatabaseName($DatabaseName, $SYSCONFDIR);
+if ($DatabaseName === false) {
+  print "FATAL: database name given with -d does not match dbname in $SYSCONFDIR/Db.conf.\n";
+  exit(1);
+}
 $SysConf["DBCONF"]["dbname"] = $DatabaseName;
 $GLOBALS["SysConf"] = array_merge($GLOBALS["SysConf"], $SysConf);
 $projectGroup = $SysConf['DIRECTORIES']['PROJECTGROUP'] ?: 'fossy';
 $gInfo = posix_getgrnam($projectGroup);
 posix_setgid($gInfo['gid']);
-$groups = `groups`;
+$groups = shell_exec('groups');
 if (!preg_match("/\s$projectGroup\s/",$groups) && (posix_getgid() != $gInfo['gid']))
 {
   print "FATAL: You must be in group '$projectGroup'.\n";
