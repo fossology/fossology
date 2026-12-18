@@ -1,0 +1,2 @@
+Unlike the CC0 license, this project keeps its copyright notice in every
+copy it distributes.

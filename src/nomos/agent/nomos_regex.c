@@ -11,6 +11,11 @@
 #define CALL_IF_DEBUG_MODE(x) x
 #endif
 
+#include <stdlib.h>
+/* __GLIBC__ is only defined after a libc header is included */
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include "nomos_regex.h"
 #include "nomos_gap.h"
 #include "nomos_utils.h"
@@ -26,6 +31,12 @@ static char regexErrbuf[myBUFSIZ];
 
 regex_t idx_regc[NFOOTPRINTS];
 regex_t regc[NFOOTPRINTS];
+/* Release the regex caches after this much heap growth */
+#define REGEX_STATE_GROWTH ((size_t) 1 << 30)
+/* Patterns used since the last release */
+static unsigned char idx_used[NFOOTPRINTS];
+/* Lowest heap usage since the last release */
+static size_t heapFloor = (size_t) -1;
 
 /**
  * \brief Log an error caused by regex
@@ -45,6 +56,51 @@ void regexError(int ret, regex_t *regc, char *regex)
   Msg("regex = \"%s\"\n", regex);
   LOG_FATAL("regcomp failure: %s", regexErrbuf)
   Bail(-__LINE__);
+}
+
+/* Heap in use, or 0 if libc can't tell */
+static size_t heapInUse(void)
+{
+#if defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 33))
+  return mallinfo2().uordblks;
+#elif defined(__GLIBC__)
+  return (size_t) (unsigned int) mallinfo().uordblks;
+#else
+  return 0;
+#endif
+}
+
+/**
+ * \brief Recompile used patterns once the heap has grown by growth bytes
+ *
+ * glibc caches matcher states per pattern until regfree(), so a long scan
+ * keeps growing. Recompiling drops the cache.
+ * \param growth bytes of growth to allow, 0 to release now
+ */
+void releaseRegexStatesAbove(size_t growth)
+{
+  size_t inUse = heapInUse();
+  if (inUse < heapFloor)
+    heapFloor = inUse;
+  /* The cache makes later files faster, so keep it until it gets big */
+  if (inUse - heapFloor < growth)
+    return;
+  for (int i = 0; i < NFOOTPRINTS; i++) {
+    if (!idx_used[i])
+      continue;
+    idx_used[i] = 0;
+    regfree(&idx_regc[i]);
+    /* If it fails, fall back to compiling on each search */
+    if (regcomp(&idx_regc[i], licText[i].regex, REG_ICASE | REG_EXTENDED) != 0)
+      licText[i].compiled = 0;
+  }
+  heapFloor = heapInUse();
+}
+
+/** \brief Release the regex caches if they have grown too big */
+void releaseRegexStates(void)
+{
+  releaseRegexStatesAbove(REGEX_STATE_GROWTH);
 }
 
 /**
@@ -379,6 +435,8 @@ int idxGrep_base(int index, char *data, int flags, int mode)
       }
     }
 
+    if (use_precompiled)
+      idx_used[index] = 1;
     if (regexec(rp, data, 1, &cur.regm, 0))
     {
       if (!use_precompiled) regfree(rp);

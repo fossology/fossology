@@ -98,6 +98,17 @@ function getLegacyLicenseNames()
     'ubuntu-font-1.0' => 'Ubuntu-font-1.0',
     'universal-foss-exception-1.0' => 'Universal-FOSS-exception-1.0',
     'naist-2003' => 'NAIST-2003',
+
+    /* Old nomos names, now reported as SPDX shortnames */
+    'OpenCASCADE-PL' => 'OCCT-PL',
+    'InnerNet-2.00' => 'Inner-Net-2.0',
+    'Python' => 'Python-2.0',
+    'Classworlds' => 'Plexus',
+    'bzip2' => 'bzip2-1.0.6',
+
+    /* Deprecated by SPDX */
+    'bzip2-1.0.5' => 'bzip2-1.0.6',
+    'BSD-2-Clause-NetBSD' => 'BSD-2-Clause',
   );
 }
 

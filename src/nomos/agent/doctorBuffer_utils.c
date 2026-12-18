@@ -268,6 +268,14 @@ void removeBackslashesAndGTroffIndicators(char* buf)
       {
         x++;
       }
+      /* troff's zero-width \& must not split a word or a version number */
+      else if (*x == '&')
+      {
+        *cp = INVISIBLE;
+        *x = INVISIBLE;
+        cp = x;
+        continue;
+      }
       memset(cp, /*INVISIBLE*/' ', (size_t) (x - cp));
     }
   }

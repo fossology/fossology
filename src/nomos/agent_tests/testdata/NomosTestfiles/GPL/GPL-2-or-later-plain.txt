@@ -1,0 +1,2 @@
+# Copyright (C) 2009, 2016 Example Author
+# Licensed under the same terms as APT; i.e. GPL 2 or later.
