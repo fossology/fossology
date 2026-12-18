@@ -78,6 +78,40 @@ sudo cmake --install build
 ./maintagent -R
 ```
 
+- Preview orphaned upload reassignment:
+
+```sh
+./maintagent -x
+```
+
+- Apply orphaned upload reassignment:
+
+```sh
+./maintagent -X
+```
+
+The orphan reassignment operation creates or reuses a top-level `lost+found`
+folder. Preview mode does not change the database. Apply mode repairs missing
+folder 1 and its mode-0 link, advances both folder sequences, creates or reuses
+`lost+found`, updates its description and permission level, and adds mode-2
+upload links. If no direct-child folder named `lost+found` exists, apply creates
+it. If an unsuitable direct-child folder named `lost+found` already exists,
+apply creates the lowest unused fallback name (`lost+found1`, `lost+found2`,
+and so on) instead of changing that existing folder.
+`-x` preview is non-mutating;
+`-X` applies. Existing `-v`, `-a`, and `-A` behavior is unchanged,
+and `-a`/`-A` do not run orphan reassignment implicitly.
+
+Orphan candidates are active uploads with modes 100 or 104 that are not marked
+for deletion, have no mode-2 folder assignment, have an existing configured
+uploadtree table, and have a root uploadtree row with `parent IS NULL`.
+Repeated apply runs add only still-orphaned uploads and do not duplicate
+folder links.
+
+The operation sets `lost+found` to `folder_perm=10`. Upload visibility may
+still depend on existing `upload_clearing`, `perm_upload`, or `public_perm`
+records; the maintagent does not add or change those permissions.
+
 ## Verbosity and timing
 
 - `-v` increases log verbosity (repeatable). Many log/debug prints are
