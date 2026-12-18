@@ -470,4 +470,74 @@ class LicenseDaoTest extends \PHPUnit\Framework\TestCase
     assertThat($matches, equalTo($expected));
     $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount()-$this->assertCountBefore);
   }
+  /**
+   * Setup the tables a bulk scan is recorded in
+   */
+  private function setUpBulkTables()
+  {
+    $this->testDb->createPlainTables(array('license_ref_bulk', 'license_set_bulk'));
+    $this->testDb->createSequences(array('license_ref_bulk_lrb_pk_seq'));
+    $this->testDb->alterTables(array('license_ref_bulk'));
+  }
+
+  private function getBulkRow($bulkId)
+  {
+    return $this->dbManager->getSingleRow(
+      "SELECT rf_text, ignore_irrelevant, bulk_delimiters, scan_findings
+       FROM license_ref_bulk WHERE lrb_pk = $1", array($bulkId),
+      __METHOD__);
+  }
+
+  public function testInsertBulkLicenseStoresThePhraseAndItsActions()
+  {
+    $this->setUpBulkTables();
+
+    $bulkId = $this->licenseDao->insertBulkLicense(2, 3, 4,
+      array(225 => array(false, "added", "info", "ack"),
+            213 => array(true, "removed", "", "")),
+      "Licensed under the Example License", false, null, true);
+
+    $this->assertGreaterThan(0, $bulkId);
+    $row = $this->getBulkRow($bulkId);
+    $this->assertEquals("Licensed under the Example License", $row['rf_text']);
+    $this->assertFalse($this->dbManager->booleanFromDb($row['ignore_irrelevant']));
+    $this->assertTrue($this->dbManager->booleanFromDb($row['scan_findings']));
+    $this->assertNull($row['bulk_delimiters']);
+
+    $actions = $this->dbManager->getRows(
+      "SELECT rf_fk, removing, comment FROM license_set_bulk WHERE lrb_fk = $1
+       ORDER BY rf_fk", array($bulkId), __METHOD__ . '.actions');
+    $this->assertCount(2, $actions);
+    $this->assertEquals(213, $actions[0]['rf_fk']);
+    $this->assertTrue($this->dbManager->booleanFromDb($actions[0]['removing']));
+    $this->assertEquals(225, $actions[1]['rf_fk']);
+    $this->assertFalse($this->dbManager->booleanFromDb($actions[1]['removing']));
+    $this->assertEquals("added", $actions[1]['comment']);
+  }
+
+  public function testInsertBulkLicenseStoresDefaultDelimitersAsNone()
+  {
+    $this->setUpBulkTables();
+
+    foreach (array("DEFAULT", "default") as $delimiters) {
+      $bulkId = $this->licenseDao->insertBulkLicense(2, 3, 4,
+        array(225 => array(false, "", "", "")), "some text", true, $delimiters);
+      $this->assertNull($this->getBulkRow($bulkId)['bulk_delimiters'],
+        "'$delimiters' must mean the agent's own delimiters");
+    }
+  }
+
+  /**
+   * Delimiters a bulk scan was made with are kept, so that reusing or
+   * importing the decision scans the same way.
+   */
+  public function testInsertBulkLicenseKeepsGivenDelimitersForReplay()
+  {
+    $this->setUpBulkTables();
+
+    $bulkId = $this->licenseDao->insertBulkLicense(2, 3, 4,
+      array(225 => array(false, "", "", "")), "some text", true, " \t.,");
+
+    $this->assertEquals(" \t.,", $this->getBulkRow($bulkId)['bulk_delimiters']);
+  }
 }
