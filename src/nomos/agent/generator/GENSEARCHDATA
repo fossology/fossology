@@ -19,6 +19,13 @@ NEW_C=_autodata.c
 NEW_H=_autodefs.h
 STR_HIST=strings.HISTOGRAM
 
+# Shared parts of the SPDX identifier patterns, used as =SPDXID= and =SPDXOP=
+# in STRINGS.in. They go into sed, so no '#', '&' or '\'.
+# =SPDXID= the text before an identifier: a license-id label or a license URL
+SPDX_INTRO='(licen[cs]e(exception ?id|id|[- ]identifier| name)?[: ]|spdxorg/licen[cs]es/|opensourceorg/licen[cs]es/|choosealicensecom/licen[cs]es/)'
+# =SPDXOP= an operand and operator before the license in an expression
+SPDX_OPERAND='( *[a-z0-9._+-]+ +(WITH +[a-z0-9._+-]+ +)?(AND|OR) +){1,4}'
+
 # CDB? trap "rm -rf $TMPDIR" 0
 trap 'echo INTERRUPT!; exit 1' 1 2 3 15
 [ ! -f $INFILE ] && echo "$PROG: $INFILE: No such file or directory" && exit 2
@@ -67,7 +74,8 @@ licSpec_t licSpec[NFOOTPRINTS] = {
 @EOF@
 cat > _STRFILTER <<- @EOF@
 sed -e 's/ =FEW= /.{0,30}/g' -e 's/ =SOME= /.{0,60}/g' -e 's/ =ANY= /.*/g' \
-    -e 's/=YEAR=/(19|20)[0-9][0-9][ ,-]+/g'
+    -e 's/=YEAR=/(19|20)[0-9][0-9][ ,-]+/g' \
+    -e 's#=SPDXOP=#${SPDX_OPERAND}#g' -e 's#=SPDXID=#${SPDX_INTRO}#g'
 @EOF@
 chmod 755 _STRFILTER
 ## awk --lint '
