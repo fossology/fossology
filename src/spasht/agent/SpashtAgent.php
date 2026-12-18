@@ -13,7 +13,7 @@ use Fossology\Lib\Dao\UploadDao;
 use Fossology\Lib\Dao\SpashtDao;
 use Fossology\Lib\Dao\LicenseDao;
 use Fossology\Lib\Data\Spasht\Coordinate;
-use GuzzleHttp\Client;
+use Fossology\Lib\Util\HttpUtils;
 
 include_once (__DIR__ . "/version.php");
 
@@ -124,30 +124,18 @@ class SpashtAgent extends Agent
     /**
      * Guzzle/http Guzzle Client that connect with ClearlyDefined API
      */
-    $client = new Client([
-      // Base URI is used with relative requests
-      'base_uri' => $SysConf['SYSCONFIG']["ClearlyDefinedURL"]
-    ]);
+    $client = HttpUtils::getGuzzleClient(
+      $SysConf,
+      $SysConf['SYSCONFIG']["ClearlyDefinedURL"],
+      "",
+      ['http_errors' => true]
+    );
 
     // uri to definitions section in the api to get scancode details
     $uri = 'definitions/' . $details->generateUrlString();
-    // Prepare proxy
-    $proxy = [];
-    if (array_key_exists('http_proxy', $SysConf['FOSSOLOGY']) &&
-      ! empty($SysConf['FOSSOLOGY']['http_proxy'])) {
-      $proxy['http'] = $SysConf['FOSSOLOGY']['http_proxy'];
-    }
-    if (array_key_exists('https_proxy', $SysConf['FOSSOLOGY']) &&
-      ! empty($SysConf['FOSSOLOGY']['https_proxy'])) {
-      $proxy['https'] = $SysConf['FOSSOLOGY']['https_proxy'];
-    }
-    if (array_key_exists('no_proxy', $SysConf['FOSSOLOGY']) &&
-      ! empty($SysConf['FOSSOLOGY']['no_proxy'])) {
-      $proxy['no'] = explode(',', $SysConf['FOSSOLOGY']['no_proxy']);
-    }
 
     try {
-      $res = $client->request('GET', $uri, ["proxy" => $proxy]);
+      $res = $client->request('GET', $uri);
     } catch (\Exception $e) {
       return "Unable to fetch info from $uri. " . $e->getMessage();
     }

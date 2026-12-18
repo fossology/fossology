@@ -16,40 +16,110 @@ use GuzzleHttp\Exception\RequestException;
 class HttpUtils
 {
   /**
-   * Create a preconfigured Guzzle Client.
+   * Build the FOSSology User-Agent string with configured version when available.
    * @param array $SysConf SysConf array
-   * @param string $baseUri Base URI of the client
-   * @param string $token Authentication token. Leave empty if not needed.
-   * @return Client Guzzle Client configured with proxy
+   * @return string FOSSology User-Agent string, falling back to "fossology"
    */
-  public static function getGuzzleClient(array $SysConf, string $baseUri, string $token = "")
+  public static function getUserAgent(array $SysConf = []): string
+  {
+    $version = '';
+    if (isset($SysConf['BUILD']['VERSION']) && is_scalar($SysConf['BUILD']['VERSION'])) {
+      $rawVersion = preg_replace('/[\x00-\x1F\x7F]+/', '', (string) $SysConf['BUILD']['VERSION']);
+      if (is_string($rawVersion)) {
+        $sanitized = preg_replace('/\s+/', '-', trim($rawVersion));
+        if (is_string($sanitized)) {
+          $version = $sanitized;
+        }
+      }
+    }
+
+    if ($version !== '' && strtolower($version) !== 'unknown') {
+      return 'fossology/' . $version;
+    }
+
+    return 'fossology';
+  }
+
+  /**
+   * Extract HTTP, HTTPS, and no-proxy settings from SysConf.
+   * @param array $SysConf SysConf array
+   * @return array Proxy configuration array
+   */
+  public static function getProxyConfig(array $SysConf = []): array
   {
     $proxy = [];
-    if (array_key_exists('http_proxy', $SysConf['FOSSOLOGY']) &&
-      !empty($SysConf['FOSSOLOGY']['http_proxy'])) {
-      $proxy['http'] = $SysConf['FOSSOLOGY']['http_proxy'];
-    }
-    if (array_key_exists('https_proxy', $SysConf['FOSSOLOGY']) &&
-      !empty($SysConf['FOSSOLOGY']['https_proxy'])) {
-      $proxy['https'] = $SysConf['FOSSOLOGY']['https_proxy'];
-    }
-    if (array_key_exists('no_proxy', $SysConf['FOSSOLOGY']) &&
-      !empty($SysConf['FOSSOLOGY']['no_proxy'])) {
-      $proxy['no'] = explode(',', $SysConf['FOSSOLOGY']['no_proxy']);
+    if (!isset($SysConf['FOSSOLOGY']) || !is_array($SysConf['FOSSOLOGY'])) {
+      return $proxy;
     }
 
-    $version = $SysConf['BUILD']['VERSION'];
-    $headers = ['User-Agent' => "fossology/$version"];
+    $fossologyConf = $SysConf['FOSSOLOGY'];
+    foreach (['http_proxy' => 'http', 'https_proxy' => 'https'] as $confKey => $proxyKey) {
+      if (array_key_exists($confKey, $fossologyConf) && is_scalar($fossologyConf[$confKey])) {
+        $value = trim((string) $fossologyConf[$confKey]);
+        if ($value !== '') {
+          $proxy[$proxyKey] = $value;
+        }
+      }
+    }
+
+    if (array_key_exists('no_proxy', $fossologyConf) && is_scalar($fossologyConf['no_proxy'])) {
+      $noProxy = array_values(array_filter(
+        array_map('trim', explode(',', (string) $fossologyConf['no_proxy'])),
+        'strlen'
+      ));
+      if (!empty($noProxy)) {
+        $proxy['no'] = $noProxy;
+      }
+    }
+
+    return $proxy;
+  }
+
+  /**
+   * Create a preconfigured Guzzle Client.
+   * @param array $SysConf SysConf array
+   * @param string $baseUri Base URI of the client. Leave empty if not needed.
+   * @param string $token Authentication token. Leave empty if not needed.
+   * @param array $options Additional Guzzle client options (merged over defaults,
+   *        while preserving default User-Agent and Bearer Authorization headers)
+   * @return Client Guzzle Client configured with User-Agent, proxy, and headers
+   */
+  public static function getGuzzleClient(array $SysConf, string $baseUri = "", string $token = "", array $options = [])
+  {
+    $defaultHeaders = ['User-Agent' => self::getUserAgent($SysConf)];
     if (!empty($token)) {
-      $headers['Authorization'] = 'Bearer ' . $token;
+      $defaultHeaders['Authorization'] = 'Bearer ' . $token;
     }
 
-    return new Client([
+    $customHeaders = [];
+    if (array_key_exists('headers', $options)) {
+      if (is_array($options['headers'])) {
+        foreach ($options['headers'] as $name => $value) {
+          $lowerName = strtolower((string) $name);
+          if ($lowerName === 'user-agent') {
+            continue;
+          }
+          if (!empty($token) && $lowerName === 'authorization') {
+            continue;
+          }
+          $customHeaders[$name] = $value;
+        }
+      }
+      unset($options['headers']);
+    }
+
+    $headers = array_merge($customHeaders, $defaultHeaders);
+
+    $config = [
       'http_errors' => false,
-      'proxy' => $proxy,
-      'base_uri' => $baseUri,
+      'proxy' => self::getProxyConfig($SysConf),
       'headers' => $headers,
-    ]);
+    ];
+    if ($baseUri !== '') {
+      $config['base_uri'] = $baseUri;
+    }
+
+    return new Client(array_merge($config, $options));
   }
 
   /**

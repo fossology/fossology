@@ -6,8 +6,8 @@
 */
 
 use Fossology\Lib\Db\DbManager;
-use GuzzleHttp\Client;
-use GuzzleHttp\Exception\RequestException;
+use Fossology\Lib\Util\HttpUtils;
+use GuzzleHttp\Exception\GuzzleException;
 
 define("TITLE_FOCONFIG", _("Configuration Variables"));
 
@@ -283,25 +283,10 @@ class foconfig extends FO_Plugin
   private function updateOidcEndpoints(&$newarray, &$oldarray)
   {
     global $SysConf;
-    $client = new Client();
-    $proxy = [];
-    if (array_key_exists('http_proxy', $SysConf['FOSSOLOGY']) &&
-        ! empty($SysConf['FOSSOLOGY']['http_proxy'])) {
-      $proxy['http'] = $SysConf['FOSSOLOGY']['http_proxy'];
-    }
-    if (array_key_exists('https_proxy', $SysConf['FOSSOLOGY']) &&
-        ! empty($SysConf['FOSSOLOGY']['https_proxy'])) {
-      $proxy['https'] = $SysConf['FOSSOLOGY']['https_proxy'];
-    }
-    if (array_key_exists('no_proxy', $SysConf['FOSSOLOGY']) &&
-        ! empty($SysConf['FOSSOLOGY']['no_proxy'])) {
-      $proxy['no'] = explode(',', $SysConf['FOSSOLOGY']['no_proxy']);
-    }
+    $client = HttpUtils::getGuzzleClient($SysConf);
     try {
-      $res = $client->request("GET", $newarray["OidcDiscoveryURL"], [
-        "proxy" => $proxy
-      ]);
-    } catch (RequestException $e) {
+      $res = $client->request("GET", $newarray["OidcDiscoveryURL"]);
+    } catch (GuzzleException $e) {
       return;
     }
     if ($res->getStatusCode() !== 200) {

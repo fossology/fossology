@@ -20,6 +20,8 @@ class RepositoryApiTest extends \PHPUnit\Framework\TestCase
    * CurlRequest object for testing */
   private $mockCurlRequest;
 
+  private $prevSysConf;
+
   /**
    * @brief One time setup for test
    *
@@ -28,19 +30,26 @@ class RepositoryApiTest extends \PHPUnit\Framework\TestCase
    */
   protected function setUp() : void
   {
-    $this->mockCurlRequest = \Mockery::mock('CurlRequest');
+    $this->prevSysConf = $GLOBALS['SysConf'] ?? null;
+    $GLOBALS['SysConf'] = [];
+  }
 
-    $this->mockCurlRequest->shouldReceive('setOptions')->once()->with(array(
+  private function createCurlRequestMock(string $userAgentHeader)
+  {
+    $mockCurlRequest = \Mockery::mock('CurlRequest');
+
+    $mockCurlRequest->shouldReceive('setOptions')->once()->with(array(
       CURLOPT_HEADER         => true,
       CURLOPT_RETURNTRANSFER => true,
-      CURLOPT_HTTPHEADER     => array('User-Agent: fossology'),
+      CURLOPT_HTTPHEADER     => array($userAgentHeader),
       CURLOPT_TIMEOUT        => 2,
     ));
-    $this->mockCurlRequest->shouldReceive('execute')->once()
+    $mockCurlRequest->shouldReceive('execute')->once()
       ->andReturn('HEADER{"key": "value"}');
-    $this->mockCurlRequest->shouldReceive('getInfo')->once()
+    $mockCurlRequest->shouldReceive('getInfo')->once()
       ->with(CURLINFO_HEADER_SIZE)->andReturn(6);
-    $this->mockCurlRequest->shouldReceive('close')->once();
+    $mockCurlRequest->shouldReceive('close')->once();
+    return $mockCurlRequest;
   }
 
   /**
@@ -49,6 +58,11 @@ class RepositoryApiTest extends \PHPUnit\Framework\TestCase
    */
   public function tearDown() : void
   {
+    if ($this->prevSysConf === null) {
+      unset($GLOBALS['SysConf']);
+    } else {
+      $GLOBALS['SysConf'] = $this->prevSysConf;
+    }
     \Mockery::close();
   }
 
@@ -61,10 +75,11 @@ class RepositoryApiTest extends \PHPUnit\Framework\TestCase
    */
   public function testGetLatestRelease()
   {
+    $mockCurlRequest = $this->createCurlRequestMock('User-Agent: fossology');
     $mockCurlRequestServer = \Mockery::mock('CurlRequestService');
     $mockCurlRequestServer->shouldReceive('create')->once()
       ->with('https://api.github.com/repos/fossology/fossology/releases/latest')
-      ->andReturn($this->mockCurlRequest);
+      ->andReturn($mockCurlRequest);
     $repositoryApi = new RepositoryApi($mockCurlRequestServer);
 
     $this->assertEquals(array('key' => 'value'), $repositoryApi->getLatestRelease());
@@ -79,12 +94,28 @@ class RepositoryApiTest extends \PHPUnit\Framework\TestCase
    */
   public function testGetCommitsOfLastDays()
   {
+    $mockCurlRequest = $this->createCurlRequestMock('User-Agent: fossology');
     $mockCurlRequestServer = \Mockery::mock('CurlRequestServer');
     $mockCurlRequestServer->shouldReceive('create')->once()
       ->with('https://api.github.com/repos/fossology/fossology/commits?since=2018-06-28T12:00:00Z')
-      ->andReturn($this->mockCurlRequest);
+      ->andReturn($mockCurlRequest);
     $repositoryApi = new RepositoryApi($mockCurlRequestServer);
 
     $this->assertEquals(array('key' => 'value'), $repositoryApi->getCommitsOfLastDays(60));
+  }
+
+  public function testGetLatestReleaseUsesSysConfUserAgent() : void
+  {
+    $GLOBALS['SysConf'] = [
+      'BUILD' => ['VERSION' => '4.4.0']
+    ];
+    $this->mockCurlRequest = $this->createCurlRequestMock('User-Agent: fossology/4.4.0');
+    $mockCurlRequestServer = \Mockery::mock('CurlRequestService');
+    $mockCurlRequestServer->shouldReceive('create')->once()
+      ->with('https://api.github.com/repos/fossology/fossology/releases/latest')
+      ->andReturn($this->mockCurlRequest);
+    $repositoryApi = new RepositoryApi($mockCurlRequestServer);
+
+    $this->assertEquals(array('key' => 'value'), $repositoryApi->getLatestRelease());
   }
 }
