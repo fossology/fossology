@@ -1119,6 +1119,44 @@ void MaskPassword()
 }
 
 /**
+ * \brief Consume the optional Git commit ID and build a detached checkout.
+ *
+ * The UI places --commit after credentials and before clone options. Keep it
+ * out of git clone's arguments and validate it again for non-UI job producers.
+ * \param[in,out] params Remaining clone options after the optional commit ID.
+ * \param[in] directory Clone destination.
+ * \return Allocated checkout suffix (empty without a commit), or NULL on error.
+ */
+static char *GetGitCheckoutCommand(const char **params, const char *directory)
+{
+  const char *option = *params;
+  while (isspace((unsigned char)*option)) option++;
+  if (strncmp(option, "--commit", 8) != 0 ||
+      (option[8] != '\0' && !isspace((unsigned char)option[8])))
+  {
+    return g_strdup("");
+  }
+
+  const char *commit = option + 8;
+  while (isspace((unsigned char)*commit)) commit++;
+  const char *end = commit;
+  while (g_ascii_isxdigit(*end)) end++;
+  size_t length = end - commit;
+  if ((length != 40 && length != 64) ||
+      (*end != '\0' && !isspace((unsigned char)*end)))
+  {
+    LOG_ERROR("Invalid Git commit ID: expected 40 or 64 hexadecimal characters.\n");
+    return NULL;
+  }
+  *params = end;
+  char *quotedDirectory = g_shell_quote(directory);
+  char *checkout = g_strdup_printf(" && git -C %s checkout --detach %.*s",
+    quotedDirectory, (int)length, commit);
+  g_free(quotedDirectory);
+  return checkout;
+}
+
+/**
  * \brief get the command to run to get files from version control system
  * \param int withPassword true to make command with actual or false to mask password
  * \return char* null terminated string
@@ -1152,18 +1190,26 @@ char* GetVersionControlCommand(int withPassword)
   else if (0 == strcmp(GlobalType, Type[1]))
   {
     replace_url_with_auth();
+    const char *cloneParams = GlobalParam;
+    char *checkout = GetGitCheckoutCommand(&cloneParams, tmpfile_dir);
+    if (!checkout)
+    {
+      free(tmpfile_dir);
+      return NULL;
+    }
     if (GlobalProxy[0] && GlobalProxy[0][0])
     {
-      res = asprintf(&command, "git config --global http.proxy %s && git clone %s %s %s  && rm -rf %s/.git", GlobalProxy[0], GlobalURL, GlobalParam, tmpfile_dir, tmpfile_dir);
+      res = asprintf(&command, "git config --global http.proxy %s && git clone %s %s %s%s && rm -rf %s/.git", GlobalProxy[0], GlobalURL, cloneParams, tmpfile_dir, checkout, tmpfile_dir);
     }
     else
     {
-      res = asprintf(&command, "git clone %s %s %s && rm -rf %s/.git", GlobalURL, GlobalParam, tmpfile_dir, tmpfile_dir);
+      res = asprintf(&command, "git clone %s %s %s%s && rm -rf %s/.git", GlobalURL, cloneParams, tmpfile_dir, checkout, tmpfile_dir);
     }
+    g_free(checkout);
   }
+  free(tmpfile_dir);
   if (res == -1)
   {
-    free(tmpfile_dir);
     return NULL;
   }
 
