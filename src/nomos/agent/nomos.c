@@ -264,7 +264,7 @@ int main(int argc, char **argv)
   char *cp;
   char sErrorBuf[1024];
   char *agent_desc = "License Scanner";
-  char **files_to_be_scanned; /**< The list of files to scan */
+  char **files_to_be_scanned = NULL; /**< The list of files to scan */
   char *COMMIT_HASH = NULL;
   char *VERSION = NULL;
   char agent_rev[myBUFSIZ];
@@ -287,8 +287,6 @@ int main(int argc, char **argv)
 #ifdef GLOBAL_DEBUG
   gl.DEEBUG = gl.MEM_DEEBUG = 0;
 #endif /* GLOBAL_DEBUG */
-
-  files_to_be_scanned = calloc(argc, sizeof(char *));
 
   COMMIT_HASH = fo_sysconfig("nomos", "COMMIT_HASH");
   VERSION = fo_sysconfig("nomos", "VERSION");
@@ -391,6 +389,7 @@ int main(int argc, char **argv)
 
 
   /* Copy filename args (if any) into array */
+  files_to_be_scanned = calloc(argc, sizeof(char *));
   for (i = optind; i < argc; i++)
   {
     files_to_be_scanned[file_count] = argv[i];
@@ -513,6 +512,7 @@ int main(int argc, char **argv)
   }
 
   lrcache_free(&cacheroot);  // for valgrind
+  free(files_to_be_scanned);
 
   /* Normal Exit */
   Bail(0);

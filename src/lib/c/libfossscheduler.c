@@ -358,9 +358,9 @@ void fo_scheduler_disconnect(int retcode)
 
       valid = 0;
       sscheduler = 0;
-
-      g_free(module_name);
     }
+
+    g_free(module_name);
 
     if (strcmp(sysconfigdir, DEFAULT_SETUP))
       g_free(sysconfigdir);
