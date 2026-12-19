@@ -7879,7 +7879,7 @@ components:
           example: comment text
         toggle:
           type: boolean
-          description: A boolean indicating the toggle state.
+          description: Desired enabled state for an existing standard comment.
           example: true
         update:
           type: boolean
