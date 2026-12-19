@@ -452,7 +452,7 @@ class Scanners:
     """
     copyright_results = self.get_copyright_results()
     return [row for row in copyright_results if
-      self.cli_options.repo and not self.is_excluded_path(row.file)]
+      not (self.cli_options.repo and self.is_excluded_path(row.file))]
 
   def get_copyright_results(self) -> list[ScanResultList]:
     """
