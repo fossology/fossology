@@ -21,6 +21,7 @@ use Fossology\Lib\Dao\UploadDao;
 use Fossology\Lib\Dao\UploadPermissionDao;
 use Fossology\Lib\Dao\UserDao;
 use Fossology\UI\Api\Exceptions\HttpBadRequestException;
+use Fossology\UI\Api\Exceptions\HttpConflictException;
 use Fossology\UI\Api\Models\Info;
 use Fossology\UI\Api\Models\InfoType;
 use Mockery as M;
@@ -188,8 +189,12 @@ class RestHelperTest extends \PHPUnit\Framework\TestCase
       ->withArgs([$uploadId, $this->groupId])
       ->once()
       ->andReturn(true);
+    $this->folderDao->shouldReceive('isContentInFolder')
+      ->withArgs([$uploadId, FolderDao::MODE_UPLOAD, $newFolderId])
+      ->once()
+      ->andReturn(false);
     $this->folderDao->shouldReceive('getFolderContentsId')
-      ->withArgs([$uploadId, 2])
+      ->withArgs([$uploadId, FolderDao::MODE_UPLOAD])
       ->once()
       ->andReturn($uploadContentId);
     $this->contentMovePlugin->shouldReceive('copyContent')
@@ -202,6 +207,77 @@ class RestHelperTest extends \PHPUnit\Framework\TestCase
     $actual = $this->restHelper->copyUpload($uploadId, $newFolderId, $isCopy);
 
     $this->assertEquals($expected, $actual);
+  }
+
+  /**
+   * @test
+   * -# Test for RestHelper::copyUpload() with link action
+   * -# Check if the response for RestHelper::copyUpload() is 202 and indicates linked
+   */
+  public function testLinkUpload()
+  {
+    $uploadId = 5;
+    $newFolderId = 10;
+    $isCopy = true;
+    $uploadContentId = 44;
+
+    $this->folderDao->shouldReceive('isFolderAccessible')
+      ->withArgs([$newFolderId, $this->userId])
+      ->once()
+      ->andReturn(true);
+    $this->uploadPermissionDao->shouldReceive('isAccessible')
+      ->withArgs([$uploadId, $this->groupId])
+      ->once()
+      ->andReturn(true);
+    $this->folderDao->shouldReceive('isContentInFolder')
+      ->withArgs([$uploadId, FolderDao::MODE_UPLOAD, $newFolderId])
+      ->once()
+      ->andReturn(false);
+    $this->folderDao->shouldReceive('getFolderContentsId')
+      ->withArgs([$uploadId, FolderDao::MODE_UPLOAD])
+      ->once()
+      ->andReturn($uploadContentId);
+    $this->contentMovePlugin->shouldReceive('copyContent')
+      ->withArgs([[$uploadContentId], $newFolderId, $isCopy])
+      ->once()
+      ->andReturn("");
+
+    $expected = new Info(202, "Upload $uploadId will be linked to folder " .
+      $newFolderId, InfoType::INFO);
+    $actual = $this->restHelper->copyUpload($uploadId, $newFolderId, $isCopy,
+      "link");
+
+    $this->assertEquals($expected, $actual);
+  }
+
+  /**
+   * @test
+   * -# Test for RestHelper::copyUpload() when upload is already in target folder
+   * -# Check if HttpConflictException is thrown
+   */
+  public function testCopyUploadConflict()
+  {
+    $uploadId = 5;
+    $newFolderId = 10;
+
+    $this->folderDao->shouldReceive('isFolderAccessible')
+      ->withArgs([$newFolderId, $this->userId])
+      ->once()
+      ->andReturn(true);
+    $this->uploadPermissionDao->shouldReceive('isAccessible')
+      ->withArgs([$uploadId, $this->groupId])
+      ->once()
+      ->andReturn(true);
+    $this->folderDao->shouldReceive('isContentInFolder')
+      ->withArgs([$uploadId, FolderDao::MODE_UPLOAD, $newFolderId])
+      ->once()
+      ->andReturn(true);
+    $this->contentMovePlugin->shouldNotReceive('copyContent');
+
+    $this->expectException(HttpConflictException::class);
+    $this->expectExceptionMessage(
+      "Upload $uploadId is already in folder $newFolderId");
+    $this->restHelper->copyUpload($uploadId, $newFolderId, true, "link");
   }
 
   /**

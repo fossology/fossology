@@ -646,7 +646,7 @@ paths:
       tags:
         - Upload
         - Organize
-      description: Copy or move an upload by id
+      description: Copy, move or link an upload by id
       parameters:
         - name: folderId
           description: Folder Id, where upload should be copied to
@@ -663,10 +663,17 @@ paths:
             enum:
               - copy
               - move
-      summary: Copy/Move an upload
+              - link
+      summary: Copy/Move/Link an upload
       responses:
         '202':
-          description: Upload will be copied/moved
+          description: Upload will be copied/moved/linked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        '409':
+          description: Upload already exists in the target folder
           content:
             application/json:
               schema:
