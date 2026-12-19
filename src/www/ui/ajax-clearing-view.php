@@ -224,6 +224,7 @@ class AjaxClearingView extends FO_Plugin
 
       case "updateClearings":
         $id = GetParm("id", PARM_STRING);
+        $isWip = false;
         if (isset($id)) {
           list ($uploadTreeId, $licenseId) = explode(',', $id);
           $what = GetParm("columnId", PARM_INTEGER);
@@ -236,8 +237,12 @@ class AjaxClearingView extends FO_Plugin
           }
           $changeTo = GetParm("value", PARM_RAW);
           $this->clearingDao->updateClearingEvent($uploadTreeId, $userId, $groupId, $licenseId, $what, $changeTo);
+          $isWip = $this->clearingDao->isDecisionCheck($uploadTreeId, $groupId, DecisionTypes::WIP);
         }
-        return $this->createPlainResponse("success");
+        return new Response("success", Response::HTTP_OK, array(
+          'Content-type' => 'text/plain',
+          'X-Decision-Wip' => $isWip ? '1' : '0'
+        ));
 
       case "showClearingHistory":
         return new JsonResponse($this->doClearingHistory($groupId, $uploadId, $uploadTreeId));
