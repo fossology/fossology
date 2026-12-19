@@ -50,6 +50,18 @@ class WeirdCharClearedGetter extends ClearedGetterCommon
   }
 }
 
+class GroupingClearedGetter extends ClearedGetterCommon
+{
+  protected function getStatements($uploadId, $uploadTreeTableName, $groupId=null)
+  {
+  }
+
+  public function group($statements, $agentCall, $isUnifiedReport)
+  {
+    return $this->groupStatements($statements, true, $agentCall, $isUnifiedReport, null);
+  }
+}
+
 class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
 {
   public $assertCountBefore;
@@ -289,5 +301,47 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
     assertThat($json, containsString('"good":"\\u6f22"'));
     assertThat($json, containsString('"esc":"escape"'));
     assertThat($json, containsString('"uml":" \\u00fc "'));
+  }
+
+  public function testGroupStatementsSkipsDuplicateFiles()
+  {
+    $mit = array("licenseId" => "MIT", "content" => "MIT", "text" => "mit text", "comments" => "");
+    $statements = array(
+      $mit + array("acknowledgement" => "ack1", "fileName" => "a/1", "fileHash" => "h1"),
+      $mit + array("acknowledgement" => "ack2", "fileName" => "a/2", "fileHash" => "h2"),
+      $mit + array("acknowledgement" => "ack1", "fileName" => "a/1", "fileHash" => "h1"),
+      array("licenseId" => "BSD", "content" => "BSD", "text" => "bsd text", "comments" => "",
+        "fileName" => "a/2", "fileHash" => "h2"),
+    );
+
+    $grouped = (new GroupingClearedGetter())->group($statements, "license", false);
+
+    $this->assertSame(array(
+      array("licenseId" => "MIT", "content" => "MIT", "text" => "mit text",
+        "files" => array("a/1", "a/2"), "hash" => array("h1", "h2"),
+        "acknowledgement" => array("ack1", "ack2"), "comments" => "", "risk" => 0),
+      array("licenseId" => "BSD", "content" => "BSD", "text" => "bsd text",
+        "files" => array("a/2"), "hash" => array("h2"),
+        "acknowledgement" => array(""), "comments" => "", "risk" => 0),
+    ), $grouped["statements"]);
+  }
+
+  public function testGroupStatementsMergesUserFindings()
+  {
+    $acme = array("licenseId" => "", "content" => "(c) Acme", "description" => "",
+      "textfinding" => "Copyright Acme Inc.");
+    $statements = array(
+      $acme + array("comments" => "", "fileName" => "a/1", "fileHash" => "h1"),
+      $acme + array("comments" => "edited", "fileName" => "a/2", "fileHash" => "h2"),
+      $acme + array("comments" => "later", "fileName" => "a/3", "fileHash" => "h3"),
+    );
+
+    $grouped = (new GroupingClearedGetter())->group($statements, "copyright", true);
+
+    $this->assertSame(array(
+      array("licenseId" => "", "content" => "Copyright Acme Inc.", "text" => "",
+        "files" => array("a/1", "a/3", "a/2"), "hash" => array("h1", "h3", "h2"),
+        "comments" => "later"),
+    ), $grouped["userFindings"]);
   }
 }
