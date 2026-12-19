@@ -23,6 +23,10 @@ class SoftwareHeritageDao
   const SWH_BAD_REQUEST = 400;
   const SWH_NOT_FOUND = 404;
   const SWH_RATELIMIT_EXCEED = 429;
+  const ELIGIBLE_PFILE_FILTER = "(UT.ufile_mode & (3<<28)) = 0
+              AND UT.pfile_fk > 0
+              AND PF.pfile_sha256 IS NOT NULL
+              AND PF.pfile_sha256 != ''";
 
   /** @var DbManager */
   private $dbManager;
@@ -56,10 +60,7 @@ class SoftwareHeritageDao
               INNER JOIN pfile PF ON PF.pfile_pk = UT.pfile_fk
               LEFT JOIN software_heritage SWH ON SWH.pfile_fk = PF.pfile_pk
             WHERE UT.upload_fk = $1
-              AND (UT.ufile_mode & (3<<28)) = 0
-              AND UT.pfile_fk > 0
-              AND PF.pfile_sha256 IS NOT NULL
-              AND PF.pfile_sha256 != ''
+              AND " . self::ELIGIBLE_PFILE_FILTER . "
               AND SWH.pfile_fk IS NULL
             ORDER BY PF.pfile_pk";
     return $this->dbManager->getRows($sql, array($uploadId), $stmt);
@@ -122,11 +123,11 @@ class SoftwareHeritageDao
               COUNT(SWH.pfile_fk) AS checked_files,
               SUM(CASE WHEN SWH.swh_status = $1 THEN 1 ELSE 0 END) AS ok_files
             FROM $uploadTreeTableName UT
-            LEFT JOIN software_heritage SWH ON SWH.pfile_fk = UT.pfile_fk
+            INNER JOIN pfile PF ON PF.pfile_pk = UT.pfile_fk
+            LEFT JOIN software_heritage SWH ON SWH.pfile_fk = PF.pfile_pk
             WHERE UT.upload_fk = $2
               AND UT.lft BETWEEN $3 AND $4
-              AND (UT.ufile_mode & (3<<28)) = 0
-              AND UT.pfile_fk > 0";
+              AND " . self::ELIGIBLE_PFILE_FILTER;
 
     $row = $this->dbManager->getSingleRow($sql, array(self::SWH_STATUS_OK, $uploadId, $left, $right), $stmt);
 
@@ -143,11 +144,11 @@ class SoftwareHeritageDao
       $licenseStmt = __METHOD__ . 'licenses' . $uploadTreeTableName;
       $licenseSql = "SELECT DISTINCT SWH.swh_shortnames
                      FROM $uploadTreeTableName UT
-                     INNER JOIN software_heritage SWH ON SWH.pfile_fk = UT.pfile_fk
+                     INNER JOIN pfile PF ON PF.pfile_pk = UT.pfile_fk
+                     INNER JOIN software_heritage SWH ON SWH.pfile_fk = PF.pfile_pk
                      WHERE UT.upload_fk = $1
                        AND UT.lft BETWEEN $2 AND $3
-                       AND (UT.ufile_mode & (3<<28)) = 0
-                       AND UT.pfile_fk > 0
+                       AND " . self::ELIGIBLE_PFILE_FILTER . "
                        AND SWH.swh_shortnames IS NOT NULL
                        AND SWH.swh_shortnames != ''";
       $licenseRows = $this->dbManager->getRows($licenseSql, array($uploadId, $left, $right), $licenseStmt);
@@ -169,7 +170,7 @@ class SoftwareHeritageDao
       ];
     }
 
-    if ($okFiles == $totalFiles) {
+    if ($totalFiles > 0 && $okFiles == $totalFiles) {
       $img = '<img alt="done" src="images/green.png" class="icon-small"/>';
     } else {
       $img = '<img alt="needs-attention" src="images/red.png" class="icon-small"/>';

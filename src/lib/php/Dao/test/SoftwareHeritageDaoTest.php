@@ -53,8 +53,10 @@ class SoftwareHeritageDaoTest extends \PHPUnit\Framework\TestCase
       [5, 2, 0, 1, 5],          // second file
       [6, null, 0, 1, 6],       // no pfile
       [7, 0, 0, 1, 7],          // no pfile
-      [8, 3, 0, 2, 1],          // pfile without SHA256, other upload
-      [9, 6, 0, 2, 2],          // pfile with empty SHA256, other upload
+      [8, 3, 0, 1, 8],          // pfile without SHA256
+      [9, 6, 0, 1, 9],          // pfile with empty SHA256
+      [10, 3, 0, 2, 1],         // pfile without SHA256, other upload
+      [11, 6, 0, 2, 2],         // pfile with empty SHA256, other upload
     ];
     foreach ($rows as list($pk, $pfile, $mode, $upload, $lft)) {
       $this->dbManager->insertTableRow('uploadtree_a', [
@@ -94,11 +96,21 @@ class SoftwareHeritageDaoTest extends \PHPUnit\Framework\TestCase
   {
     $this->softwareHeritageDao->setSoftwareHeritageDetails(1, 'MIT', 200);
     $this->softwareHeritageDao->setSoftwareHeritageDetails(2, '', 200);
-    $bounds = new ItemTreeBounds(1, 'uploadtree_a', 1, 1, 7);
+    $bounds = new ItemTreeBounds(1, 'uploadtree_a', 1, 1, 9);
 
     $record = $this->softwareHeritageDao->getAggregatedSWHRecord($bounds);
 
     $this->assertEquals('MIT', $record['license']);
     $this->assertStringContainsString('green.png', $record['img']);
+  }
+
+  public function testAggregatedRecordReturnsEmptyWhenNoFilesHaveSha256()
+  {
+    $bounds = new ItemTreeBounds(2, 'uploadtree_a', 1, 1, 2);
+
+    $record = $this->softwareHeritageDao->getAggregatedSWHRecord($bounds);
+
+    $this->assertNull($record['license']);
+    $this->assertSame('', $record['img']);
   }
 }
