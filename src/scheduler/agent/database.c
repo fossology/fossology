@@ -362,12 +362,13 @@ static gboolean email_replace(const GMatchInfo* match, GString* ret,
  * @param job       The job to check for the job status on
  * @return 0: job is not finished, 1: job has finished, 2: job has failed
  */
-static gint email_checkjobstatus(scheduler_t* scheduler, job_t* job)
+gint email_checkjobstatus(scheduler_t* scheduler, job_t* job)
 {
   gchar* sql;
   gint ret = 1;
   PGresult* db_result;
   int id, i;
+  int endtime_col;
 
   sql = g_strdup_printf(jobsql_anyrunnable, job->id);
   db_result = database_exec(scheduler, sql);
@@ -382,7 +383,9 @@ static gint email_checkjobstatus(scheduler_t* scheduler, job_t* job)
   /* check if all runnable jobs have been run */
   if(PQntuples(db_result) != 0)
   {
-    ret = 0;
+    g_free(sql);
+    SafePQclear(db_result);
+    return 0;
   }
 
   g_free(sql);
@@ -390,22 +393,48 @@ static gint email_checkjobstatus(scheduler_t* scheduler, job_t* job)
 
   sql = g_strdup_printf(jobsql_jobendbits, job->id);
   db_result = database_exec(scheduler, sql);
+  if(PQresultStatus(db_result) != PGRES_TUPLES_OK)
+  {
+    PQ_ERROR(db_result, "unable to check job end bits for jq_pk %d", job->id);
+    g_free(sql);
+    SafePQclear(db_result);
+    return 0;
+  }
 
-  /* check for any jobs that are still running */
+  endtime_col = PQfnumber(db_result, "jq_endtime");
+
+  /* check for any sibling jobs that are still running or unfinished */
   for(i = 0; i < PQntuples(db_result) && ret; i++)
   {
     id = atoi(PQget(db_result, i, "jq_pk"));
-    if(id != job->id && g_tree_lookup(scheduler->job_list, &id) != NULL)
+    if(id != job->id)
     {
-      ret = 0;
-      break;
+      job_t* other = g_tree_lookup(scheduler->job_list, &id);
+      if(other != NULL)
+      {
+        /* Finished/failed siblings remain in job_list until agent_death_event
+         * cleans them up; treating them as running would omit emails when
+         * parallel scanners finish before earlier siblings exit. */
+        if(other->status != JB_COMPLETE && other->status != JB_FAILED)
+        {
+          ret = 0;
+          break;
+        }
+      }
+      else if(endtime_col >= 0 && PQgetisnull(db_result, i, endtime_col))
+      {
+        /* Not in job_list yet and still has no endtime (e.g. paused in DB or
+         * blocked on an unsatisfied dependency). */
+        ret = 0;
+        break;
+      }
     }
   }
 
   /* check for any failed jobs */
   for(i = 0; i < PQntuples(db_result) && ret; i++)
   {
-    if(atoi(PQget(db_result, i, "jq_end_bits")) == (1 << 1))
+    if(atoi(PQget(db_result, i, "jq_end_bits")) & (1 << 1))
     {
       ret = 2;
       break;

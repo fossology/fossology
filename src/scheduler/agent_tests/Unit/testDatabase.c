@@ -356,6 +356,222 @@ void test_email_notify()
 
   scheduler_destroy(scheduler);
 }
+
+static int insert_test_jobqueue(scheduler_t* scheduler, int job_pk,
+    const char* agent_type, const char* starttime_sql,
+    const char* endtime_sql, int end_bits)
+{
+  char sql[512];
+  PGresult* db_result;
+  int jq_pk = 0;
+
+  snprintf(sql, sizeof(sql),
+      "INSERT INTO jobqueue"
+      " (jq_pk, jq_job_fk, jq_type, jq_args, jq_runonpfile,"
+      "  jq_starttime, jq_endtime, jq_end_bits, jq_host)"
+      " VALUES (nextval('jobqueue_jq_pk_seq'), %d, '%s', '0', NULL,"
+      "  %s, %s, %d, NULL)"
+      " RETURNING jq_pk",
+      job_pk, agent_type, starttime_sql, endtime_sql, end_bits);
+  db_result = database_exec(scheduler, sql);
+  if(PQresultStatus(db_result) == PGRES_TUPLES_OK && PQntuples(db_result) > 0)
+    jq_pk = atoi(PQgetvalue(db_result, 0, 0));
+  SafePQclear(db_result);
+  return jq_pk;
+}
+
+static int get_job_fk_for_jq(scheduler_t* scheduler, int jq_pk)
+{
+  char sql[256];
+  PGresult* db_result;
+  int job_pk = 0;
+
+  snprintf(sql, sizeof(sql),
+      "SELECT jq_job_fk FROM jobqueue WHERE jq_pk = %d", jq_pk);
+  db_result = database_exec(scheduler, sql);
+  if(PQresultStatus(db_result) == PGRES_TUPLES_OK && PQntuples(db_result) > 0)
+    job_pk = atoi(PQgetvalue(db_result, 0, 0));
+  SafePQclear(db_result);
+  return job_pk;
+}
+
+static void add_test_jobdep(scheduler_t* scheduler, int jq_pk, int depends_jq_pk)
+{
+  char sql[256];
+  PGresult* db_result;
+  int rc;
+
+  snprintf(sql, sizeof(sql),
+      "INSERT INTO jobdepends (jdep_jq_fk, jdep_jq_depends_fk)"
+      " VALUES (%d, %d)",
+      jq_pk, depends_jq_pk);
+  db_result = database_exec(scheduler, sql);
+  rc = (int)PQresultStatus(db_result);
+  FO_ASSERT_EQUAL(rc, (int)PGRES_COMMAND_OK);
+  SafePQclear(db_result);
+}
+
+static void update_test_jobqueue(scheduler_t* scheduler, int jq_pk,
+    const char* starttime_sql, const char* endtime_sql, int end_bits)
+{
+  char sql[256];
+  PGresult* db_result;
+  int rc;
+
+  snprintf(sql, sizeof(sql),
+      "UPDATE jobqueue SET jq_starttime = %s, jq_endtime = %s, jq_end_bits = %d"
+      " WHERE jq_pk = %d",
+      starttime_sql, endtime_sql, end_bits, jq_pk);
+  db_result = database_exec(scheduler, sql);
+  rc = (int)PQresultStatus(db_result);
+  FO_ASSERT_EQUAL(rc, (int)PGRES_COMMAND_OK);
+  SafePQclear(db_result);
+}
+
+static int prepare_parent_job_with_completed_root(scheduler_t* scheduler, int* out_jq_pk0)
+{
+  int jq_pk0 = Prepare_Testing_Data(scheduler);
+  int job_pk = get_job_fk_for_jq(scheduler, jq_pk0);
+
+  FO_ASSERT_NOT_EQUAL_FATAL(job_pk, 0);
+  update_test_jobqueue(scheduler, jq_pk0, "now()", "now()", 1);
+  if(out_jq_pk0 != NULL)
+    *out_jq_pk0 = jq_pk0;
+  return job_pk;
+}
+
+/**
+ * \brief Regression test for #1729: parallel sibling scanners finishing before
+ *        earlier siblings are removed from job_list must still send email.
+ * \test
+ * -# Create a prerequisite entry (adj2nest-like) and two dependent scanners
+ * -# First scanner completes while second is still JB_STARTED -> returns 0
+ * -# Second scanner completes while first (JB_COMPLETE) is still in job_list -> returns 1
+ * -# Failed sibling (JB_FAILED) still in job_list -> returns 2 (not 0)
+ */
+void test_email_checkjobstatus_finished_siblings_in_list()
+{
+  scheduler_t* scheduler;
+  job_t* job1;
+  job_t* job2;
+  int jq_pk0, jq_pk1, jq_pk2, job_pk;
+  gint status;
+
+  scheduler = scheduler_init(testdb, NULL);
+  FO_ASSERT_PTR_NULL(scheduler->db_conn);
+  database_init(scheduler);
+  FO_ASSERT_PTR_NOT_NULL_FATAL(scheduler->db_conn);
+
+  job_pk = prepare_parent_job_with_completed_root(scheduler, &jq_pk0);
+
+  jq_pk1 = insert_test_jobqueue(scheduler, job_pk, "nomos", "now()", "NULL", 0);
+  jq_pk2 = insert_test_jobqueue(scheduler, job_pk, "monk", "now()", "NULL", 0);
+  FO_ASSERT_NOT_EQUAL_FATAL(jq_pk1, 0);
+  FO_ASSERT_NOT_EQUAL_FATAL(jq_pk2, 0);
+
+  add_test_jobdep(scheduler, jq_pk1, jq_pk0);
+  add_test_jobdep(scheduler, jq_pk2, jq_pk0);
+
+  job1 = job_init(scheduler->job_list, scheduler->job_queue,
+      "nomos", "localhost", jq_pk1, job_pk, 1, 1, 0, NULL);
+  job2 = job_init(scheduler->job_list, scheduler->job_queue,
+      "monk", "localhost", jq_pk2, job_pk, 1, 1, 0, NULL);
+  FO_ASSERT_PTR_NOT_NULL_FATAL(job1);
+  FO_ASSERT_PTR_NOT_NULL_FATAL(job2);
+  job1->status = JB_STARTED;
+  job2->status = JB_STARTED;
+
+  /* First scanner completes while second is still running -> suppress email. */
+  job1->status = JB_COMPLETE;
+  update_test_jobqueue(scheduler, jq_pk1, "now()", "now()", 1);
+  status = email_checkjobstatus(scheduler, job1);
+  FO_ASSERT_EQUAL(status, 0);
+
+  /* Second scanner completes before job1's agent_death_event removes job1. */
+  job2->status = JB_COMPLETE;
+  update_test_jobqueue(scheduler, jq_pk2, "now()", "now()", 1);
+  status = email_checkjobstatus(scheduler, job2);
+  FO_ASSERT_EQUAL(status, 1);
+
+  /* Failed sibling still in job_list must report failure, not suppress email. */
+  job1->status = JB_FAILED;
+  update_test_jobqueue(scheduler, jq_pk1, "now()", "now()", 2);
+  status = email_checkjobstatus(scheduler, job2);
+  FO_ASSERT_EQUAL(status, 2);
+
+  /* Combined end_bits (0x1 | 0x2 = 3) must also report failure. */
+  update_test_jobqueue(scheduler, jq_pk1, "now()", "now()", 3);
+  status = email_checkjobstatus(scheduler, job2);
+  FO_ASSERT_EQUAL(status, 2);
+
+  scheduler_destroy(scheduler);
+}
+
+/**
+ * \brief Test that email_checkjobstatus() waits for active, paused, or
+ *        runnable siblings.
+ * \test
+ * -# Sibling paused in job_list -> returns 0
+ * -# Sibling paused in DB (not in job_list, jq_endtime IS NULL) -> returns 0
+ * -# Sibling runnable in DB -> returns 0
+ * -# All siblings finished -> returns 1
+ */
+void test_email_checkjobstatus_unfinished_siblings()
+{
+  scheduler_t* scheduler;
+  job_t* job1;
+  job_t* job2;
+  int jq_pk1, jq_pk2, jq_pk3, job_pk;
+  gint status;
+
+  scheduler = scheduler_init(testdb, NULL);
+  FO_ASSERT_PTR_NULL(scheduler->db_conn);
+  database_init(scheduler);
+  FO_ASSERT_PTR_NOT_NULL_FATAL(scheduler->db_conn);
+
+  job_pk = prepare_parent_job_with_completed_root(scheduler, NULL);
+
+  jq_pk1 = insert_test_jobqueue(scheduler, job_pk, "nomos", "now()", "NULL", 0);
+  jq_pk2 = insert_test_jobqueue(scheduler, job_pk, "monk", "now()", "NULL", 0);
+  jq_pk3 = insert_test_jobqueue(scheduler, job_pk, "copyright",
+      "CAST('9999-12-31' AS timestamp with time zone)", "NULL", 0);
+  FO_ASSERT_NOT_EQUAL_FATAL(jq_pk1, 0);
+  FO_ASSERT_NOT_EQUAL_FATAL(jq_pk2, 0);
+  FO_ASSERT_NOT_EQUAL_FATAL(jq_pk3, 0);
+
+  job1 = job_init(scheduler->job_list, scheduler->job_queue,
+      "nomos", "localhost", jq_pk1, job_pk, 1, 1, 0, NULL);
+  job2 = job_init(scheduler->job_list, scheduler->job_queue,
+      "monk", "localhost", jq_pk2, job_pk, 1, 1, 0, NULL);
+  FO_ASSERT_PTR_NOT_NULL_FATAL(job1);
+  FO_ASSERT_PTR_NOT_NULL_FATAL(job2);
+
+  job1->status = JB_COMPLETE;
+  update_test_jobqueue(scheduler, jq_pk1, "now()", "now()", 1);
+
+  /* Sibling paused in job_list must suppress email. */
+  job2->status = JB_PAUSED;
+  status = email_checkjobstatus(scheduler, job1);
+  FO_ASSERT_EQUAL(status, 0);
+
+  /* Sibling paused in DB (not in job_list, jq_endtime IS NULL) must suppress email. */
+  job2->status = JB_COMPLETE;
+  update_test_jobqueue(scheduler, jq_pk2, "now()", "now()", 1);
+  status = email_checkjobstatus(scheduler, job1);
+  FO_ASSERT_EQUAL(status, 0);
+
+  /* Sibling runnable in DB must suppress email. */
+  update_test_jobqueue(scheduler, jq_pk3, "NULL", "NULL", 0);
+  status = email_checkjobstatus(scheduler, job1);
+  FO_ASSERT_EQUAL(status, 0);
+
+  /* Once all siblings have finished, email must be enabled. */
+  update_test_jobqueue(scheduler, jq_pk3, "now()", "now()", 1);
+  status = email_checkjobstatus(scheduler, job1);
+  FO_ASSERT_EQUAL(status, 1);
+
+  scheduler_destroy(scheduler);
+}
 /* ************************************************************************** */
 /* **** suite declaration *************************************************** */
 /* ************************************************************************** */
@@ -373,7 +589,9 @@ CU_TestInfo tests_database[] =
 
 CU_TestInfo tests_email[] =
 {
-    {"Test email_notify",  test_email_notify  },
+    {"Test email_notify",                                   test_email_notify                                  },
+    {"Test email_checkjobstatus finished siblings in list", test_email_checkjobstatus_finished_siblings_in_list },
+    {"Test email_checkjobstatus unfinished siblings",       test_email_checkjobstatus_unfinished_siblings      },
     CU_TEST_INFO_NULL
 };
 
