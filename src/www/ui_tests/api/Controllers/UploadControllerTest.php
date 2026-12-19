@@ -643,7 +643,7 @@ class UploadControllerTest extends \PHPUnit\Framework\TestCase
       InfoType::INFO);
 
     $this->restHelper->shouldReceive('copyUpload')
-      ->withArgs([$uploadId, $folderId, true])->andReturn($info);
+      ->withArgs([$uploadId, $folderId, true, 'copy'])->andReturn($info);
     $expectedResponse = (new ResponseHelper())->withJson($info->getArray(),
       $info->getCode());
 
@@ -672,6 +672,171 @@ class UploadControllerTest extends \PHPUnit\Framework\TestCase
       $actualResponse->getStatusCode());
     $this->assertEquals($this->getResponseJson($expectedResponse),
       $this->getResponseJson($actualResponse));
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::moveUpload() for a link action when version is V1
+   * -# Check if response status is 202
+   */
+  public function testLinkUploadV1()
+  {
+    $this->testLinkUpload(ApiVersion::V1);
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::moveUpload() for a link action when version is V2
+   * -# Check if response status is 202
+   */
+  public function testLinkUploadV2()
+  {
+    $this->testLinkUpload(ApiVersion::V2);
+  }
+
+  /**
+   * @param int $version version to test
+   * @return void
+   */
+  private function testLinkUpload($version)
+  {
+    $uploadId = 3;
+    $folderId = 5;
+    $info = new Info(202, "Upload $uploadId will be linked to folder $folderId",
+      InfoType::INFO);
+
+    $this->restHelper->shouldReceive('copyUpload')
+      ->withArgs([$uploadId, $folderId, true, 'link'])->andReturn($info);
+    $expectedResponse = (new ResponseHelper())->withJson($info->getArray(),
+      $info->getCode());
+
+    $requestHeaders = new Headers();
+    $body = $this->streamFactory->createStream();
+    $request = new Request("PUT", new Uri("HTTP", "localhost"),
+      $requestHeaders, [], [], $body);
+    if ($version == ApiVersion::V1) {
+      $requestHeaders->setHeader('folderId', $folderId);
+      $requestHeaders->setHeader('action', 'link');
+      $request = new Request("PUT", new Uri("HTTP", "localhost"),
+        $requestHeaders, [], [], $body);
+    } else {
+      $request = $request->withQueryParams([
+        'folderId' => $folderId,
+        'action' => 'link'
+      ])->withAttribute(ApiVersion::ATTRIBUTE_NAME, ApiVersion::V2);
+    }
+    $actualResponse = $this->uploadController->moveUpload($request,
+      new ResponseHelper(), ['id' => $uploadId]);
+    $this->assertEquals($expectedResponse->getStatusCode(),
+      $actualResponse->getStatusCode());
+    $this->assertEquals($this->getResponseJson($expectedResponse),
+      $this->getResponseJson($actualResponse));
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::moveUpload() for a move action when version is V1
+   * -# Check if response status is 202
+   */
+  public function testMoveUploadV1()
+  {
+    $this->testMoveUpload(ApiVersion::V1);
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::moveUpload() for a move action when version is V2
+   * -# Check if response status is 202
+   */
+  public function testMoveUploadV2()
+  {
+    $this->testMoveUpload(ApiVersion::V2);
+  }
+
+  /**
+   * @param int $version version to test
+   * @return void
+   */
+  private function testMoveUpload($version)
+  {
+    $uploadId = 3;
+    $folderId = 5;
+    $info = new Info(202, "Upload $uploadId will be moved to folder $folderId",
+      InfoType::INFO);
+
+    $this->restHelper->shouldReceive('copyUpload')
+      ->withArgs([$uploadId, $folderId, false, 'move'])->andReturn($info);
+    $expectedResponse = (new ResponseHelper())->withJson($info->getArray(),
+      $info->getCode());
+
+    $requestHeaders = new Headers();
+    $body = $this->streamFactory->createStream();
+    $request = new Request("PUT", new Uri("HTTP", "localhost"),
+      $requestHeaders, [], [], $body);
+    if ($version == ApiVersion::V1) {
+      $requestHeaders->setHeader('folderId', $folderId);
+      $requestHeaders->setHeader('action', 'move');
+      $request = new Request("PUT", new Uri("HTTP", "localhost"),
+        $requestHeaders, [], [], $body);
+    } else {
+      $request = $request->withQueryParams([
+        'folderId' => $folderId,
+        'action' => 'move'
+      ])->withAttribute(ApiVersion::ATTRIBUTE_NAME, ApiVersion::V2);
+    }
+    $actualResponse = $this->uploadController->moveUpload($request,
+      new ResponseHelper(), ['id' => $uploadId]);
+    $this->assertEquals($expectedResponse->getStatusCode(),
+      $actualResponse->getStatusCode());
+    $this->assertEquals($this->getResponseJson($expectedResponse),
+      $this->getResponseJson($actualResponse));
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::moveUpload() with an invalid action for V1
+   * -# Check if HttpBadRequestException is thrown
+   */
+  public function testMoveUploadInvalidActionV1()
+  {
+    $this->testMoveUploadInvalidAction(ApiVersion::V1);
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::moveUpload() with an invalid action for V2
+   * -# Check if HttpBadRequestException is thrown
+   */
+  public function testMoveUploadInvalidActionV2()
+  {
+    $this->testMoveUploadInvalidAction(ApiVersion::V2);
+  }
+
+  /**
+   * @param int $version version to test
+   * @return void
+   */
+  private function testMoveUploadInvalidAction($version)
+  {
+    $requestHeaders = new Headers();
+    $body = $this->streamFactory->createStream();
+    $request = new Request("PUT", new Uri("HTTP", "localhost"),
+      $requestHeaders, [], [], $body);
+    if ($version == ApiVersion::V1) {
+      $requestHeaders->setHeader('folderId', 5);
+      $requestHeaders->setHeader('action', 'somethingrandom');
+      $request = new Request("PUT", new Uri("HTTP", "localhost"),
+        $requestHeaders, [], [], $body);
+    } else {
+      $request = $request->withQueryParams([
+        'folderId' => 5,
+        'action' => 'somethingrandom'
+      ])->withAttribute(ApiVersion::ATTRIBUTE_NAME, ApiVersion::V2);
+    }
+    $this->expectException(HttpBadRequestException::class);
+    $this->expectExceptionMessage("Action can be one of [copy,move,link]!");
+    $this->uploadController->moveUpload($request, new ResponseHelper(),
+      ['id' => 3]);
   }
   /**
    * getUploadSummary, getLicensesHistogram, setUploadPermissions, getUploadCopyrights,deleteUpload
