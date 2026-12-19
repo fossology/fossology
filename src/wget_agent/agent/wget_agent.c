@@ -1111,8 +1111,17 @@ void replace_url_with_auth()
         if (val_len < STRMAX)
         {
           char *dst = is_user ? username : password;
-          memcpy(dst, val, val_len);
-          dst[val_len] = '\0';
+          size_t vi, di = 0;
+          for (vi = 0; vi < val_len; vi++)
+          {
+            /* undo basicShEscaping() of the upload page (\\ \" \` \$) */
+            if (val[vi] == '\\' && vi + 1 < val_len && strchr("\\\"`$", val[vi + 1]))
+            {
+              vi++;
+            }
+            dst[di++] = val[vi];
+          }
+          dst[di] = '\0';
           if (is_user) has_username = 1;
           else has_password = 1;
         }

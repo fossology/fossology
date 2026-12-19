@@ -84,6 +84,21 @@ void testReplaceUrlWithAuth_SpecialCharsEncoded(void)
   CU_ASSERT_STRING_EQUAL(GlobalParam, "");
 }
 
+void testReplaceUrlWithAuth_UnescapesBasicShEscaping(void)
+{
+  reset_vcs_globals();
+  strcpy(GlobalURL, "https://github.com/org/repo.git");
+  strcpy(GlobalParam, " --username u\\\\s\\\"e\\`r\\$1 --password pa\\$\\$word\\x\\ ");
+
+  replace_url_with_auth();
+
+  CU_ASSERT_STRING_EQUAL(
+    GlobalURL,
+    "https://u%5Cs%22e%60r%241:pa%24%24word%5Cx%5C@github.com/org/repo.git"
+  );
+  CU_ASSERT_STRING_EQUAL(GlobalParam, "");
+}
+
 void testReplaceUrlWithAuth_BranchContainingPasswordNotMatched(void)
 {
   reset_vcs_globals();
@@ -153,6 +168,7 @@ CU_TestInfo testcases_VcsAuth[] =
   {"VcsAuth:PasswordOnlyToken", testReplaceUrlWithAuth_PasswordOnlyToken},
   {"VcsAuth:PasswordOnlyWithUrlUser", testReplaceUrlWithAuth_PasswordOnlyWithUrlUser},
   {"VcsAuth:SpecialCharsEncoded", testReplaceUrlWithAuth_SpecialCharsEncoded},
+  {"VcsAuth:UnescapesBasicShEscaping", testReplaceUrlWithAuth_UnescapesBasicShEscaping},
   {"VcsAuth:BranchWithPasswordIgnored", testReplaceUrlWithAuth_BranchContainingPasswordNotMatched},
   {"VcsAuth:MaskPasswordAllFormats", testMaskPassword_AllFormats},
   {"VcsAuth:GitCommandAndMask", testGetVersionControlCommand_GitPasswordOnlyAndMask},
