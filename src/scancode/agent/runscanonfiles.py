@@ -7,14 +7,64 @@ SPDX-License-Identifier: GPL-2.0-only
 """
 
 import os
+import gc
+import sys
 import json
+import time
+import ctypes
 import argparse
+import tempfile
+from functools import partial
 
 # Set SCANCODE_CACHE environment variable
 script_directory = os.path.dirname(os.path.abspath(__file__))
 os.environ["SCANCODE_CACHE"] = os.path.join(script_directory, '.cache')
 
 from scancode import api
+from scancode.interrupt import interruptible
+
+DEFAULT_TIMEOUT = int(os.environ.get("SCANCODE_TIMEOUT", "120"))
+DEFAULT_MAX_CHUNK_SIZE = int(os.environ.get("SCANCODE_MAX_CHUNK_SIZE", str(512 * 1024)))
+CHUNK_OVERLAP_LINES = 50
+MAX_OVERLAP_LINE_BYTES = 8192
+MAX_EMAILS_OR_URLS = 50
+GC_INTERVAL_FILES = 100
+
+try:
+  _libc = ctypes.CDLL("libc.so.6")
+  _malloc_trim = _libc.malloc_trim
+  _malloc_trim.argtypes = [ctypes.c_size_t]
+  _malloc_trim.restype = ctypes.c_int
+except Exception:
+  _malloc_trim = None
+
+
+def _reclaim_memory():
+  gc.collect()
+  if _malloc_trim is not None:
+    try:
+      _malloc_trim(0)
+    except Exception:
+      pass
+
+
+def _run_with_timeout(func, timeout, pass_deadline=False):
+  """
+  Run a scanner callable with an optional per-call timeout and soft deadline,
+  matching scancode toolkit CLI behavior.
+  """
+  if timeout and timeout > 0:
+    if pass_deadline:
+      deadline = time.time() + max(1, int(timeout / 2.5))
+      runner = partial(func, deadline=deadline)
+    else:
+      runner = func
+    err, value = interruptible(runner, timeout=timeout)
+    if err:
+      print(f"ScanCode interrupted: {err.strip().splitlines()[-1]}", file=sys.stderr)
+      return None
+    return value
+  return func()
 
 def update_license(licenses):
   """
@@ -107,7 +157,198 @@ def update_urls(urls):
 
   return updated_urls
 
-def scan(line, scan_copyrights, scan_licenses, scan_emails, scan_urls, min_score):
+def _scan_target(target_path, scan_copyrights, scan_licenses, scan_emails, scan_urls, min_score, timeout=DEFAULT_TIMEOUT):
+  """
+  Run enabled ScanCode API scanners on a single file or chunk path.
+  """
+  result = {
+    'licenses': [],
+    'copyrights': [],
+    'holders': [],
+    'emails': [],
+    'urls': [],
+  }
+
+  if scan_copyrights:
+    copyrights = _run_with_timeout(
+      partial(api.get_copyrights, target_path),
+      timeout=timeout,
+      pass_deadline=True,
+    )
+    if copyrights:
+      updated_copyrights, updated_holders = update_copyright(copyrights)
+      result['copyrights'] = updated_copyrights
+      result['holders'] = updated_holders
+
+  if scan_licenses:
+    licenses = _run_with_timeout(
+      partial(api.get_licenses, target_path, include_text=True, min_score=min_score),
+      timeout=timeout,
+      pass_deadline=True,
+    )
+    if licenses:
+      result['licenses'] = update_license(licenses.get("license_detections", []))
+
+  if scan_emails:
+    emails = _run_with_timeout(
+      partial(api.get_emails, target_path),
+      timeout=timeout,
+      pass_deadline=False,
+    )
+    if emails:
+      result['emails'] = update_emails(emails)
+
+  if scan_urls:
+    urls = _run_with_timeout(
+      partial(api.get_urls, target_path),
+      timeout=timeout,
+      pass_deadline=False,
+    )
+    if urls:
+      result['urls'] = update_urls(urls)
+
+  return result
+
+
+def _scan_large_file(filepath, scan_copyrights, scan_licenses, scan_emails, scan_urls, min_score, timeout, max_chunk_size):
+  """
+  Stream a large file in bounded line aligned chunks to keep ScanCode memory
+  usage flat while preserving accurate 1-based line numbers.
+  """
+  result = {
+    'file': filepath,
+    'licenses': [],
+    'copyrights': [],
+    'holders': [],
+    'emails': [],
+    'urls': [],
+  }
+
+  seen_licenses = {}
+  seen_copyrights = set()
+  seen_holders = set()
+  seen_emails = set()
+  seen_urls = set()
+
+  file_deadline = (time.time() + timeout) if (timeout and timeout > 0) else None
+  suffix = os.path.splitext(filepath)[1]
+
+  overlap_lines = []
+  overlap_start_offset = 0
+  lines_read_total = 0
+
+  with open(filepath, "rb") as source:
+    while True:
+      if file_deadline is not None and time.time() >= file_deadline:
+        print(f"ScanCode file timeout ({timeout}s) reached for '{filepath}' at line {lines_read_total}", file=sys.stderr)
+        break
+
+      new_lines = []
+      chunk_bytes = 0
+      while chunk_bytes < max_chunk_size:
+        raw_line = source.readline(max_chunk_size)
+        if not raw_line:
+          break
+        new_lines.append(raw_line)
+        chunk_bytes += len(raw_line)
+
+      if not new_lines:
+        break
+
+      chunk_lines = overlap_lines + new_lines
+      chunk_start_offset = overlap_start_offset if overlap_lines else lines_read_total
+
+      tmp_path = None
+      try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp_file:
+          tmp_file.writelines(chunk_lines)
+          tmp_path = tmp_file.name
+
+        if file_deadline is not None:
+          remaining = max(1, int(file_deadline - time.time()))
+        else:
+          remaining = 0
+
+        chunk_result = _scan_target(
+          tmp_path,
+          scan_copyrights=scan_copyrights,
+          scan_licenses=scan_licenses,
+          scan_emails=scan_emails and len(result['emails']) < MAX_EMAILS_OR_URLS,
+          scan_urls=scan_urls and len(result['urls']) < MAX_EMAILS_OR_URLS,
+          min_score=min_score,
+          timeout=remaining,
+        )
+
+        for item in chunk_result['licenses']:
+          if 'start_line' in item:
+            item['start_line'] += chunk_start_offset
+          key = (item.get('license_expression_spdx'), item.get('start_line'))
+          existing_idx = seen_licenses.get(key)
+          if existing_idx is None:
+            seen_licenses[key] = len(result['licenses'])
+            result['licenses'].append(item)
+          else:
+            existing = result['licenses'][existing_idx]
+            if (item.get('score', 0), len(item.get('matched_text', ''))) > (existing.get('score', 0), len(existing.get('matched_text', ''))):
+              result['licenses'][existing_idx] = item
+
+        for item in chunk_result['copyrights']:
+          if 'start' in item:
+            item['start'] += chunk_start_offset
+          key = (item.get('value'), item.get('start'))
+          if key not in seen_copyrights:
+            seen_copyrights.add(key)
+            result['copyrights'].append(item)
+
+        for item in chunk_result['holders']:
+          if 'start' in item:
+            item['start'] += chunk_start_offset
+          key = (item.get('value'), item.get('start'))
+          if key not in seen_holders:
+            seen_holders.add(key)
+            result['holders'].append(item)
+
+        for item in chunk_result['emails']:
+          if len(result['emails']) >= MAX_EMAILS_OR_URLS:
+            break
+          if 'start' in item:
+            item['start'] += chunk_start_offset
+          key = (item.get('value'), item.get('start'))
+          if key not in seen_emails:
+            seen_emails.add(key)
+            result['emails'].append(item)
+
+        for item in chunk_result['urls']:
+          if len(result['urls']) >= MAX_EMAILS_OR_URLS:
+            break
+          if 'start' in item:
+            item['start'] += chunk_start_offset
+          key = (item.get('value'), item.get('start'))
+          if key not in seen_urls:
+            seen_urls.add(key)
+            result['urls'].append(item)
+      finally:
+        if tmp_path and os.path.exists(tmp_path):
+          os.unlink(tmp_path)
+
+      new_newlines = sum(1 for entry in new_lines if entry.endswith(b'\n'))
+      lines_read_total += new_newlines
+
+      overlap_lines = []
+      for entry in reversed(new_lines[-CHUNK_OVERLAP_LINES:]):
+        if not entry.endswith(b'\n') or len(entry) > MAX_OVERLAP_LINE_BYTES:
+          break
+        overlap_lines.append(entry)
+      overlap_lines.reverse()
+      overlap_start_offset = lines_read_total - len(overlap_lines)
+
+      del chunk_lines, new_lines
+      _reclaim_memory()
+
+  return result
+
+
+def scan(line, scan_copyrights, scan_licenses, scan_emails, scan_urls, min_score, timeout=DEFAULT_TIMEOUT, max_chunk_size=DEFAULT_MAX_CHUNK_SIZE):
   """
   Processes a single file and returns the results.
   Parameters:
@@ -116,38 +357,27 @@ def scan(line, scan_copyrights, scan_licenses, scan_emails, scan_urls, min_score
     scan_licenses (bool):
     scan_emails (bool):
     scan_urls (bool):
+    min_score (int):
+    timeout (int):
+    max_chunk_size (int):
   """
-  result = {'file': line.strip()}
-  result['licenses'] = []
-  result['copyrights'] = []
-  result['holders'] = []
-  result['emails'] = []
-  result['urls'] = []
+  filepath = line.strip()
 
-  if scan_copyrights:
-    copyrights = api.get_copyrights(result['file'])
-    updated_copyrights, updated_holders = update_copyright(copyrights)
-    result['copyrights'] = updated_copyrights
-    result['holders'] = updated_holders
+  if max_chunk_size and max_chunk_size > 0 and os.path.isfile(filepath) and os.path.getsize(filepath) > max_chunk_size:
+    return _scan_large_file(
+      filepath, scan_copyrights, scan_licenses, scan_emails, scan_urls,
+      min_score, timeout, max_chunk_size,
+    )
 
-  if scan_licenses:
-    licenses = api.get_licenses(result['file'], include_text=True, min_score=min_score)
-    updated_licenses = update_license(licenses.get("license_detections", []))
-    result['licenses'] = updated_licenses
-
-  if scan_emails:
-    emails = api.get_emails(result['file'])
-    updated_emails = update_emails(emails)
-    result['emails'] = updated_emails
-
-  if scan_urls:
-    urls = api.get_urls(result['file'])
-    updated_urls = update_urls(urls)
-    result['urls'] = updated_urls
-
+  result = {'file': filepath}
+  result.update(_scan_target(
+    filepath, scan_copyrights, scan_licenses, scan_emails, scan_urls,
+    min_score, timeout=timeout,
+  ))
   return result
 
-def process_files(file_location, outputFile, scan_copyrights, scan_licenses, scan_emails, scan_urls, min_score):
+
+def process_files(file_location, outputFile, scan_copyrights, scan_licenses, scan_emails, scan_urls, min_score, timeout=DEFAULT_TIMEOUT, max_chunk_size=DEFAULT_MAX_CHUNK_SIZE):
   """
   Processes the file containing the list of files to scan.
   Parameters:
@@ -162,9 +392,15 @@ def process_files(file_location, outputFile, scan_copyrights, scan_licenses, sca
     with open(outputFile, "w") as json_file:
       json_file.write('[')
       first_iteration = True
+      processed_count = 0
       for line in locations:
+        if not line.strip():
+          continue
         try:
-          result = scan(line, scan_copyrights, scan_licenses, scan_emails, scan_urls, min_score)
+          result = scan(
+            line, scan_copyrights, scan_licenses, scan_emails, scan_urls,
+            min_score, timeout=timeout, max_chunk_size=max_chunk_size,
+          )
 
           if not first_iteration:  # Check if it's not the first result
             json_file.write(',\n')  # Add a comma to separate elements in the JSON array
@@ -172,6 +408,10 @@ def process_files(file_location, outputFile, scan_copyrights, scan_licenses, sca
             first_iteration = False
 
           json.dump(result, json_file)
+          json_file.flush()
+          processed_count += 1
+          if processed_count % GC_INTERVAL_FILES == 0:
+            _reclaim_memory()
 
         except Exception as e:
           print(f"An error occurred for file '{line.strip()}': {e}")
@@ -185,6 +425,8 @@ if __name__ == "__main__":
   parser.add_argument("-e", "--scan-emails", action="store_true", help="Scan for emails")
   parser.add_argument("-u", "--scan-urls", action="store_true", help="Scan for urls")
   parser.add_argument("-m", "--min-score", dest="min_score", type=int, default=0, help="Minimum score for a license to be included in the results")
+  parser.add_argument("--timeout", dest="timeout", type=int, default=DEFAULT_TIMEOUT, help="Per file timeout in seconds (0 disables timeout)")
+  parser.add_argument("--max-chunk-size", dest="max_chunk_size", type=int, default=DEFAULT_MAX_CHUNK_SIZE, help="Chunk size in bytes for large files (0 disables chunking)")
   parser.add_argument('file_location', type=str, help='Path to the file you want to process')
   parser.add_argument('outputFile', type=str, help='Path to the file you want save results to')
 
@@ -194,7 +436,12 @@ if __name__ == "__main__":
   scan_emails = args.scan_emails
   scan_urls = args.scan_urls
   min_score = args.min_score
+  timeout = args.timeout
+  max_chunk_size = args.max_chunk_size
   file_location = args.file_location
   outputFile = args.outputFile
 
-  process_files(file_location, outputFile, scan_copyrights, scan_licenses, scan_emails, scan_urls, min_score)
+  process_files(
+    file_location, outputFile, scan_copyrights, scan_licenses, scan_emails,
+    scan_urls, min_score, timeout=timeout, max_chunk_size=max_chunk_size,
+  )
