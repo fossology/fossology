@@ -1585,6 +1585,14 @@
 # and without fee is hereby granted in perpetuity provided that the
 # above copyright notice and this paragraph appear in all copies
 #####
+%ENTRY% _LT_DBMX_FOSS_exception
+%KEY% "kyoto"
+%STR% "foss license exception allows developers of foss applications to include kyoto products"
+#
+%ENTRY% _LT_DBMX_linking_exception
+%KEY% "kyoto"
+%STR% "library linking exception allows applications of some specific foss libraries to link to kyoto products"
+#
 %ENTRY% _LT_DigiRule_FOSS_exception
 %KEY% "licen[cs]"
 %STR% "DigiRule Solutions reserves all rights =SOME= if all of the above conditions are not met then this FOSS License Exception does not apply"
@@ -9022,13 +9030,17 @@ k
 %KEY% "(docume|warra)nt"
 %STR% "gnu free documentation licen[cs]e"
 #
+%ENTRY% _PHR_TEXINFO_GFDL_APPENDIX
+%KEY% "appendix"
+%STR% "appendix h gnu free documentation licen[cs]e =FEW= fit on one line"
+#
 %ENTRY% _TITLE_GFDL_V11_FULL_LICENSE
 %KEY% "(docume|warra)nt"
 %STR% "gnu free documentation licen[cs]e (v|version )1\.?1 mar"
 #
 %ENTRY% _TITLE_GFDL_V11_ONLY
 %KEY% "(docume|warra)nt"
-%STR% "gnu free documentation licen[cs]e =FEW= (v|version )1\.?1"
+%STR% "gnu free documentation licen[cs]e =FEW= (v|version )1\.?1|under (the terms of )?the gnu free documentation licen[cs]e 1\.?1"
 #
 %ENTRY% _TITLE_GFDL_V11_OR_LATER
 %KEY% "(docume|warra)nt"
@@ -9040,7 +9052,7 @@ k
 #
 %ENTRY% _TITLE_GFDL_V12_ONLY
 %KEY% "(docume|warra)nt"
-%STR% "gnu free documentation licen[cs]e =FEW= (v|version )1\.?2"
+%STR% "gnu free documentation licen[cs]e =FEW= (v|version )1\.?2|under (the terms of )?the gnu free documentation licen[cs]e 1\.?2"
 #
 %ENTRY% _TITLE_GFDL_V12_OR_LATER
 %KEY% "(docume|warra)nt"
@@ -9052,7 +9064,7 @@ k
 #
 %ENTRY% _TITLE_GFDL_V13_ONLY
 %KEY% "(docume|warra)nt"
-%STR% "gnu free documentation ?licen[cs]e =FEW= (v|version )1\.?3"
+%STR% "gnu free documentation ?licen[cs]e =FEW= (v|version )1\.?3|under (the terms of )?the gnu free documentation ?licen[cs]e 1\.?3"
 #
 %ENTRY% _TITLE_GFDL_V13_OR_LATER
 %KEY% "(docume|warra)nt"
@@ -10588,7 +10600,7 @@ k
 #
 %ENTRY% _PHR_GPL3_OR_LATER_ref1
 %KEY% "licen[cs]"
-%STR% "under the terms of version 3 or later of the gnu general public licen[cs]e"
+%STR% "(under the terms of|pursuant to) version 3 or later of the gnu general public licen[cs]e"
 #
 %ENTRY% _PHR_GPL3_OR_LATER_ref2
 %KEY% "licen[cs]"
@@ -11003,6 +11015,30 @@ k
 %ENTRY% _PHR_NOT_UNDER_LGPL
 %KEY% "(\<gnu|free\>|l?gpl)"
 %STR% "\<not\> =FEW= (distribu|develop|released?|licen[cs]ed|available|subject) =FEW= (under|to) =SOME= (lgpl|lesser GNU general public licen[cs]e|(lesser|library) (general p|p)ublic licen[cs]e)"
+#
+%ENTRY% _PHR_QT_QCA_LINK
+%KEY% "permission"
+%STR% "copyright holder s give permission to link this program with the qt library"
+#
+%ENTRY% _PHR_LIBRARY_FILE_EXCEPTION
+%KEY% "restriction"
+%STR% "special exception you may use this file as part of a free software library without restriction"
+#
+%ENTRY% _PHR_CYGWIN_EXCEPTION_2_0
+%KEY% "libcygwin"
+%STR% "red hat permits programs whose sources are distributed under a licen[cs]e that complies with the open source definition to be linked with libcygwin"
+#
+%ENTRY% _PHR_CYGWIN_EXCEPTION_3_0
+%KEY% "libcygwin"
+%STR% "red hat grants you permission to link software whose sources are distributed under a licen[cs]e that satisfies the open source definition with libcygwin"
+#
+%ENTRY% _PHR_RXTX_EXCEPTION
+%KEY% "rxtx"
+%STR% "special exception the copyright holders of rxtx give you permission to link rxtx"
+#
+%ENTRY% _PHR_NOT_UNDER_AFL
+%KEY% "academic"
+%STR% "\<not\> =FEW= (distribu|develop|released?|licen[cs]ed|available|subject) =FEW= (under|to) =SOME= academic free licen[cs]e"
 #
 %ENTRY% _PHR_OGL_CC_BY_ref
 %KEY% "licen[cs]"
@@ -19558,8 +19594,8 @@ k
 %STR% "website use is permitted without license/payment =SOME= the above copyright notice this list"
 #
 %ENTRY% _LT_FAR_MANAGER_EXCEPTION
-%KEY% "distribution"
-%STR% "from the above license on them exception =SOME= header files from this distribution none or"
+%KEY% "plugins"
+%STR% "exception far manager plugins that use only the following header files"
 #
 %ENTRY% _LT_OML
 %KEY% "market"
@@ -20234,7 +20270,7 @@ k
 %STR% "west wing glass wharf bristol bs2 0el united kingdom leap motion device"
 #
 %ENTRY% _LT_LGPL_2_0_FLTK
-%KEY% "modifications"
+%KEY% "exceptions"
 %STR% "provided under the terms of =SOME= the following exceptions 1 modifications"
 #
 %ENTRY% _LT_LGPL_2_1_NOKIA_QT
@@ -20507,7 +20543,7 @@ k
 #
 %ENTRY% _LT_MYSQL_FLOSS_EXCEPTION_2_0
 %KEY% "licensing"
-%STR% "another valid licensing option from mysql ab 2 floss license list license name version s /copyright date academic"
+%STR% "another valid licensing option from mysql ab 2 floss license list license name version s /copyright date"
 #
 %ENTRY% _LT_NANT_EXCEPTION_2_0_PLUS
 %KEY% "permission"
@@ -20718,8 +20754,8 @@ k
 %STR% "oracle technology network developer license =SOME= sdk export controls on the"
 #
 %ENTRY% _LT_ORACLE_MYSQL_FOSS_EXCEPTION_2_0
-%KEY% "distribution"
-%STR% "license 20 artistic license =SOME= and distribution license 10"
+%KEY% "oracle"
+%STR% "foss notice means a notice placed by oracle or mysql in a copy of the mysql client libraries"
 #
 %ENTRY% _LT_ORACLE_WEB_SITES_TOU
 %KEY% "february"
@@ -21294,8 +21330,8 @@ k
 %STR% "accordance in accordance with =SOME= qt commercial license agreement"
 #
 %ENTRY% _LT_TROLLTECH_GPL_EXCEPTION_1_1
-%KEY% "reproduced"
-%STR% "file zope public license 20 21 licenses =SOME= reproduced in the addendum to the trolltech"
+%KEY% "trolltech"
+%STR% "trolltech gpl exception version 1\.?1 additional rights granted beyond the gpl"
 #
 %ENTRY% _LT_TROLLTECH_GPL_EXCEPTION_1_2
 %KEY% "conditions"
@@ -21540,6 +21576,42 @@ k
 %ENTRY% _LT_GPL_GRANT_NOTICE
 %KEY% "redistribute"
 %STR% "redistribute (it|them) and/or modify (it|them) under the terms of the gnu (lesser |library )?general public licen[cs]e"
+#
+%ENTRY% _PHR_GPL_ONLY_GRANT_NOTICE
+%KEY% "redistribute"
+%STR% "redistribute (it|them) and/or modify (it|them) under the terms of the gnu general public licen[cs]e"
+#
+%ENTRY% _PHR_LGPL_GRANT_NOTICE
+%KEY% "redistribute"
+%STR% "redistribute (it|them) and/or modify (it|them) under the terms of the gnu (lesser|library) general public licen[cs]e"
+#
+%ENTRY% _PHR_GPL_UNVERSIONED_GRANT
+%KEY% "gnu"
+%STR% "(distributed|copied|modify it) under (the terms of )?the gnu (general )?public licen[cs]e"
+#
+%ENTRY% _PHR_GPL_COPYING_POINTER
+%KEY% "copying"
+%STR% "gnu (general )?public licen[cs]e( =SOME= | =SOME= see the file =FEW= )copying"
+#
+%ENTRY% _PHR_GPL_GRANT_VERSIONED
+%KEY% "version"
+%STR% "gnu (general )?public licen[cs]e =SOME= (version|v) ?[0-9]"
+#
+%ENTRY% _PHR_LGPL_UNVERSIONED_GRANT
+%KEY% "gnu"
+%STR% "(distributed|copied|modify it) under (the terms of )?the gnu (lesser|library) general public licen[cs]e"
+#
+%ENTRY% _PHR_LGPL_LIBRARY_UNVERSIONED_GRANT
+%KEY% "library"
+%STR% "(distributed|copied|modify it) under (the terms of )?the gnu library general public licen[cs]e"
+#
+%ENTRY% _PHR_LGPL_COPYING_POINTER
+%KEY% "copying"
+%STR% "gnu (lesser|library) general public licen[cs]e( =SOME= | =SOME= see the file =FEW= )copying"
+#
+%ENTRY% _PHR_LGPL_GRANT_VERSIONED
+%KEY% "version"
+%STR% "gnu (lesser|library) general public licen[cs]e =SOME= (version|v) ?[0-9]"
 #
 %ENTRY% _LT_SMLNJ_NOTICE
 %KEY% "warranty"

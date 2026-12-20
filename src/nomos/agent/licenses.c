@@ -582,7 +582,11 @@ char* createRelativePath(item_t *p, scanres_t *scp)
   char* cp;
   if (*(p->str) == '/')
   {
-    strcpy(scp->fullpath, p->str);
+    if (snprintf(scp->fullpath, sizeof(scp->fullpath), "%s", p->str)
+        >= (int) sizeof(scp->fullpath)) {
+      LOG_FATAL("Path too long: %s", p->str)
+      Bail(-__LINE__);
+    }
     scp->nameOffset = (size_t) (cur.targetLen + 1);
     cp = scp->fullpath; /* full pathname */
   }

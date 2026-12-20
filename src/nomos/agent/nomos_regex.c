@@ -58,13 +58,16 @@ void regexError(int ret, regex_t *regc, char *regex)
   Bail(-__LINE__);
 }
 
-/* Heap in use, or 0 if libc can't tell */
+/* Heap in use, or 0 if libc can't tell.
+   Large blocks are mmapped and count in hblkhd, not uordblks */
 static size_t heapInUse(void)
 {
 #if defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 33))
-  return mallinfo2().uordblks;
+  struct mallinfo2 mi = mallinfo2();
+  return mi.uordblks + mi.hblkhd;
 #elif defined(__GLIBC__)
-  return (size_t) (unsigned int) mallinfo().uordblks;
+  struct mallinfo mi = mallinfo();
+  return (size_t) (unsigned int) mi.uordblks + (size_t) (unsigned int) mi.hblkhd;
 #else
   return 0;
 #endif

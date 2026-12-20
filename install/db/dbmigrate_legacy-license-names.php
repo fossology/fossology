@@ -105,6 +105,7 @@ function getLegacyLicenseNames()
     'Python' => 'Python-2.0',
     'Classworlds' => 'Plexus',
     'bzip2' => 'bzip2-1.0.6',
+    'QPL' => 'QPL-1.0',
 
     /* Deprecated by SPDX */
     'bzip2-1.0.5' => 'bzip2-1.0.6',
