@@ -4,6 +4,76 @@
 -->
 # Changelog of FOSSology
 
+### 4.8.0-rc2 (Dec 17th 2026)
+
+This release [4.8.0-rc2](https://github.com/fossology/fossology/releases/tag/4.8.0-rc2) includes important fixes to [4.8.0-rc1](https://github.com/fossology/fossology/releases/tag/4.8.0-rc1) and introduces several fixes & enhancements to FOSSology, including:
+
+* Reporting
+  - Added a Markdown version of the unified report.
+  - Restored compliance details and download links in the Markdown report.
+  - Show the upload id in the report configuration.
+  - Avoided quadratic file grouping in report getters.
+
+* License Detection & Analysis
+  - Generalized "see copyright notice in <file>" detection in Nomos.
+  - Fixed or-later detection when a version plus precedes punctuation.
+  - Fixed the nomossa build in the new runner.
+
+* Installation & Platform
+  - Ubuntu 26.04 support completed (Boost 1.90, Python 3.14, PHP 8.5, GCC 15).
+  - Installation now honours `FOSSOLOGY_DB_NAME` and reads the database name from `Db.conf`.
+  - Fixed end-to-end installation from the database configuration.
+  - Fixed applyschema and core-schema to avoid PostgreSQL errors.
+
+* Stability & Performance
+  - Preserved job history for missing groups and handled missing groups in reused uploads and V2 users.
+  - Matched exact group IDs in upload permission lookups.
+  - Avoided full `clearing_event` scans in bulk history and repeated copyright array copies in CycloneDX export.
+  - Made wget_agent tests use an edge mirror and skip on network failure.
+
+#### Credits to contributors for 4.8.0-rc2
+
+From the GIT commit history, we have the following contributors since [4.8.0-rc1](https://github.com/fossology/fossology/releases/tag/4.8.0-rc1):
+
+```
+> Ananya Singh <ananya.singh@siemens-healthineers.com>
+> console-log-life <morenaapekshajain2209@gmail.com>
+> Dietmar Helmut Leher <helmut.leher.ext@vaillant-group.com>
+> its-sushant <sushant.kumar@siemens-healthineers.com>
+> Kaushlendra Pratap <kaushlendra-pratap.singh@siemens.com>
+> Samar Singla <samarsingla13@gmail.com>
+> Shaheem Azmal M MD <shaheem.azmal@gmail.com>
+```
+
+#### Features
+
+* `db4dc8b112` feat(report): add Markdown version of the unified report
+* `57dd01c0c9` feat(ui): show upload id in report configuration
+
+#### Corrections
+
+* `a700638e28` fix(api): preserve job history for missing groups
+* `d64917a6bf` fix(markdownreport): restore compliance details and download links
+* `e8e34e26fa` fix(nomos): generalize 'see copyright notice in <file>' detection
+* `cff53a7d9d` fix(install): e2e installation from Db conf
+* `04c90c09cd` fix(install): honour FOSSOLOGY_DB_NAME when creating the database
+* `06326efac4` fix(ui): match exact group IDs in upload permissions lookup
+* `cb0a78d119` fix(nomossa): new runner fails building nomossa
+* `4cc2c64853` fix(ubuntu): support Ubuntu 26.04 (Boost 1.90, Python 3.14, PHP 8.5, GCC 15)
+* `9c4bffe5f5` fix(nomos): keep version plus before punctuation for or-later detection
+* `e2eec001e0` fix: handle missing groups in reused uploads and V2 users
+* `627dce0989` fix(db): fix applyschema and core-schema avoid postgres error
+* `bfd4ecc047` fix(install): read fossinit database name from Db.conf
+* `52a0922805` perf(report): avoid quadratic file grouping in report getters
+* `c0bd8bd506` perf(cyclonedx): avoid repeated copyright array copies
+* `aa9e7521f3` perf(clearing): avoid full clearing_event scan in bulk history
+
+#### Infrastructure
+
+* `ef3c722341` fix(wget_agent): use edge mirror in tests, skip on network failure
+* `1727122d24` refactor(reports): rename unifiedreportmarkdown to markdownreport
+* `ea5b6648dd` fix(tests): adress php deprecation warnings
+
 ### 4.8.0-rc1 (Nov 30th 2026)
 
 This release [4.8.0-rc1](https://github.com/fossology/fossology/releases/tag/4.8.0-rc1)
