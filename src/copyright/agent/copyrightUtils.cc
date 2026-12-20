@@ -517,6 +517,9 @@ void appendToJson(const std::string fileName,
     Json::Value results;
     for (auto m : resultList)
     {
+      // Deactivated by a cleanup rule: not a copyright finding
+      if (!m.is_enabled)
+        continue;
       Json::Value j;
       j["start"] = m.start;
       j["end"] = m.end;
@@ -571,6 +574,9 @@ void printResultToStdout(const std::string fileName,
   list<match> resultList = resultPair.second;
   for (auto m = resultList.begin();  m != resultList.end(); ++m)
   {
+    // Deactivated by a cleanup rule: not a copyright finding
+    if (!m->is_enabled)
+      continue;
     ss << "\t[" << m->start << ':' << m->end << ':' << m->type << "] '"
        << cleanMatch(resultPair.first, *m)
        << "'" << endl;

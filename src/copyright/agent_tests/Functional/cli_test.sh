@@ -106,3 +106,21 @@ testUserRegexesNameAndGroup2()
 
   rm "$tmpfile"
 }
+
+testDeactivatedMatchesNotPrinted()
+{
+  tmpfile=$(mktemp)
+  assertTrue $?
+  # The first line is deactivated by a cleanup rule, the second is a real copyright
+  printf 'copyright file = debian/copyright\n// Copyright (c) 2020 Real Person\n' > "$tmpfile"
+
+  out=$( _runcopyright "$tmpfile" )
+  expected=$(printf "\t[37:67:statement] 'Copyright (c) 2020 Real Person'")
+  assertEquals "$expected" "$out"
+
+  out=$( _runcopyright -J "$tmpfile" )
+  assertFalse "deactivated match in JSON output" "echo '$out' | grep -q 'debian/copyright'"
+  assertTrue "real match missing from JSON output" "echo '$out' | grep -q 'Real Person'"
+
+  rm "$tmpfile"
+}
