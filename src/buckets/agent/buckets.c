@@ -69,6 +69,125 @@ char BuildVersion[]="buckets build version: NULL.\n";
 #endif
 
 /****************************************************/
+
+/**
+ * \brief Free a bucket definition array and all nested allocations.
+ *
+ * \param bucketDefArray Null-terminated array of bucket definitions
+ */
+static void freeBuckets(pbucketdef_t bucketDefArray)
+{
+  pbucketdef_t tmp;
+  int **pp;
+  regex_file_t *row;
+
+  if (!bucketDefArray)
+  {
+    return;
+  }
+
+  for (tmp = bucketDefArray; tmp->bucket_pk; tmp++)
+  {
+    free(tmp->bucket_name);
+    free(tmp->dataFilename);
+    if (tmp->bucket_type == 3 && tmp->regex)
+    {
+      regfree(&tmp->compRegex);
+    }
+    free(tmp->regex);
+    free(tmp->match_only);
+
+    if (tmp->match_every)
+    {
+      for (pp = tmp->match_every; *pp; pp++)
+      {
+        free(*pp);
+      }
+      free(tmp->match_every);
+    }
+
+    if (tmp->regex_row)
+    {
+      for (row = tmp->regex_row; row->ftype1; row++)
+      {
+        if (row->regex1)
+        {
+          regfree(&row->compRegex1);
+          free(row->regex1);
+        }
+        if (row->regex2)
+        {
+          regfree(&row->compRegex2);
+          free(row->regex2);
+        }
+      }
+      free(tmp->regex_row);
+    }
+  }
+
+  free(bucketDefArray);
+}
+
+/**
+ * \brief Free per-iteration uploadtree allocations and reset pointers.
+ *
+ * \param puploadtree          Uploadtree record for current iteration
+ * \param puploadtreeTablename Pointer to allocated uploadtree table name
+ * \param bucketDefArray       Current bucket definitions (pointers cleared)
+ */
+static void freeIteration(puploadtree_t puploadtree, char **puploadtreeTablename,
+                          pbucketdef_t bucketDefArray)
+{
+  pbucketdef_t tmp;
+
+  if (bucketDefArray)
+  {
+    for (tmp = bucketDefArray; tmp->bucket_pk; tmp++)
+    {
+      tmp->uploadtree_tablename = NULL;
+    }
+  }
+  if (puploadtree)
+  {
+    free(puploadtree->ufile_name);
+    puploadtree->ufile_name = NULL;
+  }
+  if (puploadtreeTablename)
+  {
+    g_free(*puploadtreeTablename);
+    *puploadtreeTablename = NULL;
+  }
+}
+
+/**
+ * \brief Release resources and disconnect from DB and scheduler before exiting.
+ *
+ * \param pgConn              PostgreSQL connection
+ * \param pcroot              License reference cache root
+ * \param bucketDefArray      Allocated bucket definitions
+ * \param ufileName           Allocated uploadtree file name
+ * \param uploadtreeTablename Allocated uploadtree table name
+ * \param exitCode            Process exit code
+ */
+static void cleanupAndExit(PGconn *pgConn, cacheroot_t *pcroot,
+                           pbucketdef_t bucketDefArray, char *ufileName,
+                           char *uploadtreeTablename, int exitCode)
+{
+  free(ufileName);
+  g_free(uploadtreeTablename);
+  freeBuckets(bucketDefArray);
+  if (pcroot && pcroot->nodes)
+  {
+    lrcache_free(pcroot);
+  }
+  if (pgConn)
+  {
+    PQfinish(pgConn);
+  }
+  fo_scheduler_disconnect(exitCode);
+  exit(exitCode);
+}
+
 int main(int argc, char **argv)
 {
   char *agentDesc = "Bucket agent";
@@ -90,10 +209,10 @@ int main(int argc, char **argv)
   int rv;
   int hasPrules;
   int user_pk = 0;
-  char *bucketpool_name;
-  char *COMMIT_HASH;
-  char *VERSION;
-  char *uploadtree_tablename;
+  char *bucketpool_name = NULL;
+  char *COMMIT_HASH = NULL;
+  char *VERSION = NULL;
+  char *uploadtree_tablename = NULL;
   char agent_rev[myBUFSIZ];
   int rerun = 0;
 
@@ -103,7 +222,8 @@ int main(int argc, char **argv)
   pbucketdef_t tmpbucketDefArray = 0;
   cacheroot_t  cacheroot;
   uploadtree_t  uploadtree;
-  uploadtree.upload_fk = 0;
+  memset(&cacheroot, 0, sizeof(cacheroot));
+  memset(&uploadtree, 0, sizeof(uploadtree));
 
   /* connect to the scheduler */
   fo_scheduler_connect(&argc, argv, &pgConn);
@@ -115,8 +235,8 @@ int main(int argc, char **argv)
     switch (cmdopt)
     {
       case 'i': /* "Initialize" */
-            PQfinish(pgConn);
-            exit(0);
+            cleanupAndExit(pgConn, NULL, NULL, NULL, NULL, 0);
+            break;
       case 'n': /* bucketpool_name  */
             ReadFromStdin = 0;
             bucketpool_name = optarg;
@@ -173,12 +293,12 @@ int main(int argc, char **argv)
             break;
       case 'V': /* print version info */
             printf("%s", BuildVersion);
-            PQfinish(pgConn);
-            exit(0);
+            cleanupAndExit(pgConn, NULL, NULL, NULL, NULL, 0);
+            break;
       default:
             Usage(argv[0]);
-            PQfinish(pgConn);
-            exit(-1);
+            cleanupAndExit(pgConn, NULL, NULL, NULL, NULL, -1);
+            break;
     }
   }
   debug = verbose;
@@ -188,13 +308,13 @@ int main(int argc, char **argv)
   {
     printf("FATAL: You must specify an active bucketpool.\n");
     Usage(argv[0]);
-    exit(-1);
+    cleanupAndExit(pgConn, NULL, NULL, NULL, NULL, -1);
   }
   if (!head_uploadtree_pk && !ReadFromStdin)
   {
     printf("FATAL: You must specify a valid uploadtree_pk or upload_pk.\n");
     Usage(argv[0]);
-    exit(-1);
+    cleanupAndExit(pgConn, NULL, NULL, NULL, NULL, -1);
   }
 
   /* get agent pk
@@ -202,7 +322,9 @@ int main(int argc, char **argv)
    */
   COMMIT_HASH = fo_sysconfig("buckets", "COMMIT_HASH");
   VERSION = fo_sysconfig("buckets", "VERSION");
-  snprintf(agent_rev, sizeof(agent_rev), "%s.%s", VERSION, COMMIT_HASH);
+  snprintf(agent_rev, sizeof(agent_rev), "%s.%s",
+           VERSION ? VERSION : "",
+           COMMIT_HASH ? COMMIT_HASH : "");
   agent_pk = fo_GetAgentKey(pgConn, basename(argv[0]), uploadtree.upload_fk, agent_rev, agentDesc);
 
   /*** Initialize the license_ref table cache ***/
@@ -211,17 +333,19 @@ int main(int argc, char **argv)
    */
   cacheroot.maxnodes = 2<<11;
   cacheroot.nodes = calloc(cacheroot.maxnodes, sizeof(cachenode_t));
-  if (!lrcache_init(pgConn, &cacheroot))
+  if (!cacheroot.nodes || !lrcache_init(pgConn, &cacheroot))
   {
     printf("FATAL: Bucket agent could not allocate license_ref table cache.\n");
-    exit(1);
+    cleanupAndExit(pgConn, &cacheroot, NULL, NULL, NULL, 1);
   }
 
 
   /* main processing loop */
   while(++readnum)
   {
-    uploadtree.upload_fk = 0;
+    memset(&uploadtree, 0, sizeof(uploadtree));
+    uploadtree_tablename = NULL;
+    ars_pk = 0;
     if (ReadFromStdin)
     {
       bucketpool_pk = 0;
@@ -257,7 +381,11 @@ int main(int argc, char **argv)
       snprintf(sqlbuf, sizeof(sqlbuf), "select uploadtree_pk, pfile_fk, ufile_name, ufile_mode,lft,rgt from uploadtree \
              where upload_fk='%d' and parent is null limit 1", uploadtree.upload_fk);
       topresult = PQexec(pgConn, sqlbuf);
-      if (fo_checkPQresult(pgConn, topresult, sqlbuf, agentDesc, __LINE__)) return -1;
+      if (fo_checkPQresult(pgConn, topresult, sqlbuf, agentDesc, __LINE__))
+      {
+        cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                       uploadtree.ufile_name, uploadtree_tablename, -1);
+      }
       if (PQntuples(topresult) == 0)
       {
         printf("ERROR: %s.%s missing upload_pk %d.\nsql: %s",
@@ -267,7 +395,6 @@ int main(int argc, char **argv)
       }
       head_uploadtree_pk = atol(PQgetvalue(topresult, 0, 0));
       uploadtree.uploadtree_pk = head_uploadtree_pk;
-      uploadtree.upload_fk = uploadtree.upload_fk;
       uploadtree.pfile_fk = atol(PQgetvalue(topresult, 0, 1));
       uploadtree.ufile_name = strdup(PQgetvalue(topresult, 0, 2));
       uploadtree.ufile_mode = atoi(PQgetvalue(topresult, 0, 3));
@@ -287,8 +414,8 @@ int main(int argc, char **argv)
       topresult = PQexec(pgConn, sqlbuf);
       if (fo_checkPQresult(pgConn, topresult, sqlbuf, agentDesc, __LINE__))
       {
-        free(uploadtree.ufile_name);
-        return -1;
+        cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                       uploadtree.ufile_name, uploadtree_tablename, -1);
       }
       if (PQntuples(topresult) == 0)
       {
@@ -315,6 +442,7 @@ int main(int argc, char **argv)
     {
       printf("WARNING: Bucket agent called on treeitem (%d), but the latest nomos agent hasn't created any license data for this tree.\n",
             head_uploadtree_pk);
+      freeIteration(&uploadtree, &uploadtree_tablename, bucketDefArray);
       continue;
     }
 
@@ -332,20 +460,24 @@ int main(int argc, char **argv)
         if (1 == rerun) break;
         printf("LOG: Duplicate request for bucket agent to process upload_pk: %d, uploadtree_pk: %d, bucketpool_pk: %d, bucket agent_pk: %d, nomos agent_pk: %d, pfile_pk: %d ignored.\n",
              uploadtree.upload_fk, head_uploadtree_pk, bucketpool_pk, agent_pk, nomos_agent_pk, uploadtree.pfile_fk);
+        freeIteration(&uploadtree, &uploadtree_tablename, bucketDefArray);
         continue;
       case -1: /* SQL error, UploadProcessed() wrote error message */
+        freeIteration(&uploadtree, &uploadtree_tablename, bucketDefArray);
         continue;
       case 0:  /* upload has not been processed */
         break;
     }
 
     /*** Initialize the Bucket Definition List bucketDefArray  ***/
+    freeBuckets(bucketDefArray);
     bucketDefArray = initBuckets(pgConn, bucketpool_pk, &cacheroot);
     if (bucketDefArray == 0)
     {
       printf("FATAL: %s.%d Bucket definition for pool %d could not be initialized.\n",
              __FILE__, __LINE__, bucketpool_pk);
-      exit(-2);
+      cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                     uploadtree.ufile_name, uploadtree_tablename, -2);
     }
     bucketDefArray->nomos_agent_pk = nomos_agent_pk;
     bucketDefArray->bucket_agent_pk = agent_pk;
@@ -355,7 +487,8 @@ int main(int argc, char **argv)
     if (!(uploadtree_tablename))
     {
       LOG_FATAL("buckets passed invalid upload, upload_pk = %d", uploadtree.upload_fk);
-      return(-110);
+      cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                     uploadtree.ufile_name, uploadtree_tablename, -110);
     }
 
     /* set uploadtree_tablename in all the bucket definition structs */
@@ -378,22 +511,34 @@ int main(int argc, char **argv)
     /*** Initialize DEB_SOURCE and DEB_BINARY  ***/
     snprintf(sqlbuf, sizeof(sqlbuf), "select mimetype_pk from mimetype where mimetype_name='application/x-debian-package'");
     result = PQexec(pgConn, sqlbuf);
-    if (fo_checkPQresult(pgConn, result, sqlbuf, __FILE__, __LINE__)) return -1;
+    if (fo_checkPQresult(pgConn, result, sqlbuf, __FILE__, __LINE__))
+    {
+      cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                     uploadtree.ufile_name, uploadtree_tablename, -1);
+    }
     if (PQntuples(result) == 0)
     {
       printf("FATAL: (%s.%d) Missing application/x-debian-package mimetype.\n",__FILE__,__LINE__);
-      return -1;
+      PQclear(result);
+      cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                     uploadtree.ufile_name, uploadtree_tablename, -1);
     }
     DEB_BINARY = atoi(PQgetvalue(result, 0, 0));
     PQclear(result);
 
     snprintf(sqlbuf, sizeof(sqlbuf), "select mimetype_pk from mimetype where mimetype_name='application/x-debian-source'");
     result = PQexec(pgConn, sqlbuf);
-    if (fo_checkPQresult(pgConn, result, sqlbuf, __FILE__, __LINE__)) return -1;
+    if (fo_checkPQresult(pgConn, result, sqlbuf, __FILE__, __LINE__))
+    {
+      cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                     uploadtree.ufile_name, uploadtree_tablename, -1);
+    }
     if (PQntuples(result) == 0)
     {
       printf("FATAL: (%s.%d) Missing application/x-debian-source mimetype.\n",__FILE__,__LINE__);
-      return -1;
+      PQclear(result);
+      cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                     uploadtree.ufile_name, uploadtree_tablename, -1);
     }
     DEB_SOURCE = atoi(PQgetvalue(result, 0, 0));
     PQclear(result);
@@ -408,7 +553,11 @@ int main(int argc, char **argv)
         printf("%s(%d): %s\n", __FILE__, __LINE__, sqlbuf);
 
       result = PQexec(pgConn, sqlbuf);
-      if (fo_checkPQcommand(pgConn, result, sqlbuf, __FILE__ ,__LINE__)) return -1;
+      if (fo_checkPQcommand(pgConn, result, sqlbuf, __FILE__ ,__LINE__))
+      {
+        cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                       uploadtree.ufile_name, uploadtree_tablename, -1);
+      }
       PQclear(result);
 
       /* retrieve the ars_pk of the newly inserted record */
@@ -417,11 +566,17 @@ int main(int argc, char **argv)
           order by ars_starttime desc limit 1",
           agent_pk, uploadtree.upload_fk, "false", nomos_agent_pk, bucketpool_pk);
       result = PQexec(pgConn, sqlbuf);
-      if (fo_checkPQresult(pgConn, result, sqlbuf, __FILE__, __LINE__)) return -1;
+      if (fo_checkPQresult(pgConn, result, sqlbuf, __FILE__, __LINE__))
+      {
+        cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                       uploadtree.ufile_name, uploadtree_tablename, -1);
+      }
       if (PQntuples(result) == 0)
       {
         printf("FATAL: (%s.%d) Missing bucket_ars record.\n%s\n",__FILE__,__LINE__,sqlbuf);
-        return -1;
+        PQclear(result);
+        cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                       uploadtree.ufile_name, uploadtree_tablename, -1);
       }
       ars_pk = atol(PQgetvalue(result, 0, 0));
       PQclear(result);
@@ -460,13 +615,19 @@ int main(int argc, char **argv)
         printf("%s(%d): %s\n", __FILE__, __LINE__, sqlbuf);
 
       result = PQexec(pgConn, sqlbuf);
-      if (fo_checkPQcommand(pgConn, result, sqlbuf, __FILE__ ,__LINE__)) return -1;
+      if (fo_checkPQcommand(pgConn, result, sqlbuf, __FILE__ ,__LINE__))
+      {
+        cleanupAndExit(pgConn, &cacheroot, bucketDefArray,
+                       uploadtree.ufile_name, uploadtree_tablename, -1);
+      }
       PQclear(result);
     }
+
+    freeIteration(&uploadtree, &uploadtree_tablename, bucketDefArray);
   }  /* end of main processing loop */
 
   lrcache_free(&cacheroot);
-  free(bucketDefArray);
+  freeBuckets(bucketDefArray);
 
   PQfinish(pgConn);
   fo_scheduler_disconnect(0);
