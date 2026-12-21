@@ -51,7 +51,7 @@ int database_setUpFunc() {
   }
 
   if (!fo_dbManager_tableExists(dbManager, "license_ref")) {
-    doOrReturnError("CREATE TABLE license_ref(rf_pk int, rf_shortname text, rf_text text, rf_active bool, rf_detector_type int)",);
+    doOrReturnError("CREATE TABLE license_ref(rf_pk int, rf_shortname text, rf_text text, rf_active bool, rf_detector_type int, rf_spdx_id text)",);
   }
 
   doOrReturnError("INSERT INTO license_ref(rf_pk, rf_shortname, rf_text, rf_active ,rf_detector_type) "

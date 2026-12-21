@@ -56,6 +56,18 @@ typedef struct {
   long refId;
   gchar* shortname;
   GArray* tokens;
+  float* weights;     /* per token: rarer across the licence texts weighs more */
+  double weightTotal;
+  unsigned char listed; /* the licence is in the SPDX licence list */
+  unsigned char laterVersions; /* its id grants later versions */
+  uint32_t* words;    /* the hashes of its tokens, sorted, each once */
+  guint wordCount;
+  uint32_t* holders;  /* the hashes of its copyright notices' words, sorted */
+  guint holderCount;
+  unsigned char templated; /* its notice names the holder with a placeholder */
+  unsigned char holderSpecific; /* its holder is part of what the licence is */
+  uint32_t* bare;     /* per token: its hash without the punctuation around it */
+  unsigned int termsEnd; /* where its optional appendix starts, or 0 */
 } License;
 
 typedef struct {

@@ -14,6 +14,11 @@ typedef struct {
   long refId;
   size_t shortnameLen;
   guint tokensLen;
+  unsigned char listed;
+  unsigned char laterVersions;
+  guint holderCount;
+  unsigned char templated;
+  unsigned char holderSpecific;
 } SerializingMeta;
 
 int serializeToFile(Licenses* licenses, char* filename);
@@ -22,6 +27,7 @@ int serializeGArray(GArray* licenses, FILE* fp);
 int serializeOne(License* license, FILE* fp);
 int serializeOneMeta(License* license, FILE* fp);
 int serializeOneShortname(License* license, FILE* fp);
+int serializeOneWords(License* license, FILE* fp);
 int serializeOneTokens(GArray* tokens, FILE* fp);
 
 Licenses* deserializeFromFile(char* filename, unsigned minAdjacentMatches, unsigned maxLeadingDiff);
