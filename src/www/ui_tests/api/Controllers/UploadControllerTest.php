@@ -2136,4 +2136,336 @@ class UploadControllerTest extends \PHPUnit\Framework\TestCase
     $this->uploadController->uploadDownload(null, new ResponseHelper(),
       ['id' => $uploadId]);
   }
+
+  /**
+   * @test
+   * -# Test for UploadController::getUploadObligations()
+   * -# Check aggregation across main, concluded and scanned licenses with
+   *    deduplication of obligations and licenses
+   * @runInSeparateProcess
+   * @preserveGlobalState disabled
+   */
+  public function testGetUploadObligations()
+  {
+    $uploadId = 3;
+    $this->uploadDao->shouldReceive('isAccessible')
+      ->withArgs([$uploadId, $this->groupId])->andReturn(true);
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["upload", "upload_pk", $uploadId])->andReturn(true);
+    $this->uploadDao->shouldReceive('getUploadtreeTableName')
+      ->withArgs([$uploadId])->andReturn("uploadtree");
+    $itemTreeBounds = $this->getUploadBounds($uploadId);
+    $this->uploadDao->shouldReceive('getParentItemBounds')
+      ->withAnyArgs()->andReturn($itemTreeBounds);
+
+    $scanJobProxy = M::mock('overload:Fossology\Lib\Proxy\ScanJobProxy');
+    $scanJobProxy->shouldReceive('createAgentStatus')
+      ->withAnyArgs()->andReturn([]);
+    $scanJobProxy->shouldReceive('getLatestSuccessfulAgentIds')->andReturn([2]);
+
+    $this->clearingDao->shouldReceive('getMainLicenseIds')
+      ->withArgs([$uploadId, $this->groupId])->andReturn([1 => 1]);
+    $this->clearingDao->shouldReceive('getClearedLicenseIdAndMultiplicities')
+      ->withAnyArgs()->andReturn([
+        'MIT' => ['rf_pk' => 1, 'count' => 1, 'spdx_id' => 'MIT'],
+        'Apache-2.0' => ['rf_pk' => 2, 'count' => 2, 'spdx_id' => 'Apache-2.0'],
+        LicenseDao::NO_LICENSE_FOUND => ['rf_pk' => null, 'count' => 1,
+          'spdx_id' => LicenseDao::NO_LICENSE_FOUND],
+      ]);
+    $this->licenseDao->shouldReceive('getLicenseHistogram')
+      ->withArgs([$itemTreeBounds, [2]])->andReturn([
+        'Apache-2.0' => ['rf_pk' => 2, 'count' => 3, 'unique' => 2,
+          'spdx_id' => 'Apache-2.0'],
+        'GPL-2.0-only' => ['rf_pk' => 3, 'count' => 4, 'unique' => 1,
+          'spdx_id' => null],
+        LicenseDao::NO_LICENSE_FOUND => ['rf_pk' => 0, 'count' => 5,
+          'unique' => 5, 'spdx_id' => LicenseDao::NO_LICENSE_FOUND],
+      ]);
+
+    $normalObligations = [
+      ['ob_pk' => 10, 'ob_topic' => 'Preserve notices',
+        'ob_type' => 'Obligation', 'ob_text' => 'Keep all notices.',
+        'ob_classification' => 'green', 'ob_comment' => 'Important',
+        'rf_fk' => 1, 'rf_shortname' => 'MIT', 'rf_spdx_id' => 'MIT'],
+      ['ob_pk' => 10, 'ob_topic' => 'Preserve notices',
+        'ob_type' => 'Obligation', 'ob_text' => 'Keep all notices.',
+        'ob_classification' => 'green', 'ob_comment' => 'Important',
+        'rf_fk' => 2, 'rf_shortname' => 'Apache-2.0',
+        'rf_spdx_id' => 'Apache-2.0'],
+      ['ob_pk' => 12, 'ob_topic' => 'Provide source',
+        'ob_type' => 'Obligation', 'ob_text' => 'Provide source code.',
+        'ob_classification' => 'yellow', 'ob_comment' => null,
+        'rf_fk' => 3, 'rf_shortname' => 'GPL-2.0-only',
+        'rf_spdx_id' => null],
+      ['ob_pk' => 11, 'ob_topic' => 'Unrelated',
+        'ob_type' => 'Obligation', 'ob_text' => 'Should be ignored.',
+        'ob_classification' => 'white', 'ob_comment' => null,
+        'rf_fk' => 99, 'rf_shortname' => 'Other', 'rf_spdx_id' => 'Other'],
+    ];
+    $candidateObligations = [
+      ['ob_pk' => 10, 'ob_topic' => 'Preserve notices',
+        'ob_type' => 'Obligation', 'ob_text' => 'Keep all notices.',
+        'ob_classification' => 'green', 'ob_comment' => 'Important',
+        'rf_fk' => 1, 'rf_shortname' => 'MIT', 'rf_spdx_id' => 'MIT'],
+      ['ob_pk' => 13, 'ob_topic' => 'State changes',
+        'ob_type' => 'Obligation', 'ob_text' => 'Document changes.',
+        'ob_classification' => 'white', 'ob_comment' => null,
+        'rf_fk' => 2, 'rf_shortname' => 'Apache-2.0',
+        'rf_spdx_id' => 'Apache-2.0'],
+    ];
+    $this->licenseDao->shouldReceive('getLicenseObligations')
+      ->withArgs([[1, 2, 3]])->once()->andReturn($normalObligations);
+    $this->licenseDao->shouldReceive('getLicenseObligations')
+      ->withArgs([[1, 2, 3], true])->once()->andReturn($candidateObligations);
+
+    $request = new Request("GET", new Uri("HTTP", "localhost"),
+      new Headers(), [], [], $this->streamFactory->createStream());
+    $actualResponse = $this->uploadController->getUploadObligations(
+      $request, new ResponseHelper(), ["id" => $uploadId]);
+
+    $expected = [
+      [
+        'id' => 10,
+        'topic' => 'Preserve notices',
+        'type' => 'Obligation',
+        'text' => 'Keep all notices.',
+        'classification' => 'green',
+        'comment' => 'Important',
+        'licenses' => [
+          ['id' => 2, 'shortName' => 'Apache-2.0',
+            'spdxId' => 'Apache-2.0', 'sources' => ['concluded', 'scanned']],
+          ['id' => 1, 'shortName' => 'MIT', 'spdxId' => 'MIT',
+            'sources' => ['main', 'concluded']],
+        ],
+      ],
+      [
+        'id' => 12,
+        'topic' => 'Provide source',
+        'type' => 'Obligation',
+        'text' => 'Provide source code.',
+        'classification' => 'yellow',
+        'comment' => '',
+        'licenses' => [
+          ['id' => 3, 'shortName' => 'GPL-2.0-only',
+            'spdxId' => 'LicenseRef-fossology-GPL-2.0-only',
+            'sources' => ['scanned']],
+        ],
+      ],
+      [
+        'id' => 13,
+        'topic' => 'State changes',
+        'type' => 'Obligation',
+        'text' => 'Document changes.',
+        'classification' => 'white',
+        'comment' => '',
+        'licenses' => [
+          ['id' => 2, 'shortName' => 'Apache-2.0',
+            'spdxId' => 'Apache-2.0', 'sources' => ['concluded', 'scanned']],
+        ],
+      ],
+    ];
+    $this->assertEquals(200, $actualResponse->getStatusCode());
+    $this->assertEquals($expected, $this->getResponseJson($actualResponse));
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::getUploadObligations() with agentId filter
+   * -# Check only the selected agent's scanner findings are used
+   * @runInSeparateProcess
+   * @preserveGlobalState disabled
+   */
+  public function testGetUploadObligationsWithAgentFilter()
+  {
+    $uploadId = 3;
+    $this->uploadDao->shouldReceive('isAccessible')
+      ->withArgs([$uploadId, $this->groupId])->andReturn(true);
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["upload", "upload_pk", $uploadId])->andReturn(true);
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["agent", "agent_pk", 7])->andReturn(true);
+    $this->uploadDao->shouldReceive('getUploadtreeTableName')
+      ->withArgs([$uploadId])->andReturn("uploadtree");
+    $itemTreeBounds = $this->getUploadBounds($uploadId);
+    $this->uploadDao->shouldReceive('getParentItemBounds')
+      ->withAnyArgs()->andReturn($itemTreeBounds);
+
+    $scanJobProxy = M::mock('overload:Fossology\Lib\Proxy\ScanJobProxy');
+    $scanJobProxy->shouldReceive('createAgentStatus')
+      ->withAnyArgs()->andReturn([]);
+    $scanJobProxy->shouldNotReceive('getLatestSuccessfulAgentIds');
+
+    $this->clearingDao->shouldReceive('getMainLicenseIds')
+      ->withArgs([$uploadId, $this->groupId])->andReturn([]);
+    $this->clearingDao->shouldReceive('getClearedLicenseIdAndMultiplicities')
+      ->withAnyArgs()->andReturn([]);
+    $this->licenseDao->shouldReceive('getLicenseHistogram')
+      ->withArgs([$itemTreeBounds, 7])->once()->andReturn([
+        'GPL-2.0-only' => ['rf_pk' => 3, 'count' => 1, 'unique' => 1,
+          'spdx_id' => 'GPL-2.0-only'],
+      ]);
+    $obligation = ['ob_pk' => 12, 'ob_topic' => 'Provide source',
+      'ob_type' => 'Obligation', 'ob_text' => 'Provide source code.',
+      'ob_classification' => 'yellow', 'ob_comment' => null,
+      'rf_fk' => 3, 'rf_shortname' => 'GPL-2.0-only',
+      'rf_spdx_id' => 'GPL-2.0-only'];
+    $this->licenseDao->shouldReceive('getLicenseObligations')
+      ->withArgs([[3]])->once()->andReturn([$obligation]);
+    $this->licenseDao->shouldReceive('getLicenseObligations')
+      ->withArgs([[3], true])->once()->andReturn([]);
+
+    $request = (new Request("GET", new Uri("HTTP", "localhost"),
+      new Headers(), [], [], $this->streamFactory->createStream()))
+      ->withQueryParams(['agentId' => '7']);
+    $actualResponse = $this->uploadController->getUploadObligations(
+      $request, new ResponseHelper(), ["id" => $uploadId]);
+
+    $expected = [[
+      'id' => 12,
+      'topic' => 'Provide source',
+      'type' => 'Obligation',
+      'text' => 'Provide source code.',
+      'classification' => 'yellow',
+      'comment' => '',
+      'licenses' => [
+        ['id' => 3, 'shortName' => 'GPL-2.0-only',
+          'spdxId' => 'GPL-2.0-only', 'sources' => ['scanned']],
+      ],
+    ]];
+    $this->assertEquals(200, $actualResponse->getStatusCode());
+    $this->assertEquals($expected, $this->getResponseJson($actualResponse));
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::getUploadObligations() when upload tree is
+   *    not available yet
+   * -# Check main license obligations are still returned
+   */
+  public function testGetUploadObligationsMainLicenseWithoutTree()
+  {
+    $uploadId = 3;
+    $this->uploadDao->shouldReceive('isAccessible')
+      ->withArgs([$uploadId, $this->groupId])->andReturn(true);
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["upload", "upload_pk", $uploadId])->andReturn(true);
+    $this->uploadDao->shouldReceive('getUploadtreeTableName')
+      ->withArgs([$uploadId])->andReturn("uploadtree");
+    $this->uploadDao->shouldReceive('getParentItemBounds')
+      ->withAnyArgs()->andReturn(false);
+    $this->clearingDao->shouldReceive('getMainLicenseIds')
+      ->withArgs([$uploadId, $this->groupId])->andReturn([1 => 1]);
+    $this->licenseDao->shouldReceive('getLicenseObligations')
+      ->withArgs([[1]])->once()->andReturn([[
+        'ob_pk' => 10, 'ob_topic' => 'Preserve notices',
+        'ob_type' => 'Obligation', 'ob_text' => 'Keep all notices.',
+        'ob_classification' => 'green', 'ob_comment' => null,
+        'rf_fk' => 1, 'rf_shortname' => 'MIT', 'rf_spdx_id' => 'MIT',
+      ]]);
+    $this->licenseDao->shouldReceive('getLicenseObligations')
+      ->withArgs([[1], true])->once()->andReturn([]);
+
+    $request = new Request("GET", new Uri("HTTP", "localhost"),
+      new Headers(), [], [], $this->streamFactory->createStream());
+    $actualResponse = $this->uploadController->getUploadObligations(
+      $request, new ResponseHelper(), ["id" => $uploadId]);
+
+    $expected = [[
+      'id' => 10,
+      'topic' => 'Preserve notices',
+      'type' => 'Obligation',
+      'text' => 'Keep all notices.',
+      'classification' => 'green',
+      'comment' => '',
+      'licenses' => [
+        ['id' => 1, 'shortName' => 'MIT', 'spdxId' => 'MIT',
+          'sources' => ['main']],
+      ],
+    ]];
+    $this->assertEquals(200, $actualResponse->getStatusCode());
+    $this->assertEquals($expected, $this->getResponseJson($actualResponse));
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::getUploadObligations() without licenses
+   * -# Check an empty list is returned
+   */
+  public function testGetUploadObligationsEmpty()
+  {
+    $uploadId = 3;
+    $this->uploadDao->shouldReceive('isAccessible')
+      ->withArgs([$uploadId, $this->groupId])->andReturn(true);
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["upload", "upload_pk", $uploadId])->andReturn(true);
+    $this->uploadDao->shouldReceive('getUploadtreeTableName')
+      ->withArgs([$uploadId])->andReturn("uploadtree");
+    $this->uploadDao->shouldReceive('getParentItemBounds')
+      ->withAnyArgs()->andReturn(false);
+    $this->clearingDao->shouldReceive('getMainLicenseIds')
+      ->withArgs([$uploadId, $this->groupId])->andReturn([]);
+    $this->licenseDao->shouldNotReceive('getLicenseObligations');
+
+    $request = new Request("GET", new Uri("HTTP", "localhost"),
+      new Headers(), [], [], $this->streamFactory->createStream());
+    $actualResponse = $this->uploadController->getUploadObligations(
+      $request, new ResponseHelper(), ["id" => $uploadId]);
+
+    $this->assertEquals(200, $actualResponse->getStatusCode());
+    $this->assertSame([], $this->getResponseJson($actualResponse));
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::getUploadObligations() on missing upload
+   * -# Check HttpNotFoundException is thrown
+   */
+  public function testGetUploadObligationsUploadNotFound()
+  {
+    $uploadId = 3;
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["upload", "upload_pk", $uploadId])->andReturn(false);
+    $this->expectException(HttpNotFoundException::class);
+    $this->uploadController->getUploadObligations(null, new ResponseHelper(),
+      ["id" => $uploadId]);
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::getUploadObligations() on inaccessible upload
+   * -# Check HttpForbiddenException is thrown
+   */
+  public function testGetUploadObligationsForbidden()
+  {
+    $uploadId = 3;
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["upload", "upload_pk", $uploadId])->andReturn(true);
+    $this->uploadDao->shouldReceive('isAccessible')
+      ->withArgs([$uploadId, $this->groupId])->andReturn(false);
+    $this->expectException(HttpForbiddenException::class);
+    $this->uploadController->getUploadObligations(null, new ResponseHelper(),
+      ["id" => $uploadId]);
+  }
+
+  /**
+   * @test
+   * -# Test for UploadController::getUploadObligations() with invalid agentId
+   * -# Check HttpNotFoundException is thrown
+   */
+  public function testGetUploadObligationsInvalidAgent()
+  {
+    $uploadId = 3;
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["upload", "upload_pk", $uploadId])->andReturn(true);
+    $this->uploadDao->shouldReceive('isAccessible')
+      ->withArgs([$uploadId, $this->groupId])->andReturn(true);
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["agent", "agent_pk", 99])->andReturn(false);
+    $request = (new Request("GET", new Uri("HTTP", "localhost"),
+      new Headers(), [], [], $this->streamFactory->createStream()))
+      ->withQueryParams(['agentId' => '99']);
+    $this->expectException(HttpNotFoundException::class);
+    $this->uploadController->getUploadObligations($request,
+      new ResponseHelper(), ["id" => $uploadId]);
+  }
 }
