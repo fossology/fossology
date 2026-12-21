@@ -10326,7 +10326,7 @@ k
 #
 %ENTRY% _PHR_BSD_4_CLAUSE_1
 %KEY% "licen[cs]"
-%STR% "license =FEW= BSD.4-Clause"
+%STR% "license =FEW= BSD.4-Clause=SPDXEND="
 #
 %ENTRY% _PHR_BSD_3_CLAUSE_1
 %KEY% "licen[cs]"
@@ -10338,7 +10338,7 @@ k
 #
 %ENTRY% _PHR_BSD_3_CLAUSE_3
 %KEY% "licen[cs]"
-%STR% "license =FEW= BSD.3-Clause"
+%STR% "license =FEW= BSD.3-Clause=SPDXEND="
 #
 %ENTRY% _PHR_BSD_3_CLAUSE_4
 %KEY% "licen[cs]"
@@ -10346,7 +10346,7 @@ k
 #
 %ENTRY% _PHR_BSD_2_CLAUSE_1
 %KEY% "licen[cs]"
-%STR% "licen[cs]e =FEW= BSD.2-Clause"
+%STR% "licen[cs]e =FEW= BSD.2-Clause=SPDXEND="
 #
 %ENTRY% _PHR_BSD_2_CLAUSE_2
 %KEY% "licen[cs]"
@@ -10672,7 +10672,7 @@ k
 #
 %ENTRY% _PHR_ISC_2
 %KEY% "licen[cs]"
-%STR% "license =FEW= \<isc\>"
+%STR% "license =FEW= \<isc\>=SPDXEND="
 #
 %ENTRY% _PHR_IJG_1
 %KEY% =NULL=
@@ -11175,7 +11175,7 @@ k
 #
 %ENTRY% _PHR_X11_2
 %KEY% "licen[cs]"
-%STR% "spdx.license =FEW= X11"
+%STR% "spdx.license =FEW= X11=SPDXEND="
 #
 #####
 # SPDX references are defined separately
@@ -11264,7 +11264,7 @@ k
 
 %ENTRY% _SPDX_AML
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(\<AML\>|=SPDXOP=\<AML\>)"
+%STR% "=SPDXID=(\<AML|=SPDXOP=\<AML)=SPDXEND="
 
 %ENTRY% _SPDX_AMPAS
 %KEY% "licen[cs]e"
@@ -11272,7 +11272,7 @@ k
 
 %ENTRY% _SPDX_ANTLR_PD
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(ANTLR-PD|=SPDXOP=ANTLR-PD)"
+%STR% "=SPDXID=(ANTLR-PD|=SPDXOP=ANTLR-PD)=SPDXEND="
 
 %ENTRY% _SPDX_Apache
 %KEY% "licen[cs]e"
@@ -11384,7 +11384,7 @@ k
 
 %ENTRY% _SPDX_BSD_2_Clause_1
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(BSD-2-Clause|=SPDXOP=BSD-2-Clause)"
+%STR% "=SPDXID=(BSD-2-Clause|=SPDXOP=BSD-2-Clause)=SPDXEND="
 
 %ENTRY% _SPDX_BSD_2_Clause_2
 %KEY% "licen[cs]e"
@@ -11408,7 +11408,7 @@ k
 
 %ENTRY% _SPDX_BSD_3_Clause
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(BSD-3-Clause|=SPDXOP=BSD-3-Clause)"
+%STR% "=SPDXID=(BSD-3-Clause|=SPDXOP=BSD-3-Clause)=SPDXEND="
 
 %ENTRY% _SPDX_BSD_3_Clause_Clear
 %KEY% "licen[cs]e"
@@ -11432,7 +11432,7 @@ k
 
 %ENTRY% _SPDX_BSD_4_Clause
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(BSD-4-Clause|=SPDXOP=BSD-4-Clause)"
+%STR% "=SPDXID=(BSD-4-Clause|=SPDXOP=BSD-4-Clause)=SPDXEND="
 
 %ENTRY% _SPDX_BSD_Protection
 %KEY% "licen[cs]e"
@@ -11440,7 +11440,7 @@ k
 
 %ENTRY% _SPDX_BSD_Source_Code
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(BSD-Source-Code|=SPDXOP=BSD-Source-Code)"
+%STR% "=SPDXID=(BSD-Source-Code|=SPDXOP=BSD-Source-Code)=SPDXEND="
 
 %ENTRY% _SPDX_BSD_3_Clause_Attribution
 %KEY% "licen[cs]e"
@@ -11468,7 +11468,7 @@ k
 
 %ENTRY% _SPDX_Caldera
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(Caldera|=SPDXOP=Caldera)"
+%STR% "=SPDXID=(Caldera|=SPDXOP=Caldera)=SPDXEND="
 
 %ENTRY% _SPDX_CATOSL_11
 %KEY% "licen[cs]e"
@@ -11488,11 +11488,11 @@ k
 
 %ENTRY% _SPDX_CC_BY_25
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(CC-BY-2\.?5|=SPDXOP=CC-BY-2\.?5)"
+%STR% "=SPDXID=(CC-BY-2\.?5|=SPDXOP=CC-BY-2\.?5)=SPDXEND="
 
 %ENTRY% _SPDX_CC_BY_30
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(CC-BY-3\.?0|=SPDXOP=CC-BY-3\.?0)"
+%STR% "=SPDXID=(CC-BY-3\.?0|=SPDXOP=CC-BY-3\.?0)=SPDXEND="
 
 %ENTRY% _SPDX_CC_BY_30_AT
 %KEY% "licen[cs]e"
@@ -11516,7 +11516,7 @@ k
 
 %ENTRY% _SPDX_CC_BY_ND_30
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(CC-BY-ND-3\.?0|=SPDXOP=CC-BY-ND-3\.?0)"
+%STR% "=SPDXID=(CC-BY-ND-3\.?0|=SPDXOP=CC-BY-ND-3\.?0)=SPDXEND="
 
 %ENTRY% _SPDX_CC_BY_ND_40
 %KEY% "licen[cs]e"
@@ -11536,7 +11536,7 @@ k
 
 %ENTRY% _SPDX_CC_BY_NC_30
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(CC-BY-NC-3\.?0|=SPDXOP=CC-BY-NC-3\.?0)"
+%STR% "=SPDXID=(CC-BY-NC-3\.?0|=SPDXOP=CC-BY-NC-3\.?0)=SPDXEND="
 
 %ENTRY% _SPDX_CC_BY_NC_40
 %KEY% "licen[cs]e"
@@ -11556,7 +11556,7 @@ k
 
 %ENTRY% _SPDX_CC_BY_NC_ND_30
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(CC-BY-NC-ND-3\.?0|=SPDXOP=CC-BY-NC-ND-3\.?0)"
+%STR% "=SPDXID=(CC-BY-NC-ND-3\.?0|=SPDXOP=CC-BY-NC-ND-3\.?0)=SPDXEND="
 
 %ENTRY% _SPDX_CC_BY_NC_ND_30_IGO
 %KEY% "licen[cs]e"
@@ -11572,7 +11572,7 @@ k
 
 %ENTRY% _SPDX_CC_BY_NC_SA_20
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(CC-BY-NC-SA-2\.?0|=SPDXOP=CC-BY-NC-SA-2\.?0)"
+%STR% "=SPDXID=(CC-BY-NC-SA-2\.?0|=SPDXOP=CC-BY-NC-SA-2\.?0)=SPDXEND="
 
 %ENTRY% _SPDX_CC_BY_NC_SA_25
 %KEY% "licen[cs]e"
@@ -11580,7 +11580,7 @@ k
 
 %ENTRY% _SPDX_CC_BY_NC_SA_30
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(CC-BY-NC-SA-3\.?0|=SPDXOP=CC-BY-NC-SA-3\.?0)"
+%STR% "=SPDXID=(CC-BY-NC-SA-3\.?0|=SPDXOP=CC-BY-NC-SA-3\.?0)=SPDXEND="
 
 %ENTRY% _SPDX_CC_BY_NC_SA_40
 %KEY% "licen[cs]e"
@@ -11592,7 +11592,7 @@ k
 
 %ENTRY% _SPDX_CC_BY_SA_20
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(CC-BY-SA-2\.?0|=SPDXOP=CC-BY-SA-2\.?0)"
+%STR% "=SPDXID=(CC-BY-SA-2\.?0|=SPDXOP=CC-BY-SA-2\.?0)=SPDXEND="
 
 %ENTRY% _SPDX_CC_BY_SA_25
 %KEY% "licen[cs]e"
@@ -11600,7 +11600,7 @@ k
 
 %ENTRY% _SPDX_CC_BY_SA_30
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(CC-BY-SA-3\.?0|=SPDXOP=CC-BY-SA-3\.?0)"
+%STR% "=SPDXID=(CC-BY-SA-3\.?0|=SPDXOP=CC-BY-SA-3\.?0)=SPDXEND="
 
 %ENTRY% _SPDX_CC_BY_SA_30_AT
 %KEY% "licen[cs]e"
@@ -11848,7 +11848,7 @@ k
 
 %ENTRY% _SPDX_FSFAP
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(FSFAP|=SPDXOP=FSFAP)"
+%STR% "=SPDXID=(FSFAP|=SPDXOP=FSFAP)=SPDXEND="
 
 %ENTRY% _SPDX_FSFUL
 %KEY% "licen[cs]e"
@@ -11984,7 +11984,7 @@ k
 
 %ENTRY% _SPDX_GPL_30
 %KEY% "licen[cs]e"
-%STR% "licen[cs]e(id|[- ]identifier)?[[:blank:]:\[\(]+GPL[- ]3\.?0)"
+%STR% "licen[cs]e(id|[- ]identifier)?[[:blank:]:\[\(]+(GPL[- ]3\.?0|=SPDXOP=GPL[- ]3\.?0)(-only)?=SPDXEND="
 
 %ENTRY% _SPDX_GPL_30plus
 %KEY% "licen[cs]e"
@@ -12028,11 +12028,11 @@ k
 
 %ENTRY% _SPDX_HPND
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(HPND|=SPDXOP=HPND)"
+%STR% "=SPDXID=(HPND|=SPDXOP=HPND)=SPDXEND="
 
 %ENTRY% _SPDX_HPND_sell_variant
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(HPND-sell-variant|=SPDXOP=HPND-sell-variant)"
+%STR% "=SPDXID=(HPND-sell-variant|=SPDXOP=HPND-sell-variant)=SPDXEND="
 
 %ENTRY% _SPDX_IBM_pibs
 %KEY% "licen[cs]e"
@@ -12060,7 +12060,7 @@ k
 
 %ENTRY% _SPDX_IJG
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(\<IJG\>|=SPDXOP=\<IJG\>)"
+%STR% "=SPDXID=(\<IJG|=SPDXOP=\<IJG)=SPDXEND="
 
 %ENTRY% _SPDX_Info_ZIP
 %KEY% "licen[cs]e"
@@ -12084,7 +12084,7 @@ k
 
 %ENTRY% _SPDX_ISC
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(\<ISC\>|=SPDXOP=\<ISC\>)"
+%STR% "=SPDXID=(\<ISC|=SPDXOP=\<ISC)=SPDXEND="
 
 %ENTRY% _SPDX_JasPer_20
 %KEY% "licen[cs]e"
@@ -12120,7 +12120,7 @@ k
 
 %ENTRY% _SPDX_Latex2e
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(Latex2e|=SPDXOP=Latex2e)"
+%STR% "=SPDXID=(Latex2e|=SPDXOP=Latex2e)=SPDXEND="
 
 %ENTRY% _SPDX_BSD_3_Clause_LBNL
 %KEY% "licen[cs]e"
@@ -12136,7 +12136,7 @@ k
 
 %ENTRY% _SPDX_Libpng
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(Libpng|=SPDXOP=Libpng)"
+%STR% "=SPDXID=(Libpng|=SPDXOP=Libpng)=SPDXEND="
 
 %ENTRY% _SPDX_libpng_20
 %KEY% "licen[cs]e"
@@ -12188,7 +12188,7 @@ k
 
 %ENTRY% _SPDX_MIT
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(\<MIT\>|=SPDXOP=\<MIT\>)"
+%STR% "=SPDXID=(\<MIT|=SPDXOP=\<MIT)=SPDXEND="
 
 %ENTRY% _SPDX_MIT_0
 %KEY% "licen[cs]e"
@@ -12304,7 +12304,7 @@ k
 
 %ENTRY% _SPDX_NIST_PD
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(NIST-PD|=SPDXOP=NIST-PD)"
+%STR% "=SPDXID=(NIST-PD|=SPDXOP=NIST-PD)=SPDXEND="
 
 %ENTRY% _SPDX_NIST_PD_fallback
 %KEY% "licen[cs]e"
@@ -12496,7 +12496,7 @@ k
 
 %ENTRY% _SPDX_OpenSSL
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(OpenSSL|=SPDXOP=OpenSSL)"
+%STR% "=SPDXID=(OpenSSL|=SPDXOP=OpenSSL)=SPDXEND="
 
 %ENTRY% _SPDX_OPL_10
 %KEY% "licen[cs]e"
@@ -12578,7 +12578,7 @@ k
 
 %ENTRY% _SPDX_Python_20
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(Python[- ]2\.?0|=SPDXOP=Python[- ]2\.?0)"
+%STR% "=SPDXID=(Python[- ]2\.?0|=SPDXOP=Python[- ]2\.?0)=SPDXEND="
 
 %ENTRY% _SPDX_Qhull
 %KEY% "licen[cs]e"
@@ -12586,7 +12586,7 @@ k
 
 %ENTRY% _SPDX_QPL_10
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(QPL[- ]1\.?0|=SPDXOP=QPL[- ]1\.?0)"
+%STR% "=SPDXID=(QPL[- ]1\.?0|=SPDXOP=QPL[- ]1\.?0)=SPDXEND="
 
 %ENTRY% _SPDX_Rdisc
 %KEY% "licen[cs]e"
@@ -12618,11 +12618,11 @@ k
 
 %ENTRY% _SPDX_Ruby
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(\<Ruby\>|=SPDXOP=\<Ruby\>)"
+%STR% "=SPDXID=(\<Ruby|=SPDXOP=\<Ruby)=SPDXEND="
 
 %ENTRY% _SPDX_SAX_PD
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(SAX-PD|=SPDXOP=SAX-PD)"
+%STR% "=SPDXID=(SAX-PD|=SPDXOP=SAX-PD)=SPDXEND="
 
 %ENTRY% _SPDX_Saxpath
 %KEY% "licen[cs]e"
@@ -12634,7 +12634,7 @@ k
 
 %ENTRY% _SPDX_Sendmail
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(Sendmail|=SPDXOP=Sendmail)"
+%STR% "=SPDXID=(Sendmail|=SPDXOP=Sendmail)=SPDXEND="
 
 %ENTRY% _SPDX_Sendmail_823
 %KEY% "licen[cs]e"
@@ -12774,7 +12774,7 @@ k
 
 %ENTRY% _SPDX_Unlicense
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(Unlicense|=SPDXOP=Unlicense)"
+%STR% "=SPDXID=(Unlicense|=SPDXOP=Unlicense)=SPDXEND="
 
 %ENTRY% _SPDX_UPL_10
 %KEY% "licen[cs]e"
@@ -12822,7 +12822,7 @@ k
 
 %ENTRY% _SPDX_X11
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(X11|=SPDXOP=X11)"
+%STR% "=SPDXID=(X11|=SPDXOP=X11)=SPDXEND="
 
 %ENTRY% _SPDX_Xerox
 %KEY% "licen[cs]e"
@@ -12902,7 +12902,11 @@ k
 #
 %ENTRY% _SPDX_Qt_LGPL_exception_11
 %KEY% "licen[cs]e"
-%STR% "=SPDXID= =SOME= Qt-LGPL-exception-1\.?1"
+%STR% "=SPDXID=(.{0,60}[^a-z-])?Qt-LGPL-exception-1\.?1"
+#
+%ENTRY% _SPDX_Digia_Qt_LGPL_exception_11
+%KEY% "licen[cs]e"
+%STR% "=SPDXID= =SOME= Digia-Qt-LGPL-exception-1\.?1"
 #
 %ENTRY% _SPDX_Universal_FOSS_exception_10
 %KEY% "licen[cs]e"
@@ -12966,7 +12970,7 @@ k
 #
 %ENTRY% _SPDX_Brian_Gladman_3_Clause
 %KEY% "licen[cs]e"
-%STR% "=SPDXID=(\<Brian-Gladman-3-Clause\>|=SPDXOP=\<Brian-Gladman-3-Clause\>)"
+%STR% "=SPDXID=(\<Brian-Gladman-3-Clause|=SPDXOP=\<Brian-Gladman-3-Clause)=SPDXEND="
 #
 %ENTRY% _SPDX_Brian_Gladman_2_Clause
 %KEY% "licen[cs]e"
@@ -13322,7 +13326,7 @@ k
 
 %ENTRY% _SPDX_Classpath_exception_20
 %KEY% "licen[cs]e"
-%STR% "=SPDXID= =SOME= Classpath-exception-2\.?0"
+%STR% "=SPDXID= =SOME= Classpath-exception-2\.?0=SPDXEND="
 
 %ENTRY% _SPDX_CLISP_exception_20
 %KEY% "licen[cs]e"
@@ -13346,7 +13350,7 @@ k
 
 %ENTRY% _SPDX_Font_exception_20
 %KEY% "licen[cs]e"
-%STR% "=SPDXID= =SOME= Font-exception-2\.?0"
+%STR% "=SPDXID= =SOME= Font-exception-2\.?0=SPDXEND="
 
 %ENTRY% _SPDX_freertos_exception_20
 %KEY% "licen[cs]e"
@@ -13354,7 +13358,7 @@ k
 
 %ENTRY% _SPDX_GCC_exception_20
 %KEY% "licen[cs]e"
-%STR% "=SPDXID= =SOME= GCC-exception-2\.?0"
+%STR% "=SPDXID= =SOME= GCC-exception-2\.?0=SPDXEND="
 
 %ENTRY% _SPDX_GCC_exception_31
 %KEY% "licen[cs]e"
@@ -16728,6 +16732,362 @@ k
 %ENTRY% _SPDX_LicenseRef_musl_exception
 %KEY% "licen[cs]e"
 %STR% "=SPDXID=(musl-exception|=SPDXOP=musl-exception)"
+#
+%ENTRY% _SPDX_Classpath_exception_20_short
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(.{0,60}[^a-z-])?Classpath-exception-2\.?0-short=SPDXEND="
+#
+%ENTRY% _SPDX_GCC_exception_20_note
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(.{0,60}[^a-z-])?GCC-exception-2\.?0-note=SPDXEND="
+#
+%ENTRY% _SPDX_GPL_30_389_ds_base_exception
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(.{0,60}[^a-z-])?GPL-3\.?0-389-ds-base-exception=SPDXEND="
+#
+%ENTRY% _SPDX_GPL_30_interface_exception
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(.{0,60}[^a-z-])?GPL-3\.?0-interface-exception=SPDXEND="
+#
+%ENTRY% _SPDX_GPL_30_linking_exception
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(.{0,60}[^a-z-])?GPL-3\.?0-linking-exception=SPDXEND="
+#
+%ENTRY% _SPDX_GPL_30_linking_source_exception
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(.{0,60}[^a-z-])?GPL-3\.?0-linking-source-exception=SPDXEND="
+#
+%ENTRY% _SPDX_LGPL_30_linking_exception
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(.{0,60}[^a-z-])?LGPL-3\.?0-linking-exception=SPDXEND="
+#
+%ENTRY% _SPDX_PS_or_PDF_font_exception_20170817
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(.{0,60}[^a-z-])?PS-or-PDF-font-exception-20170817=SPDXEND="
+#
+%ENTRY% _SPDX_x11vnc_openssl_exception
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(.{0,60}[^a-z-])?x11vnc-openssl-exception=SPDXEND="
+#
+%ENTRY% _SPDX_AML_glslang
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(AML-glslang|=SPDXOP=AML-glslang)=SPDXEND="
+#
+%ENTRY% _SPDX_ANTLR_PD_fallback
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(ANTLR-PD-fallback|=SPDXOP=ANTLR-PD-fallback)=SPDXEND="
+#
+%ENTRY% _SPDX_BSD_2_Clause_Darwin
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(BSD-2-Clause-Darwin|=SPDXOP=BSD-2-Clause-Darwin)=SPDXEND="
+#
+%ENTRY% _SPDX_BSD_2_Clause_first_lines
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(BSD-2-Clause-first-lines|=SPDXOP=BSD-2-Clause-first-lines)=SPDXEND="
+#
+%ENTRY% _SPDX_BSD_2_Clause_pkgconf_disclaimer
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(BSD-2-Clause-pkgconf-disclaimer|=SPDXOP=BSD-2-Clause-pkgconf-disclaimer)=SPDXEND="
+#
+%ENTRY% _SPDX_BSD_3_Clause_acpica
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(BSD-3-Clause-acpica|=SPDXOP=BSD-3-Clause-acpica)=SPDXEND="
+#
+%ENTRY% _SPDX_BSD_3_Clause_flex
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(BSD-3-Clause-flex|=SPDXOP=BSD-3-Clause-flex)=SPDXEND="
+#
+%ENTRY% _SPDX_BSD_3_Clause_HP
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(BSD-3-Clause-HP|=SPDXOP=BSD-3-Clause-HP)=SPDXEND="
+#
+%ENTRY% _SPDX_BSD_3_Clause_Modification
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(BSD-3-Clause-Modification|=SPDXOP=BSD-3-Clause-Modification)=SPDXEND="
+#
+%ENTRY% _SPDX_BSD_3_Clause_No_Military_License
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(BSD-3-Clause-No-Military-License|=SPDXOP=BSD-3-Clause-No-Military-License)=SPDXEND="
+#
+%ENTRY% _SPDX_BSD_3_Clause_Sun
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(BSD-3-Clause-Sun|=SPDXOP=BSD-3-Clause-Sun)=SPDXEND="
+#
+%ENTRY% _SPDX_BSD_3_Clause_Tso
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(BSD-3-Clause-Tso|=SPDXOP=BSD-3-Clause-Tso)=SPDXEND="
+#
+%ENTRY% _SPDX_BSD_4_Clause_Shortened
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(BSD-4-Clause-Shortened|=SPDXOP=BSD-4-Clause-Shortened)=SPDXEND="
+#
+%ENTRY% _SPDX_Caldera_no_preamble
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(Caldera-no-preamble|=SPDXOP=Caldera-no-preamble)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_25_AU
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-2\.?5-AU|=SPDXOP=CC-BY-2\.?5-AU)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_30_AU
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-3\.?0-AU|=SPDXOP=CC-BY-3\.?0-AU)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_30_DE
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-3\.?0-DE|=SPDXOP=CC-BY-3\.?0-DE)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_30_IGO
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-3\.?0-IGO|=SPDXOP=CC-BY-3\.?0-IGO)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_30_NL
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-3\.?0-NL|=SPDXOP=CC-BY-3\.?0-NL)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_30_US
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-3\.?0-US|=SPDXOP=CC-BY-3\.?0-US)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_NC_30_DE
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-NC-3\.?0-DE|=SPDXOP=CC-BY-NC-3\.?0-DE)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_NC_ND_30_DE
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-NC-ND-3\.?0-DE|=SPDXOP=CC-BY-NC-ND-3\.?0-DE)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_NC_SA_20_DE
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-NC-SA-2\.?0-DE|=SPDXOP=CC-BY-NC-SA-2\.?0-DE)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_NC_SA_20_FR
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-NC-SA-2\.?0-FR|=SPDXOP=CC-BY-NC-SA-2\.?0-FR)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_NC_SA_20_UK
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-NC-SA-2\.?0-UK|=SPDXOP=CC-BY-NC-SA-2\.?0-UK)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_NC_SA_30_DE
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-NC-SA-3\.?0-DE|=SPDXOP=CC-BY-NC-SA-3\.?0-DE)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_NC_SA_30_IGO
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-NC-SA-3\.?0-IGO|=SPDXOP=CC-BY-NC-SA-3\.?0-IGO)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_ND_30_DE
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-ND-3\.?0-DE|=SPDXOP=CC-BY-ND-3\.?0-DE)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_SA_20_UK
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-SA-2\.?0-UK|=SPDXOP=CC-BY-SA-2\.?0-UK)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_SA_30_DE
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-SA-3\.?0-DE|=SPDXOP=CC-BY-SA-3\.?0-DE)=SPDXEND="
+#
+%ENTRY% _SPDX_CC_BY_SA_30_IGO
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(CC-BY-SA-3\.?0-IGO|=SPDXOP=CC-BY-SA-3\.?0-IGO)=SPDXEND="
+#
+%ENTRY% _SPDX_FSFAP_no_warranty_disclaimer
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(FSFAP-no-warranty-disclaimer|=SPDXOP=FSFAP-no-warranty-disclaimer)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_DEC
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-DEC|=SPDXOP=HPND-DEC)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_doc
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-doc|=SPDXOP=HPND-doc)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_doc_sell
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-doc-sell|=SPDXOP=HPND-doc-sell)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_export2_US
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-export2-US|=SPDXOP=HPND-export2-US)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_export_US_acknowledgement
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-export-US-acknowledgement|=SPDXOP=HPND-export-US-acknowledgement)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_export_US
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-export-US|=SPDXOP=HPND-export-US)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_export_US_modify
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-export-US-modify|=SPDXOP=HPND-export-US-modify)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_Fenneberg_Livingston
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-Fenneberg-Livingston|=SPDXOP=HPND-Fenneberg-Livingston)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_INRIA_IMAG
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-INRIA-IMAG|=SPDXOP=HPND-INRIA-IMAG)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_Intel
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-Intel|=SPDXOP=HPND-Intel)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_Kevlin_Henney
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-Kevlin-Henney|=SPDXOP=HPND-Kevlin-Henney)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_Markus_Kuhn
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-Markus-Kuhn|=SPDXOP=HPND-Markus-Kuhn)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_merchantability_variant
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-merchantability-variant|=SPDXOP=HPND-merchantability-variant)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_MIT_disclaimer
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-MIT-disclaimer|=SPDXOP=HPND-MIT-disclaimer)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_Netrek
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-Netrek|=SPDXOP=HPND-Netrek)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_Pbmplus
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-Pbmplus|=SPDXOP=HPND-Pbmplus)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_sell_MIT_disclaimer_xserver
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-sell-MIT-disclaimer-xserver|=SPDXOP=HPND-sell-MIT-disclaimer-xserver)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_sell_regexpr
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-sell-regexpr|=SPDXOP=HPND-sell-regexpr)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_sell_variant_critical_systems
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-sell-variant-critical-systems|=SPDXOP=HPND-sell-variant-critical-systems)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_sell_variant_MIT_disclaimer
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-sell-variant-MIT-disclaimer|=SPDXOP=HPND-sell-variant-MIT-disclaimer)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_sell_variant_MIT_disclaimer_rev
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-sell-variant-MIT-disclaimer-rev|=SPDXOP=HPND-sell-variant-MIT-disclaimer-rev)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_SMC
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-SMC|=SPDXOP=HPND-SMC)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_UC
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-UC|=SPDXOP=HPND-UC)=SPDXEND="
+#
+%ENTRY% _SPDX_HPND_UC_export_US
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(HPND-UC-export-US|=SPDXOP=HPND-UC-export-US)=SPDXEND="
+#
+%ENTRY% _SPDX_IJG_short
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(IJG-short|=SPDXOP=IJG-short)=SPDXEND="
+#
+%ENTRY% _SPDX_ISC_Veillard
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(ISC-Veillard|=SPDXOP=ISC-Veillard)=SPDXEND="
+#
+%ENTRY% _SPDX_Latex2e_translated_notice
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(Latex2e-translated-notice|=SPDXOP=Latex2e-translated-notice)=SPDXEND="
+#
+%ENTRY% _SPDX_libpng_1635
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(libpng-1\.?6\.?35|=SPDXOP=libpng-1\.?6\.?35)=SPDXEND="
+#
+%ENTRY% _SPDX_MIT_Click
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(MIT-Click|=SPDXOP=MIT-Click)=SPDXEND="
+#
+%ENTRY% _SPDX_MIT_Festival
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(MIT-Festival|=SPDXOP=MIT-Festival)=SPDXEND="
+#
+%ENTRY% _SPDX_MIT_Khronos_old
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(MIT-Khronos-old|=SPDXOP=MIT-Khronos-old)=SPDXEND="
+#
+%ENTRY% _SPDX_MIT_Modern_Variant
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(MIT-Modern-Variant|=SPDXOP=MIT-Modern-Variant)=SPDXEND="
+#
+%ENTRY% _SPDX_MIT_open_group
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(MIT-open-group|=SPDXOP=MIT-open-group)=SPDXEND="
+#
+%ENTRY% _SPDX_MIT_STK
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(MIT-STK|=SPDXOP=MIT-STK)=SPDXEND="
+#
+%ENTRY% _SPDX_MIT_testregex
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(MIT-testregex|=SPDXOP=MIT-testregex)=SPDXEND="
+#
+%ENTRY% _SPDX_MIT_Wu
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(MIT-Wu|=SPDXOP=MIT-Wu)=SPDXEND="
+#
+%ENTRY% _SPDX_NIST_PD_TNT
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(NIST-PD-TNT|=SPDXOP=NIST-PD-TNT)=SPDXEND="
+#
+%ENTRY% _SPDX_OpenSSL_standalone
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(OpenSSL-standalone|=SPDXOP=OpenSSL-standalone)=SPDXEND="
+#
+%ENTRY% _SPDX_Python_201
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(Python-2\.?0\.?1|=SPDXOP=Python-2\.?0\.?1)=SPDXEND="
+#
+%ENTRY% _SPDX_QPL_10_INRIA_2004
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(QPL-1\.?0-INRIA-2004|=SPDXOP=QPL-1\.?0-INRIA-2004)=SPDXEND="
+#
+%ENTRY% _SPDX_Ruby_pty
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(Ruby-pty|=SPDXOP=Ruby-pty)=SPDXEND="
+#
+%ENTRY% _SPDX_SAX_PD_20
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(SAX-PD-2\.?0|=SPDXOP=SAX-PD-2\.?0)=SPDXEND="
+#
+%ENTRY% _SPDX_Sendmail_Open_Source_11
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(Sendmail-Open-Source-1\.?1|=SPDXOP=Sendmail-Open-Source-1\.?1)=SPDXEND="
+#
+%ENTRY% _SPDX_Unlicense_libtelnet
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(Unlicense-libtelnet|=SPDXOP=Unlicense-libtelnet)=SPDXEND="
+#
+%ENTRY% _SPDX_Unlicense_libwhirlpool
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(Unlicense-libwhirlpool|=SPDXOP=Unlicense-libwhirlpool)=SPDXEND="
+#
+%ENTRY% _SPDX_X11_distribute_modifications_variant
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(X11-distribute-modifications-variant|=SPDXOP=X11-distribute-modifications-variant)=SPDXEND="
+#
+%ENTRY% _SPDX_X11_no_permit_persons
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(X11-no-permit-persons|=SPDXOP=X11-no-permit-persons)=SPDXEND="
+#
+%ENTRY% _SPDX_X11_swapped
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(X11-swapped|=SPDXOP=X11-swapped)=SPDXEND="
 
 #
 %ENTRY% _LT_ADOBE_UTOPIA
@@ -20281,6 +20641,10 @@ k
 %KEY% "executable"
 %STR% "with a gnu compiler to produce an executable that does not cause the resulting"
 #
+%ENTRY% _PHR_DIGIA_QT_LGPL_SIZE_LIMIT
+%KEY% "exceed"
+%STR% "does not exceed more than 5.{0,3}of the total size of the library"
+#
 %ENTRY% _LT_LGPL_2_1_QT_COMPANY
 %KEY% "exception"
 %STR% "qt company qt lgpl exception version 11 as =SOME= exception to the gnu lesser general public license"
@@ -21804,6 +22168,258 @@ k
 %ENTRY% _LT_MPL20_BODY
 %KEY% "contributor"
 %STR% "covered software means source code form to which the initial contributor has attached the notice"
+#
+%ENTRY% _LT_GPL_3_0_389_DS_BASE
+%KEY% "openssl"
+%STR% "linking or combining it with openssl or a modified version of openssl licensed under the openssl licen[cs]e"
+#
+%ENTRY% _PHR_GPL_3_0_LINKING_SOURCE
+%KEY% "source"
+%STR% "convey the resulting work corresponding source for a non-source form of such a combination shall include the source code for the parts of"
+#
+%ENTRY% _LT_GPL_3_0_LINKING
+%KEY% "combin"
+%STR% "linking or combining it with =SOME= containing parts covered by the terms of =SOME= the licensors of this program grant you additional permission to convey the resulting work"
+#
+%ENTRY% _LT_GPL_3_0_INTERFACE
+%KEY% "interface"
+%STR% "with free software programs or libraries that are released under the gnu lgpl and with independent modules that communicate with =SOME= solely through the =SOME= interface"
+#
+%ENTRY% _LT_X11VNC_OPENSSL
+%KEY% "openssl"
+%STR% "permission to link the code of its release of x11vnc with the openssl"
+#
+%ENTRY% _PHR_LGPL_UNLIMITED_LINK
+%KEY% "lesser"
+%STR% "in addition to the permissions in the gnu lesser general public licen[cs]e =FEW= gives you unlimited permission to link the compiled version of this file"
+#
+%ENTRY% _PHR_EXCEPTION_NOT_OBLIGATED
+%KEY% "obligated"
+%STR% "note that people who make modified versions of this file are not obligated to grant this special exception"
+#
+%ENTRY% _PHR_HPND_SAFETY_CRITICAL
+%KEY% "critical"
+%STR% "not designed for use in safety critical systems of any kind or form"
+#
+%ENTRY% _LT_RUBY_PTY
+%KEY% "redistribut"
+%STR% "this software may be redistributed freely for this purpose in full or in part provided that this entire copyright notice is included"
+#
+%ENTRY% _PHR_QPL_LAWS_OF_FRANCE
+%KEY% "france"
+%STR% "governed by the laws of france"
+#
+%ENTRY% _PHR_ANTLR_PD_FALLBACK
+%KEY% "licen[cs]e"
+%STR% "in countries where the public domain status of the work may not be valid the author grants a copyright licen[cs]e"
+#
+%ENTRY% _PHR_UNLICENSE_LIBWHIRLPOOL
+%KEY% "commercial"
+%STR% "commercial or non-commercial and by any means the software is provided as is"
+#
+%ENTRY% _PHR_IJG_SHORT
+%KEY% "damages"
+%STR% "for damages of any kind permission is not granted for"
+#
+%ENTRY% _PHR_X11_SWAPPED
+%KEY% "notice"
+%STR% "substantial portions of the software except as contained in this notice the name ?s? of the above copyright holders? shall not be used in advertising"
+#
+%ENTRY% _PHR_X11_NO_PERMIT_PERSONS
+%KEY% "sell"
+%STR% "sublicense and/or sell copies of the software the above copyright notice and this permission notice shall be included"
+#
+%ENTRY% _PHR_MIT_KHRONOS_OLD
+%KEY% "khronos"
+%STR% "modifications to this file may mean it no longer accurately reflects khronos standards"
+#
+%ENTRY% _PHR_BSD_3_CLAUSE_HP
+%KEY% "neither"
+%STR% "neither the name of (the )?hp nor the names of its"
+#
+%ENTRY% _PHR_BSD_2_CLAUSE_FIRST_LINES
+%KEY% "redistributions"
+%STR% "as the first lines of this file unmodified 2 redistributions in binary form"
+#
+%ENTRY% _PHR_OPENSSL_STANDALONE
+%KEY% "licensing"
+%STR% "for written permission please contact licensing@opensslorg"
+#
+%ENTRY% _TITLE_SENDMAIL_OPEN_SOURCE
+%KEY% "sendmail"
+%STR% "sendmail open source licen[cs]e"
+#
+%ENTRY% _TITLE_CC_NATIVE
+%KEY% "commons"
+%STR% "creative commons (namensnennung|naamsvermelding|paternit|ist keine rechtsanwalts|corporation is geen advocatenpraktijk|n est pas un cabinet d avocats)"
+#
+%ENTRY% _TITLE_CC_BY_30_AT_NATIVE
+%KEY% "namensnennung"
+%STR% "creative commons namensnennung 3\.?0 sterreich"
+#
+%ENTRY% _TITLE_CC_BY_30_DE_NATIVE
+%KEY% "namensnennung"
+%STR% "creative commons namensnennung 3\.?0 deutschland"
+#
+%ENTRY% _TITLE_CC_BY_NC_30_DE_NATIVE
+%KEY% "namensnennung"
+%STR% "creative commons namensnennung[ -]+keine kommerzielle nutzung 3\.?0 deutschland"
+#
+%ENTRY% _TITLE_CC_BY_NC_ND_30_DE_NATIVE
+%KEY% "namensnennung"
+%STR% "creative commons namensnennung[ -]+keine kommerzielle nutzung[ -]+keine bearbeitungen? 3\.?0 deutschland"
+#
+%ENTRY% _TITLE_CC_BY_NC_SA_30_DE_NATIVE
+%KEY% "namensnennung"
+%STR% "creative commons namensnennung[ -]+keine kommerzielle nutzung[ -]+weitergabe unter gleichen bedingungen 3\.?0 deutschland"
+#
+%ENTRY% _TITLE_CC_BY_ND_30_DE_NATIVE
+%KEY% "namensnennung"
+%STR% "creative commons namensnennung[ -]+keine bearbeitungen? 3\.?0 deutschland"
+#
+%ENTRY% _TITLE_CC_BY_SA_30_DE_NATIVE
+%KEY% "namensnennung"
+%STR% "creative commons namensnennung[ -]+weitergabe unter gleichen bedingungen 3\.?0 deutschland"
+#
+%ENTRY% _TITLE_CC_BY_NC_SA_20_DE_NATIVE
+%KEY% "namensnennung"
+%STR% "creative commons namensnennung[ -]+nicht[ -]?kommerziell[ -]+weitergabe unter gleichen bedingungen 2\.?0"
+#
+%ENTRY% _PHR_CC_GERMAN_LAW
+%KEY% "recht"
+%STR% "recht der bundesrepublik deutschland"
+#
+%ENTRY% _TITLE_CC_BY_NC_SA_20_FR_NATIVE
+%KEY% "commerciale"
+%STR% "creative commons paternit[ -]+pas d utilisation commerciale[ -]+partage des conditions initiales a l identique 2\.?0"
+#
+%ENTRY% _PHR_CC_FRENCH_LAW
+%KEY% "droit"
+%STR% "le droit fran"
+#
+%ENTRY% _TITLE_CC_BY_30_NL_NATIVE
+%KEY% "naamsvermelding"
+%STR% "creative commons naamsvermelding 3\.?0"
+#
+%ENTRY% _PHR_CC_DUTCH_LAW
+%KEY% "databankenwet"
+%STR% "databankenwet"
+#
+%ENTRY% _PHR_HPND_SMC
+%KEY% "automatrix"
+%STR% "the name of neither automatrix bioreason or mojam media"
+#
+%ENTRY% _PHR_HPND_INRIA_IMAG
+%KEY% "inria"
+%STR% "the name of inria imag or any contributor"
+#
+%ENTRY% _PHR_HPND_FENNEBERG
+%KEY% "fenneberg"
+%STR% "copying and distribution is by permission of lars fenneberg"
+#
+%ENTRY% _PHR_HPND_INTEL
+%KEY% "prominently"
+%STR% "prominently mark as not part of the original any modifications made to this software"
+#
+%ENTRY% _PHR_HPND_UC_EXPORT
+%KEY% "export"
+%STR% "export of this software outside of the united states of america may require an export licen[cs]e"
+#
+%ENTRY% _PHR_HPND_UC
+%KEY% "copies"
+%STR% "provided that the above copyright notice appear in all copies the university of california makes no representations about the suitability of this software"
+#
+%ENTRY% _PHR_HPND_DOC
+%KEY% "document"
+%STR% "suitability for any purpose of the information in this document"
+#
+%ENTRY% _PHR_HPND_DOC_SELL
+%KEY% "documentation"
+%STR% "distribute and sell this documentation for any purpose"
+#
+%ENTRY% _PHR_HPND_NETREK
+%KEY% "distribute"
+%STR% "distribute this software and its documentation for any purpose and without fee is hereby granted provided that the above copyright notice appear in all copies and that both that copyright notice and this permission notice appear in supporting documentation no representations are made about the suitability of this software"
+#
+%ENTRY% _PHR_HPND_MERCHANTABILITY
+%KEY% "distribute"
+%STR% "distribute this file for any purpose is hereby granted without fee provided that the above copyright notice and this notice appears in all copies this file is distributed without any warranty"
+#
+%ENTRY% _PHR_HPND_SELL_REGEXPR
+%KEY% "copies"
+%STR% "for any purpose is hereby granted without fee provided that the above copyright notice appear in all copies this software is provided as is without express or implied warranty"
+#
+%ENTRY% _PHR_HPND_SELL_GRANT
+%KEY% "sell"
+%STR% "distribute and sell this software"
+#
+%ENTRY% _PHR_HPND_SELL_XSERVER
+%KEY% "supporting"
+%STR% "provided that this permission notice appear in supporting documentation this permission notice shall be included in all copies or substantial portions"
+#
+%ENTRY% _PHR_HPND_SELL_MIT_DISCLAIMER
+%KEY% "supporting"
+%STR% "appear in supporting documentation =FEW= disclaimer =FEW= the software is provided as is without warranty of any kind"
+#
+%ENTRY% _PHR_HPND_SELL_MIT_REV
+%KEY% "dealings"
+%STR% "other dealings in the software permission to use copy modify distribute and sell this software and its documentation for any purpose is hereby granted without fee"
+#
+%ENTRY% _PHR_HPND_MIT_DISCLAIMER
+%KEY% "original"
+%STR% "provided that the original copyright notices appear in all copies and that both copyright notice and this permission notice appear in supporting documentation"
+#
+%ENTRY% _PHR_ISC_VEILLARD
+%KEY% "conceivable"
+%STR% "the authors and contributors accept no responsibility in any conceivable manner"
+#
+%ENTRY% _PHR_MIT_TESTREGEX
+%KEY% "disclaimer"
+%STR% "subject to the following disclaimer this software is provided by at&t as is"
+#
+%ENTRY% _PHR_BSD_3_CLAUSE_TSO
+%KEY% "entirety"
+%STR% "retain the above copyright notice and the entire permission notice in its entirety including the disclaimer of warranties"
+#
+%ENTRY% _PHR_TSO_DISCLAIMED
+%KEY% "disclaimed"
+%STR% "all of which are hereby disclaimed"
+#
+%ENTRY% _PHR_BSD_3_CLAUSE_MODIFICATION
+%KEY% "modified"
+%STR% "if any files are modified you must cause the modified files to carry prominent notices"
+#
+%ENTRY% _PHR_ZPL_SERVICEMARKS
+%KEY% "servicemarks"
+%STR% "servicemarks"
+#
+%ENTRY% _PHR_BSD_2_CLAUSE_PKGCONF
+%KEY% "distribution"
+%STR% "provided with the distribution this software is provided as is and without any warranty express or implied in no event shall the authors be liable for any damages arising from the use of this software"
+#
+%ENTRY% _PHR_MIT_FESTIVAL
+%KEY% "carnegie"
+%STR% "sun microsystems inc carnegie mellon university and the contributors to this work disclaim"
+#
+%ENTRY% _PHR_NIST_PD_TNT
+%KEY% "acknowledgement"
+%STR% "we would appreciate acknowledgement if the software is incorporated in redistributable libraries"
+#
+%ENTRY% _PHR_SAX_PD_20
+%KEY% "abandon"
+%STR% "sax2 is free i hereby abandon any property rights to sax 2\.?0"
+#
+%ENTRY% _PHR_UNLICENSE_LIBTELNET
+%KEY% "dedicate"
+%STR% "dedicate any and all copyright interest in this code to the public domain"
+#
+%ENTRY% _PHR_LATEX2E_TRANSLATED
+%KEY% "translation"
+%STR% "may be stated in a translation approved by the foundation"
+#
+%ENTRY% _TITLE_LIBPNG_1635
+%KEY% "libpng"
+%STR% "png reference library licen[cs]e version 1 for libpng 0\.?5 through 1\.?6\.?35"
 #
 #####
 # This MUST be the last alias specified; the size of the array of encrypted
