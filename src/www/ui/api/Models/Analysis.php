@@ -197,6 +197,7 @@ class Analysis
       'pkgagent' => 'pkgagent',
       'ipra' => 'ipra',
       'softwareHeritage' => 'softwareHeritage',
+      'shagent' => 'softwareHeritage',
       'compatibility' => 'compatibility',
       'kotoba' => 'kotoba'
     ];
