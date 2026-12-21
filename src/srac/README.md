@@ -127,7 +127,7 @@ php /usr/share/fossology/srac/agent/srac.php \
 - `--srac <file>`: Path to SRAC JSON sidecar file. If omitted, the agent searches for an external reference declared inside the SBOM.
 - `--artifact-root <dir>`: Optional base directory to resolve relative sidecar paths declared in the SBOM.
 - `--format <json|text|txt>`: Output report format (`text` and `txt` select the text report, default: `json`). Unsupported formats and report write failures return an error.
-- `--output <file>`: Path to write the output correlation report (default: standard output).
+- `--output <file>`: Path to write the output correlation report (default: standard output). The output must differ from both input files; existing symbolic links to an input are rejected.
 - `--help`, `-h`: Show usage information.
 
 ### Report Output

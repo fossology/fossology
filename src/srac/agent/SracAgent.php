@@ -182,6 +182,15 @@ class SracAgent extends Agent
       throw new \InvalidArgumentException("SRAC sidecar file not found: $resolvedSracPath");
     }
 
+    // Resolve existing paths so aliases and symbolic links cannot overwrite inputs.
+    if ($outputPath !== null && $outputPath !== '') {
+      $resolvedOutput = realpath($outputPath);
+      if ($resolvedOutput !== false &&
+          ($resolvedOutput === realpath($sbomPath) || $resolvedOutput === realpath($resolvedSracPath))) {
+        throw new \InvalidArgumentException('Report output must not overwrite an input file');
+      }
+    }
+
     $sracSha256 = $this->integrityChecker->calculateFileSha256($resolvedSracPath);
 
     // If discovered reference declared a digest, verify it matches
