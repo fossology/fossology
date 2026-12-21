@@ -838,6 +838,98 @@ class UploadControllerTest extends \PHPUnit\Framework\TestCase
     $this->uploadController->moveUpload($request, new ResponseHelper(),
       ['id' => 3]);
   }
+
+  /**
+   * @test
+   * -# Test for case-insensitive action in UploadController::moveUpload() for V1
+   * -# Check if response status is 202
+   */
+  public function testMoveUploadCaseInsensitiveV1()
+  {
+    $uploadId = 3;
+    $folderId = 5;
+    $info = new Info(202, "Upload $uploadId will be moved to folder $folderId",
+      InfoType::INFO);
+    $this->restHelper->shouldReceive('copyUpload')
+      ->withArgs([$uploadId, $folderId, false, 'move'])->andReturn($info);
+
+    $requestHeaders = new Headers();
+    $requestHeaders->setHeader('folderId', $folderId);
+    $requestHeaders->setHeader('action', 'MOVE');
+    $body = $this->streamFactory->createStream();
+    $request = new Request("PUT", new Uri("HTTP", "localhost"),
+      $requestHeaders, [], [], $body);
+    $actualResponse = $this->uploadController->moveUpload($request,
+      new ResponseHelper(), ['id' => $uploadId]);
+    $this->assertEquals(202, $actualResponse->getStatusCode());
+  }
+
+  /**
+   * @test
+   * -# Test for case-insensitive action in UploadController::moveUpload() for V2
+   * -# Check if response status is 202
+   */
+  public function testMoveUploadCaseInsensitiveV2()
+  {
+    $uploadId = 3;
+    $folderId = 5;
+    $info = new Info(202, "Upload $uploadId will be linked to folder $folderId",
+      InfoType::INFO);
+    $this->restHelper->shouldReceive('copyUpload')
+      ->withArgs([$uploadId, $folderId, true, 'link'])->andReturn($info);
+
+    $requestHeaders = new Headers();
+    $body = $this->streamFactory->createStream();
+    $request = (new Request("PUT", new Uri("HTTP", "localhost"),
+      $requestHeaders, [], [], $body))
+      ->withQueryParams(['folderId' => $folderId, 'action' => 'LiNk'])
+      ->withAttribute(ApiVersion::ATTRIBUTE_NAME, ApiVersion::V2);
+    $actualResponse = $this->uploadController->moveUpload($request,
+      new ResponseHelper(), ['id' => $uploadId]);
+    $this->assertEquals(202, $actualResponse->getStatusCode());
+  }
+
+  /**
+   * @test
+   * -# Test for missing action in UploadController::moveUpload() for V1
+   * -# Check if HttpBadRequestException is thrown
+   */
+  public function testMoveUploadMissingActionV1()
+  {
+    $this->testMoveUploadMissingAction(ApiVersion::V1);
+  }
+
+  /**
+   * @test
+   * -# Test for missing action in UploadController::moveUpload() for V2
+   * -# Check if HttpBadRequestException is thrown
+   */
+  public function testMoveUploadMissingActionV2()
+  {
+    $this->testMoveUploadMissingAction(ApiVersion::V2);
+  }
+
+  /**
+   * @param int $version version to test
+   * @return void
+   */
+  private function testMoveUploadMissingAction($version)
+  {
+    $requestHeaders = new Headers();
+    $body = $this->streamFactory->createStream();
+    $request = new Request("PUT", new Uri("HTTP", "localhost"),
+      $requestHeaders, [], [], $body);
+    if ($version == ApiVersion::V1) {
+      $request = $request->withHeader('folderId', 5);
+    } else {
+      $request = $request->withQueryParams(['folderId' => 5])
+        ->withAttribute(ApiVersion::ATTRIBUTE_NAME, ApiVersion::V2);
+    }
+    $this->expectException(HttpBadRequestException::class);
+    $this->expectExceptionMessage("Action can be one of [copy,move,link]!");
+    $this->uploadController->moveUpload($request, new ResponseHelper(),
+      ['id' => 3]);
+  }
   /**
    * getUploadSummary, getLicensesHistogram, setUploadPermissions, getUploadCopyrights,deleteUpload
    */

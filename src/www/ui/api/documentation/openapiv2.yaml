@@ -649,7 +649,7 @@ paths:
       description: Copy, move or link an upload by id
       parameters:
         - name: folderId
-          description: Folder Id, where upload should be copied to
+          description: Folder Id, where upload should be copied, moved or linked to
           in: query
           required: true
           schema:
@@ -3712,6 +3712,12 @@ paths:
       responses:
         '202':
           description: Folder will be copied/moved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        '409':
+          description: Folder already exists in the target folder
           content:
             application/json:
               schema:

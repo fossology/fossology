@@ -15,6 +15,7 @@ namespace Fossology\UI\Api\Controllers;
 use Fossology\Lib\Dao\FolderDao;
 use Fossology\UI\Ajax\AjaxFolderContents;
 use Fossology\UI\Api\Exceptions\HttpBadRequestException;
+use Fossology\UI\Api\Exceptions\HttpConflictException;
 use Fossology\UI\Api\Exceptions\HttpErrorException;
 use Fossology\UI\Api\Exceptions\HttpForbiddenException;
 use Fossology\UI\Api\Exceptions\HttpInternalServerErrorException;
@@ -257,6 +258,11 @@ class FolderController extends RestController
     if (strcmp($action, "copy") != 0 && strcmp($action, "move") != 0) {
       throw new HttpBadRequestException(
         "Action can be one of [copy,move]!");
+    }
+    if ($folderDao->isContentInFolder($folderId, $folderDao::MODE_FOLDER,
+        $newParent)) {
+      throw new HttpConflictException(
+        "Folder $folderId is already in folder $newParent");
     }
     /** @var \AdminContentMove $folderMove */
     $folderMove = $this->restHelper->getPlugin('content_move');
