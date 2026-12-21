@@ -873,7 +873,7 @@ class LicenseController extends RestController
     $licenseCsvExport = new LicenseCsvExport($dbManager);
     $content = $licenseCsvExport->createCsv($rf);
     $fileName = "fossology-license-export-" . date("YMj-Gis");
-    $newResponse = $response->withHeader('Content-type', 'text/csv, charset=UTF-8')
+    $newResponse = $response->withHeader('Content-type', 'text/csv; charset=UTF-8')
       ->withHeader('Content-Disposition', 'attachment; filename=' . $fileName . '.csv')
       ->withHeader('Pragma', 'no-cache')
       ->withHeader('Cache-Control', 'no-cache, must-revalidate, maxage=1, post-check=0, pre-check=0')
@@ -910,7 +910,7 @@ class LicenseController extends RestController
     $licenseCsvExport = new LicenseCsvExport($dbManager);
     $content = $licenseCsvExport->createCsv($rf, false, true);
     $fileName = "fossology-license-export-" . date("YMj-Gis");
-    $newResponse = $response->withHeader('Content-type', 'text/json, charset=UTF-8')
+    $newResponse = $response->withHeader('Content-type', 'text/json; charset=UTF-8')
       ->withHeader('Content-Disposition', 'attachment; filename=' . $fileName . '.json')
       ->withHeader('Pragma', 'no-cache')
       ->withHeader('Cache-Control', 'no-cache, must-revalidate, maxage=1, post-check=0, pre-check=0')

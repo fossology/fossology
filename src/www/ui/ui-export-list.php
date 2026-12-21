@@ -686,7 +686,7 @@ class UIExportList extends FO_Plugin
     ob_end_clean();
 
     $headers = array(
-      'Content-type' => 'text/csv, charset=UTF-8',
+      'Content-type' => 'text/csv; charset=UTF-8',
       'Content-Disposition' => 'attachment; filename='.$fileName.'.csv',
       'Pragma' => 'no-cache',
       'Cache-Control' => 'no-cache, must-revalidate, maxage=1, post-check=0, pre-check=0',
