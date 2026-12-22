@@ -53,7 +53,6 @@ class UploadVcsPage extends UploadPageBase
   {
     global $MODDIR;
     global $SYSCONFDIR;
-    global $Plugins;
 
     $folderId = intval($request->get(self::FOLDER_PARAMETER_NAME));
     $description = stripslashes($request->get(self::DESCRIPTION_INPUT_NAME));
@@ -138,21 +137,8 @@ class UploadVcsPage extends UploadPageBase
       $text = _("Failed to insert task 'wget_agent' into job queue");
       return array(false, $text, $description);
     }
-    /* schedule agents */
-    $unpackplugin = &$Plugins[plugin_find_id("agent_unpack") ];
-    $unpackArgs = intval($request->get('scm')) == 1 ? '-I' : '';
-    $ununpack_jq_pk = $unpackplugin->AgentAdd($jobpk, $uploadId, $ErrorMsg, array("wget_agent"), $unpackArgs);
-    if ($ununpack_jq_pk < 0) {
-      return array(false, _($ErrorMsg), $description);
-    }
 
-    $adj2nestplugin = &$Plugins[plugin_find_id("agent_adj2nest") ];
-    $adj2nest_jq_pk = $adj2nestplugin->AgentAdd($jobpk, $uploadId, $ErrorMsg, array());
-    if ($adj2nest_jq_pk < 0) {
-      return array(false, _($ErrorMsg), $description);
-    }
-
-    $message = $this->postUploadAddJobs($request, $Name, $uploadId, $jobpk);
+    $message = $this->postUploadAddJobs($request, $Name, $uploadId, $jobpk, true);
     return array(true, $message, $description, $uploadId);
   }
 }
