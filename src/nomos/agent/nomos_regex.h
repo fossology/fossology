@@ -17,6 +17,8 @@ extern regex_t regc[NFOOTPRINTS];
 extern regex_t idx_regc[NFOOTPRINTS];
 
 void regexError(int ret, regex_t *regc, char *regex);
+void releaseRegexStates(void);
+void releaseRegexStatesAbove(size_t growth);
 int endsIn(char *s, char *suffix);
 int lineInFile(char *pathname, char *regex);
 int textInFile(char *pathname, char *regex, int flags);
