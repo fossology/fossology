@@ -118,6 +118,7 @@ jobs:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
 
   php-unit:
+    name: php-unit (${{ matrix.config.php }}, ^10.0.12)
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
@@ -125,15 +126,12 @@ jobs:
         config:
           - {
             php: "8.1",
-            phpunit: "^10.0.12",
           }
           - {
             php: "8.4",
-            phpunit: "^10.0.12",
           }
           - {
             php: "8.5",
-            phpunit: "^10.0.12",
           }
     services:
       postgres:
@@ -169,7 +167,6 @@ jobs:
         with:
           php-version: ${{ matrix.config.php }}
           extensions: gettext, mbstring, gd, json, xml, zip, pgsql, curl, uuid, posix, sqlite3
-          tools: phpunit:${{ matrix.config.phpunit }}
           coverage: xdebug
         env:
           fail-fast: true
@@ -194,10 +191,12 @@ jobs:
           PGHOST: 127.0.0.1
           PGPORT: 5432
         run: |
-          phpunit -csrc/phpunit.xml --testsuite="Fossology PhpUnit Test Suite" --colors=always --coverage-clover ./coverage/unit-clover.xml
+          src/vendor/bin/phpunit --configuration src/phpunit.xml --testsuite="Fossology PhpUnit Test Suite" --colors=always --coverage-clover ./coverage/unit-clover.xml
+          test -s ./coverage/unit-clover.xml
       - name: PHPUnit agent test suit
         env:
           PGHOST: 127.0.0.1
           PGPORT: 5432
         run: |
-          phpunit -csrc/phpunit.xml --testsuite="Fossology PhpUnit Agent Test Suite" --colors=always --coverage-clover ./coverage/agent-clover.xml
+          src/vendor/bin/phpunit --configuration src/phpunit.xml --testsuite="Fossology PhpUnit Agent Test Suite" --colors=always --coverage-clover ./coverage/agent-clover.xml
+          test -s ./coverage/agent-clover.xml

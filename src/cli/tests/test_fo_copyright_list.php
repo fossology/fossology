@@ -61,7 +61,16 @@ class test_fo_copyright_list extends \PHPUnit\Framework\TestCase
 
     $this->assertEquals(0, $return_value, "Non-zero exit status code with\n" . join('\n', $output));
     $this->assertEquals(27, count($output));
-    $this->assertEquals("B.zip/B/1b/AAL_B: copyright (c) 2002 by author", $output[22]);
+    $copyright = "copyright (c) 2002 by author\n"
+      . "professional identification * url\n";
+    $otherStatement = "(c) url (\"url\").\n"
+      . "3. neither the name nor any trademark of the author may be used to\n";
+    $fileOutput = implode("\n", array_slice($output, 22));
+    // Check both complete findings for AAL_B without requiring a finding order.
+    $this->assertContains($fileOutput, array(
+      "B.zip/B/1b/AAL_B: " . $copyright . ", " . $otherStatement,
+      "B.zip/B/1b/AAL_B: " . $otherStatement . ", " . $copyright
+    ));
   }
 
   function test_get_copyright_list_email()

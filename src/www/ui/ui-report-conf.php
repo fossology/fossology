@@ -150,6 +150,7 @@ class ui_report_conf extends FO_Plugin
   {
     $vars = [];
     $row = $this->uploadDao->getReportInfo($uploadId);
+    $vars['copyrightSource'] = $this->uploadDao->getReportCopyrightSource($uploadId);
     foreach ($this->mapDBColumns as $key => $value) {
       $vars[$key] = $row[$value];
     }
@@ -425,6 +426,22 @@ class ui_report_conf extends FO_Plugin
       $namespace, $specVersion);
   }
 
+  /**
+   * Accept only supported source choices; older forms preserve the stored choice.
+   */
+  private function getCopyrightSourceFromRequest($uploadId)
+  {
+    $source = GetParm('copyrightSource', PARM_RAW);
+    if ($source === null) {
+      return $this->uploadDao->getReportCopyrightSource($uploadId);
+    }
+    if (!in_array($source, UploadDao::REPORT_COPYRIGHT_SOURCES, true)) {
+      $this->vars['message'] = _("Invalid copyright source. The previous selection was kept.");
+      return $this->uploadDao->getReportCopyrightSource($uploadId);
+    }
+    return $source;
+  }
+
   public function Output()
   {
     $uploadId = GetParm("upload", PARM_INTEGER);
@@ -476,6 +493,8 @@ class ui_report_conf extends FO_Plugin
       $checkBoxSpdxPos = count($parms);
       $parms[] = $this->getCycloneDxSettingsFromRequest($uploadId)->toReportInfo();
       $cyclonedxPos = count($parms);
+      $parms[] = $this->getCopyrightSourceFromRequest($uploadId);
+      $copyrightSourcePos = count($parms);
       $parms[] = json_encode($obLicenses);
       $excludeObligationPos = count($parms);
       $parms[] = json_encode($unifiedReportColumnsForJson);
@@ -491,6 +510,7 @@ class ui_report_conf extends FO_Plugin
                "ri_ga_checkbox_selection = $$checkBoxUrPos, " .
                "ri_spdx_selection = $$checkBoxSpdxPos, " .
                "ri_cyclonedx_selection = $$cyclonedxPos, " .
+               "ri_copyright_source = $$copyrightSourcePos, " .
                "ri_excluded_obligations = $$excludeObligationPos, " .
                "ri_unifiedcolumns = $$unifiedColumnsPos, " .
                "ri_clixmlcolumns = $$clixmlColumnsPos, " .
