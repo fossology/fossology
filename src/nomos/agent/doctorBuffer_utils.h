@@ -17,6 +17,7 @@ void dehyphen(char* buf);
 void removePunctuation(char* buf);
 void ignoreFunctionCalls(char* buf);
 void convertSpaceToInvisible(char* buf);
+void blankLicenceTables(char *buf);
 void doctorBuffer(char *buf, int isML, int isPS, int isCR);
 
 #ifdef DOCTORBUFFER_OLD

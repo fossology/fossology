@@ -39,6 +39,7 @@ struct curScan cur;
 
 extern CU_TestInfo nomos_gap_testcases[];
 extern CU_TestInfo doctorBuffer_testcases[];
+extern CU_TestInfo nomos_regex_testcases[];
 /* ************************************************************************** */
 /* **** create test suite *************************************************** */
 /* ************************************************************************** */
@@ -47,6 +48,7 @@ CU_SuiteInfo suites[] =
 {
     {"Testing process:", NULL, NULL, NULL, NULL, nomos_gap_testcases},
     {"Testing doctor Buffer:", NULL, NULL, NULL, NULL, doctorBuffer_testcases},
+    {"Testing regex states:", NULL, NULL, NULL, NULL, nomos_regex_testcases},
     CU_SUITE_INFO_NULL
 };
 
