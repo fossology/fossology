@@ -20,6 +20,30 @@
 using namespace fo;
 using namespace std;
 
+namespace
+{
+/**
+ * @brief Extract CompatibilityStatus from a single-row compatibility query.
+ * @param queryResult    Result of a license_rules compatibility query
+ * @param fallbackStatus Status returned when query fails or has no rows
+ * @return CompatibilityStatus value
+ */
+CompatibilityStatus extractCompatibilityStatus(
+    const QueryResult& queryResult, CompatibilityStatus fallbackStatus)
+{
+  if (queryResult.isFailed() || queryResult.getRowCount() <= 0)
+  {
+    return fallbackStatus;
+  }
+  vector<bool> results = queryResult.getSimpleResults(0, fo::stringToBool);
+  if (results.empty())
+  {
+    return fallbackStatus;
+  }
+  return results[0] ? COMPATIBLE : NOTCOMPATIBLE;
+}
+} // namespace
+
 /**
  * Default constructor for CompatibilityDatabaseHandler
  * @param dbManager DBManager to be used
@@ -118,8 +142,15 @@ vector<tuple<unsigned long, string>> CompatibilityDatabaseHandler::
             ("SELECT rf_licensetype FROM license_ref WHERE rf_pk = $1"),
             unsigned long),
         i);
+    if (queryResult.isFailed() || queryResult.getRowCount() <= 0)
+    {
+      continue;
+    }
     vector<string> vec2 = queryResult.getRow(0);
-    vec.emplace_back(i, vec2[0]);
+    if (!vec2.empty())
+    {
+      vec.emplace_back(i, vec2[0]);
+    }
   }
   return vec;
 }
@@ -141,22 +172,7 @@ CompatibilityStatus CompatibilityDatabaseHandler::queryRule1(
            "$2) OR (second_rf_fk = $1 AND first_rf_fk = $2)"),
           unsigned long, unsigned long),
       get<0>(lic1), get<0>(lic2));
-  if (queryResult.getRowCount() == 0)
-  {
-    return UNKNOWN;
-  }
-  else
-  {
-    bool result = queryResult.getSimpleResults(0, fo::stringToBool)[0];
-    if (result)
-    {
-      return COMPATIBLE;
-    }
-    else
-    {
-      return NOTCOMPATIBLE;
-    }
-  }
+  return extractCompatibilityStatus(queryResult, UNKNOWN);
 }
 
 /**
@@ -178,22 +194,7 @@ CompatibilityStatus CompatibilityDatabaseHandler::queryRule2(
                                      "OR (second_type = $1 AND first_type = $2)"),
                                     char*, char*),
       get<1>(lic1).c_str(), get<1>(lic2).c_str());
-  if (queryResult.getRowCount() == 0)
-  {
-    return UNKNOWN;
-  }
-  else
-  {
-    bool result = queryResult.getSimpleResults(0, fo::stringToBool)[0];
-    if (result)
-    {
-      return COMPATIBLE;
-    }
-    else
-    {
-      return NOTCOMPATIBLE;
-    }
-  }
+  return extractCompatibilityStatus(queryResult, UNKNOWN);
 }
 
 /**
@@ -221,22 +222,7 @@ CompatibilityStatus CompatibilityDatabaseHandler::queryRule3(
           unsigned long, char*, unsigned long, char*),
       licenseId1, licenseType2, licenseId2, licenseType1);
 
-  if (queryResult.getRowCount() == 0)
-  {
-    return UNKNOWN;
-  }
-  else
-  {
-    bool result = queryResult.getSimpleResults(0, fo::stringToBool)[0];
-    if (result)
-    {
-      return COMPATIBLE;
-    }
-    else
-    {
-      return NOTCOMPATIBLE;
-    }
-  }
+  return extractCompatibilityStatus(queryResult, UNKNOWN);
 }
 
 /**
@@ -258,7 +244,12 @@ bool CompatibilityDatabaseHandler::check(unsigned long id1, unsigned long id2,
            "pfile_fk = $3)"),
           unsigned long, unsigned long, unsigned long),
       id1, id2, pFileId);
-  return queryResult.getSimpleResults(0, fo::stringToBool)[0];
+  if (queryResult.isFailed() || queryResult.getRowCount() <= 0)
+  {
+    return false;
+  }
+  vector<bool> results = queryResult.getSimpleResults(0, fo::stringToBool);
+  return !results.empty() && results[0];
 }
 
 /**
@@ -310,16 +301,7 @@ CompatibilityStatus CompatibilityDatabaseHandler::getDefaultRule() const
           "SELECT compatibility FROM license_rules "
           "WHERE first_rf_fk IS NULL AND second_rf_fk IS NULL AND "
           "first_type IS NULL AND second_type IS NULL;"));
-  if (queryResult.getRowCount() == 0)
-  {
-    return COMPATIBLE;
-  }
-  bool result = queryResult.getSimpleResults(0, fo::stringToBool)[0];
-  if (result)
-  {
-    return COMPATIBLE;
-  }
-  return NOTCOMPATIBLE;
+  return extractCompatibilityStatus(queryResult, COMPATIBLE);
 }
 
 /**
@@ -339,7 +321,7 @@ std::vector<unsigned long> CompatibilityDatabaseHandler::
        "  AND am.ars_success = true "
        "WHERE agent_name IN (" FOSSOLOGY_SCANNER_AGENT_NAME_ARRAY ") "
        "ORDER BY agent_name, agent_ts DESC;"),
-      unsigned long),
+      int),
     uploadId);
   return agentIdResult.getSimpleResults(0, fo::stringToUnsignedLong);
 }
@@ -358,7 +340,7 @@ std::vector<unsigned long> CompatibilityDatabaseHandler::
           ("SELECT DISTINCT rf_fk FROM "
            "upload_clearing_license "
            "WHERE upload_fk = $1 AND group_fk = $2;"),
-          unsigned long, unsigned long),
+          int, int),
       uploadId, groupId);
   return agentIdResult.getSimpleResults(0, fo::stringToUnsignedLong);
 }
