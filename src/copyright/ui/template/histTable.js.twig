@@ -257,6 +257,8 @@ function createPlaneTableBase{{ table.type }}(activated) {
       aoData.push({ "name":"item", "value": "{{ table.uploadTreeId }}" });
       aoData.push({ "name":"type", "value": "{{ table.type }}" });
       aoData.push({ "name":"filter", "value": "{{ table.filter }}" });
+      var inverseSearchBox = activated ? '#inverseSearchActivated{{ table.type }}' : '#inverseSearchDeactivated{{ table.type }}';
+      aoData.push({ "name":"isInverse", "value": $(inverseSearchBox).is(':checked') ? "true" : "false" });
       $.getJSON(sSource, aoData, fnCallback).fail(function() {
         if (confirm("You are not logged in. Go to login page?"))
           window.location.href = "?mod=auth";
