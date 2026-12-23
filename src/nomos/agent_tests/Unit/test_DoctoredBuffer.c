@@ -274,6 +274,74 @@ void test_4_removeBackslashesAndGTroffIndicators()
 }
 
 /**
+ * \brief troff's zero-width \\& joins the text around it
+ * \test
+ * -# "\\&" inside a word and inside a version number becomes INVISIBLE
+ * -# Compressing the buffer gives the joined word and version
+ */
+void test_4b_troffZeroWidthJoins()
+{
+  initializeCurScan(&cur);
+  char* textBuffer = g_strdup_printf("Ver\\&sion 2\\&.1 or GPL\\&v3\\n end");
+
+  removeBackslashesAndGTroffIndicators(textBuffer);
+  CU_ASSERT_STRING_EQUAL(textBuffer,
+      "Ver\377\377sion 2\377\377.1 or GPL\377\377v3   end");
+
+  compressDoctoredBuffer(textBuffer);
+  CU_ASSERT_STRING_EQUAL(textBuffer, "Version 2.1 or GPLv3   end");
+  g_free(textBuffer);
+}
+
+/**
+ * \brief The licence list of a FOSS exception is blanked
+ * \test
+ * -# Rows under a "License Name ... Copyright Date" header become spaces
+ * -# The header, line ends and the prose after the list stay
+ * -# A row with a comma is still a row
+ * -# A table without the copyright date header is left alone
+ */
+void test_4c_blankLicenceTables()
+{
+  char* text = g_strdup("Terms.\nLicense name Version(s)/Copyright Date\n"
+      "Academic Free License 2.0\n|PHP License |3.0 |\n"
+      "Due to the many variants of some of the above licenses, we require that any\n");
+  blankLicenceTables(text);
+  CU_ASSERT_STRING_EQUAL(text, "Terms.\nLicense name Version(s)/Copyright Date\n"
+      "                         \n                   \n"
+      "Due to the many variants of some of the above licenses, we require that any\n");
+  g_free(text);
+
+  text = g_strdup("License Name Versions/Copyright Date\n .\nIBM Public License, Version 1.0\n\nAfter the list\n");
+  blankLicenceTables(text);
+  CU_ASSERT_STRING_EQUAL(text, "License Name Versions/Copyright Date\n  \n                               \n\nAfter the list\n");
+  g_free(text);
+
+  text = g_strdup("Component | License Name | Version\nzlib | Zlib | 1.3\n");
+  blankLicenceTables(text);
+  CU_ASSERT_STRING_EQUAL(text, "Component | License Name | Version\nzlib | Zlib | 1.3\n");
+  g_free(text);
+}
+
+/**
+ * \brief A version's "+" survives the punctuation after it
+ * \test
+ * -# "GPLv3+." and "(GPL-2+)" keep the "+" the or-later patterns read
+ * -# A "+" between letters is still blanked
+ */
+void test_5b_plusBeforePunctuation()
+{
+  initializeCurScan(&cur);
+  int isCR = NO;
+  char* textBuffer = g_strdup_printf("under GPLv3+. and (GPL-2+) or a+b");
+  convertWhitespaceToSpaceAndRemoveSpecialChars(textBuffer, isCR);
+  CU_ASSERT_PTR_NOT_NULL(strstr(textBuffer, "GPLv3+"));
+  CU_ASSERT_PTR_NOT_NULL(strstr(textBuffer, "GPL-2+ "));
+  CU_ASSERT_PTR_NOT_NULL(strstr(textBuffer, "a b"));
+  g_free(textBuffer);
+}
+
+/**
  * \brief Test for convertWhitespaceToSpaceAndRemoveSpecialChars()
  * \test
  * Step 5: convert white-space to real spaces, and remove
@@ -471,7 +539,10 @@ CU_TestInfo doctorBuffer_testcases[] =
 { "Testing removeLineComments:", test_2_removeLineComments },
 { "Testing cleanUpPostscript:", test_3_cleanUpPostscript },
 { "Testing removeBackslashes:", test_4_removeBackslashesAndGTroffIndicators },
+{ "Testing troff zero-width joins:", test_4b_troffZeroWidthJoins },
+{ "Testing licence table blanking:", test_4c_blankLicenceTables },
 { "Testing convertWhitespace:", test_5_convertWhitespaceToSpaceAndRemoveSpecialChars },
+{ "Testing plus before punctuation:", test_5b_plusBeforePunctuation },
 { "Testing dehyphen:", test_6_dehyphen },
 { "Testing dehyphen2:", test_6a_dehyphen },
 { "Testing removePunctuation:", test_7_removePunctuation },

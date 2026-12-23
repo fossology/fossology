@@ -1626,11 +1626,11 @@
   $Schema["TABLE"]["personal_access_tokens"]["user_fk"]["ALTER"] = "ALTER TABLE \"personal_access_tokens\" ALTER COLUMN \"user_fk\" SET NOT NULL";
 
   $Schema["TABLE"]["personal_access_tokens"]["created_on"]["DESC"] = "COMMENT ON COLUMN \"personal_access_tokens\".\"created_on\" IS 'When this token was created'";
-  $Schema["TABLE"]["personal_access_tokens"]["created_on"]["ADD"] = "ALTER TABLE \"personal_access_tokens\" ADD COLUMN \"created_on\" date DEFAULT now()";
+  $Schema["TABLE"]["personal_access_tokens"]["created_on"]["ADD"] = "ALTER TABLE \"personal_access_tokens\" ADD COLUMN \"created_on\" timestamptz DEFAULT now()";
   $Schema["TABLE"]["personal_access_tokens"]["created_on"]["ALTER"] = "ALTER TABLE \"personal_access_tokens\" ALTER COLUMN \"created_on\" SET NOT NULL, ALTER COLUMN \"created_on\" SET DEFAULT now()";
 
   $Schema["TABLE"]["personal_access_tokens"]["expire_on"]["DESC"] = "COMMENT ON COLUMN \"personal_access_tokens\".\"expire_on\" IS 'When this token will expire'";
-  $Schema["TABLE"]["personal_access_tokens"]["expire_on"]["ADD"] = "ALTER TABLE \"personal_access_tokens\" ADD COLUMN \"expire_on\" date";
+  $Schema["TABLE"]["personal_access_tokens"]["expire_on"]["ADD"] = "ALTER TABLE \"personal_access_tokens\" ADD COLUMN \"expire_on\" timestamptz";
   $Schema["TABLE"]["personal_access_tokens"]["expire_on"]["ALTER"] = "ALTER TABLE \"personal_access_tokens\" ALTER COLUMN \"expire_on\" DROP NOT NULL";
 
   $Schema["TABLE"]["personal_access_tokens"]["token_scope"]["DESC"] = "COMMENT ON COLUMN \"personal_access_tokens\".\"token_scope\" IS 'Scope of the token (r=read only, w=read and write)'";
@@ -1642,8 +1642,8 @@
   $Schema["TABLE"]["personal_access_tokens"]["token_name"]["ALTER"] = "ALTER TABLE \"personal_access_tokens\" ALTER COLUMN \"token_name\" SET NOT NULL";
 
   $Schema["TABLE"]["personal_access_tokens"]["token_key"]["DESC"] = "COMMENT ON COLUMN \"personal_access_tokens\".\"token_key\" IS 'The secret key for token verification'";
-  $Schema["TABLE"]["personal_access_tokens"]["token_key"]["ADD"] = "ALTER TABLE \"personal_access_tokens\" ADD COLUMN \"token_key\" char(40) DEFAULT NULL::char";
-  $Schema["TABLE"]["personal_access_tokens"]["token_key"]["ALTER"] = "ALTER TABLE \"personal_access_tokens\" ALTER COLUMN \"token_key\" DROP NOT NULL, ALTER COLUMN \"token_key\" SET DEFAULT NULL::char";
+  $Schema["TABLE"]["personal_access_tokens"]["token_key"]["ADD"] = "ALTER TABLE \"personal_access_tokens\" ADD COLUMN \"token_key\" char(40)";
+  $Schema["TABLE"]["personal_access_tokens"]["token_key"]["ALTER"] = "ALTER TABLE \"personal_access_tokens\" ALTER COLUMN \"token_key\" DROP NOT NULL";
 
   $Schema["TABLE"]["personal_access_tokens"]["active"]["DESC"] = "COMMENT ON COLUMN \"personal_access_tokens\".\"active\" IS 'True if token is active, false otherwise'";
   $Schema["TABLE"]["personal_access_tokens"]["active"]["ADD"] = "ALTER TABLE \"personal_access_tokens\" ADD COLUMN \"active\" bool";
@@ -2332,9 +2332,9 @@
   $Schema["TABLE"]["users"]["spdx_settings"]["ADD"] = "ALTER TABLE \"users\" ADD COLUMN \"spdx_settings\" text DEFAULT 'unchecked,unchecked,unchecked'::text";
   $Schema["TABLE"]["users"]["spdx_settings"]["ALTER"] = "ALTER TABLE \"users\" ALTER COLUMN \"spdx_settings\" DROP NOT NULL, ALTER COLUMN \"spdx_settings\" SET DEFAULT 'unchecked,unchecked,unchecked'::text";
 
-  $Schema["TABLE"]["users"]["cyclonedx_settings"]["DESC"] = "COMMENT ON COLUMN \"users\".\"cyclonedx_settings\" IS 'Comma-separated CycloneDX export settings: osselot_export,cyclonedx_license_comment,ignore_files_wo_info as checked/unchecked values'";
-  $Schema["TABLE"]["users"]["cyclonedx_settings"]["ADD"] = "ALTER TABLE \"users\" ADD COLUMN \"cyclonedx_settings\" text DEFAULT 'unchecked,unchecked,unchecked'::text";
-  $Schema["TABLE"]["users"]["cyclonedx_settings"]["ALTER"] = "ALTER TABLE \"users\" ALTER COLUMN \"cyclonedx_settings\" DROP NOT NULL, ALTER COLUMN \"cyclonedx_settings\" SET DEFAULT 'unchecked,unchecked,unchecked'::text";
+  $Schema["TABLE"]["users"]["cyclonedx_settings"]["DESC"] = "COMMENT ON COLUMN \"users\".\"cyclonedx_settings\" IS 'Comma-separated CycloneDX export settings: osselot_export,cyclonedx_license_comment,ignore_files_wo_info,custom_tag_namespace,spec_version'";
+  $Schema["TABLE"]["users"]["cyclonedx_settings"]["ADD"] = "ALTER TABLE \"users\" ADD COLUMN \"cyclonedx_settings\" text DEFAULT 'unchecked,unchecked,unchecked,fossology:,1.7'::text";
+  $Schema["TABLE"]["users"]["cyclonedx_settings"]["ALTER"] = "ALTER TABLE \"users\" ALTER COLUMN \"cyclonedx_settings\" DROP NOT NULL, ALTER COLUMN \"cyclonedx_settings\" SET DEFAULT 'unchecked,unchecked,unchecked,fossology:,1.7'::text";
 
   $Schema["TABLE"]["report_info"]["ri_pk"]["DESC"] = "";
   $Schema["TABLE"]["report_info"]["ri_pk"]["ADD"] = "ALTER TABLE \"report_info\" ADD COLUMN \"ri_pk\" int4 DEFAULT nextval('report_info_pk_seq'::regclass)";
@@ -2403,6 +2403,10 @@
   $Schema["TABLE"]["report_info"]["ri_spdx_selection"]["DESC"] = "";
   $Schema["TABLE"]["report_info"]["ri_spdx_selection"]["ADD"] = "ALTER TABLE \"report_info\" ADD COLUMN \"ri_spdx_selection\" text";
   $Schema["TABLE"]["report_info"]["ri_spdx_selection"]["ALTER"] = "ALTER TABLE \"report_info\" ALTER COLUMN \"ri_spdx_selection\" DROP NOT NULL";
+
+  $Schema["TABLE"]["report_info"]["ri_cyclonedx_selection"]["DESC"] = "COMMENT ON COLUMN \"report_info\".\"ri_cyclonedx_selection\" IS 'CycloneDX report settings of the upload as a JSON object; NULL means the upload owner''s defaults apply'";
+  $Schema["TABLE"]["report_info"]["ri_cyclonedx_selection"]["ADD"] = "ALTER TABLE \"report_info\" ADD COLUMN \"ri_cyclonedx_selection\" text";
+  $Schema["TABLE"]["report_info"]["ri_cyclonedx_selection"]["ALTER"] = "ALTER TABLE \"report_info\" ALTER COLUMN \"ri_cyclonedx_selection\" DROP NOT NULL";
 
   $Schema["TABLE"]["report_info"]["ri_excluded_obligations"]["DESC"] = "";
   $Schema["TABLE"]["report_info"]["ri_excluded_obligations"]["ADD"] = "ALTER TABLE \"report_info\" ADD COLUMN \"ri_excluded_obligations\" json";

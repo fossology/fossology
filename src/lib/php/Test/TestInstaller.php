@@ -26,8 +26,8 @@ class TestInstaller
     $confFile = $sysConf."/fossology.conf";
     $fakeInstallationDir = "$sysConf/inst";
 
-    $projectGroup = `id -g -n`;
-    $projectUser = `id -u -n`;
+    $projectGroup = shell_exec('id -g -n');
+    $projectUser = shell_exec('id -u -n');
     $config = "[FOSSOLOGY]\ndepth = 0\npath = $sysConf/repo\n" .
       "[DIRECTORIES]\nMODDIR = $fakeInstallationDir\n" .
       "PROJECTGROUP = $projectGroup\n" .
@@ -69,15 +69,21 @@ class TestInstaller
 
   public function install($srcDir)
   {
+    if (!is_file("$srcDir/TestInstall.make")) {
+      return false;
+    }
     $sysConfDir = $this->sysConf;
-    exec("make MODDIR=$sysConfDir DESTDIR= BINDIR=$sysConfDir SYSCONFDIR=$sysConfDir -C $srcDir --file=TestInstall.make install", $unused, $rt);
+    exec("make MODDIR=$sysConfDir DESTDIR= BINDIR=$sysConfDir SYSCONFDIR=$sysConfDir -C $srcDir --file=TestInstall.make install 2>&1", $unused, $rt);
     return ($rt != 0);
   }
 
   public function uninstall($srcDir)
   {
+    if (!is_file("$srcDir/TestInstall.make")) {
+      return false;
+    }
     $sysConfDir = $this->sysConf;
-    exec("make MODDIR=$sysConfDir DESTDIR= BINDIR=$sysConfDir SYSCONFDIR=$sysConfDir -C $srcDir --file=TestInstall.make uninstall", $unused, $rt);
+    exec("make MODDIR=$sysConfDir DESTDIR= BINDIR=$sysConfDir SYSCONFDIR=$sysConfDir -C $srcDir --file=TestInstall.make uninstall 2>&1", $unused, $rt);
     $modEnabled = "$sysConfDir/mods-enabled";
     if (is_dir($modEnabled)) {
       rmdir($modEnabled);

@@ -4,15 +4,42 @@
 
 # SPDX-License-Identifier: GPL-2.0-only
 #
-# This script checks to see if the the fossology db exists and if not
-# then creates it.
+# This script checks to see if the fossology db exists and if not
+# then creates it. The database name is read from Db.conf; if Db.conf has
+# no dbname, FOSSOLOGY_DB_NAME is used, and then "fossology".
 
 if [ "$FOSSOLOGY_DB_HOST" ]; then
   echo "NOTE: using external DB on host $FOSSOLOGY_DB_HOST"
   exit 0
 fi
 
+DBCONF="@FO_SYSCONFDIR@/Db.conf"
+DBNAME=""
+if [ -r "$DBCONF" ]; then
+  DBNAME=$(sed -n 's/^[[:space:]]*dbname[[:space:]]*=[[:space:]]*\([^;[:space:]]*\).*$/\1/p' "$DBCONF" | head -n 1)
+fi
+if [ -z "$DBNAME" ]; then
+  DBNAME="${FOSSOLOGY_DB_NAME:-fossology}"
+elif [ -n "$FOSSOLOGY_DB_NAME" ] && [ "$FOSSOLOGY_DB_NAME" != "$DBNAME" ]; then
+  echo "WARNING: FOSSOLOGY_DB_NAME '$FOSSOLOGY_DB_NAME' differs from dbname '$DBNAME' in $DBCONF, using '$DBNAME'"
+fi
+case "$DBNAME" in
+  ''|*[!A-Za-z0-9_]*)
+    echo "ERROR: invalid database name '$DBNAME' (use only letters, digits and _)"
+    exit 1
+    ;;
+esac
+# PostgreSQL truncates identifiers longer than 63 bytes
+if [ ${#DBNAME} -gt 63 ]; then
+  echo "ERROR: database name '$DBNAME' is longer than 63 characters"
+  exit 1
+fi
+
 echo "*** Setting up the FOSSology database ***"
+
+db_exists() {
+   su --whitelist-environment="PGHOST" postgres -c "psql --tuples-only --no-align --command \"select 1 from pg_database where datname = '$DBNAME';\""|grep -q 1
+}
 
 # At some point this is where we could dynamically set the db password
 
@@ -35,35 +62,36 @@ if [ $? != 0 ]; then
 fi
 
 # then check to see if the db already exists
-su --whitelist-environment="PGHOST" postgres -c "psql --tuples-only --command \"select * from pg_database where datname = 'fossology';\""|grep fossology >/dev/null 2>&1
-if [ $? = 0 ]; then
-   echo "NOTE: fossology database already exists, not creating"
+if db_exists; then
+   echo "NOTE: $DBNAME database already exists, not creating"
    echo "*** Checking for plpgsql support ***"
-   su --whitelist-environment="PGHOST" postgres -c 'echo "SELECT * FROM pg_language;" | psql -t fossology' |grep -q plpgsql
+   su --whitelist-environment="PGHOST" postgres -c "echo 'SELECT * FROM pg_language;' | psql -t $DBNAME" |grep -q plpgsql
    if [ $? = 0 ]; then
-      echo "NOTE: plpgsql already exists in fossology database, good"
+      echo "NOTE: plpgsql already exists in $DBNAME database, good"
    else
       echo "NOTE: plpgsql doesn't exist, adding"
-      su --whitelist-environment="PGHOST" postgres -c 'echo "CREATE LANGUAGE plpgsql;" | psql fossology'
+      su --whitelist-environment="PGHOST" postgres -c "echo 'CREATE LANGUAGE plpgsql;' | psql $DBNAME"
       if [ $? != 0 ]; then
-         echo "ERROR: failed to add plpgsql to fossology database"
+         echo "ERROR: failed to add plpgsql to $DBNAME database"
       fi
    fi
    echo "*** Checking for 'uuid-ossp' support ***"
-   su --whitelist-environment="PGHOST" postgres -c 'echo "SELECT * FROM pg_extension;" | psql -t fossology' |grep -q uuid-ossp
+   su --whitelist-environment="PGHOST" postgres -c "echo 'SELECT * FROM pg_extension;' | psql -t $DBNAME" |grep -q uuid-ossp
    if [ $? = 0 ]; then
-      echo "NOTE: 'uuid-ossp' already exists in fossology database, good"
+      echo "NOTE: 'uuid-ossp' already exists in $DBNAME database, good"
    else
       echo "NOTE: 'uuid-ossp' doesn't exist, adding"
-      su --whitelist-environment="PGHOST" postgres -c 'echo "CREATE EXTENSION \"uuid-ossp\";" | psql fossology'
+      su --whitelist-environment="PGHOST" postgres -c "echo 'CREATE EXTENSION \"uuid-ossp\";' | psql $DBNAME"
       if [ $? != 0 ]; then
-         echo "ERROR: failed to add 'uuid-ossp' to fossology database"
+         echo "ERROR: failed to add 'uuid-ossp' to $DBNAME database"
       fi
    fi
 else
    echo "*** Initializing database ***"
-   su --whitelist-environment="PGHOST" postgres -c psql < @FO_LIBEXECDIR@/fossologyinit.sql
-   if [ $? != 0 ] ; then
+   su --whitelist-environment="PGHOST" postgres -c "psql -v dbname=$DBNAME" < @FO_LIBEXECDIR@/fossologyinit.sql
+   # psql exits 0 even when statements in the script fail, so check the
+   # database was really created
+   if [ $? != 0 ] || ! db_exists; then
       echo "ERROR: Database failed during configuration."
       exit 1
    fi

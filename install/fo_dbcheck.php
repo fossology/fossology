@@ -25,7 +25,6 @@ $AllPossibleOpts = "abc:defghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456
 
 /* defaults */
 $Verbose = false;
-$DatabaseName = "fossology";
 $UpdateLiceneseRef = false;
 $sysconfdir = '';
 

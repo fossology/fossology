@@ -21,7 +21,7 @@ require_once ('../../../tests/TestEnvironment.php');
 require_once('../../../tests/testClasses/timer.php');
 
 $start = new timer();
-$Svn = `svnversion`;
+$Svn = shell_exec('svnversion');
 $date = date('Y-m-d');
 $time = date('h:i:s-a');
 print "\nStarting Basic Functional Tests on: " . $date . " at " . $time . "\n";

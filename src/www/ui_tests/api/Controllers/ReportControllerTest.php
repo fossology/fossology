@@ -23,6 +23,7 @@ use Fossology\UI\Api\Exceptions\HttpServiceUnavailableException;
 use Fossology\UI\Api\Helper\DbHelper;
 use Fossology\UI\Api\Helper\ResponseHelper;
 use Fossology\UI\Api\Helper\RestHelper;
+use Fossology\UI\Api\Models\ApiVersion;
 use Fossology\UI\Api\Models\Info;
 use Fossology\UI\Api\Models\InfoType;
 use Mockery as M;
@@ -39,6 +40,9 @@ use Symfony\Component\HttpFoundation\ResponseHeaderBag;
  */
 class ReportControllerTest extends \PHPUnit\Framework\TestCase
 {
+  public $dbHelper;
+  public $restHelper;
+
 
   /**
    * @var array $reportsAllowed
@@ -51,6 +55,7 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
     'spdx2csv',
     'readmeoss',
     'unifiedreport',
+    'markdownreport',
     'clixml',
     'decisionexporter',
     'cyclonedx',
@@ -107,6 +112,12 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
    * FoUnifiedReportGenerator mock
    */
   private $unifiedPlugin;
+
+  /**
+  * @var M\MockInterface $markdownPlugin
+  * FoMarkdownReportGenerator mock
+   */
+  private $markdownPlugin;
 
   /**
    * @var M\MockInterface $downloadPlugin
@@ -168,6 +179,7 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
     $this->readmeossPlugin = M::mock('ReadMeOssPlugin');
     $this->clixmlPlugin = M::mock('CliXmlGeneratorUi');
     $this->unifiedPlugin = M::mock('FoUnifiedReportGenerator');
+    $this->markdownPlugin = M::mock('FoMarkdownReportGenerator');
     $this->decisionExporterPlugin = M::mock('DecisionExporterAgentPlugin');
     $this->cyclonedxPlugin = M::mock('CycloneDXGeneratorUi');
     $this->spdx3Plugin = M::mock('SpdxThreeGeneratorUi');
@@ -190,6 +202,9 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
     $this->restHelper->shouldReceive('getPlugin')
       ->withArgs(array('agent_founifiedreport'))
       ->andReturn($this->unifiedPlugin);
+    $this->restHelper->shouldReceive('getPlugin')
+      ->withArgs(array('agent_fomarkdownreport'))
+      ->andReturn($this->markdownPlugin);
     $this->restHelper->shouldReceive('getPlugin')
       ->withArgs(['agent_fodecisionexporter'])->andReturn($this->decisionExporterPlugin);
     $this->restHelper->shouldReceive('getPlugin')
@@ -263,15 +278,21 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
    * @param string  $reportFormat
    * @return Response
    */
-  private function getResponseForReport($uploadId, $reportFormat)
+  private function getResponseForReport($uploadId, $reportFormat, $apiVersion = ApiVersion::V1)
   {
-    $GLOBALS["apiBasePath"] = "/repo/api/v1";
+    $GLOBALS["apiBasePath"] = "/repo/api/v" . $apiVersion;
     $requestHeaders = new Headers();
-    $requestHeaders->setHeader('uploadId', $uploadId);
-    $requestHeaders->setHeader('reportFormat', $reportFormat);
+    if ($apiVersion === ApiVersion::V1) {
+      $requestHeaders->setHeader('uploadId', $uploadId);
+      $requestHeaders->setHeader('reportFormat', $reportFormat);
+    }
     $body = $this->streamFactory->createStream();
     $request = new Request("GET", new Uri("HTTP", "localhost", 80,
-      "/repo/api/v1/report"), $requestHeaders, [], [], $body);
+      $GLOBALS["apiBasePath"] . "/report"), $requestHeaders, [], [], $body);
+    $request = $request->withAttribute(ApiVersion::ATTRIBUTE_NAME, $apiVersion);
+    if ($apiVersion === ApiVersion::V2) {
+      $request = $request->withQueryParams(array('uploadId' => $uploadId, 'reportFormat' => $reportFormat));
+    }
     $response = new ResponseHelper();
     return $this->reportController->getReport($request, $response, []);
   }
@@ -280,8 +301,9 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
    * @test
    * -# Test ReportController::getReport() for all available report types
    * -# Check the response for 201
+  * @dataProvider apiVersionsProvider
    */
-  public function testGetReportAllFormats()
+  public function testGetReportAllFormats($apiVersion)
   {
     $uploadId = 3;
     $upload = $this->getUpload($uploadId);
@@ -297,6 +319,8 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
       ->withArgs([$this->groupId, $upload])->andReturn([32, 33, ""]);
     $this->unifiedPlugin->shouldReceive('scheduleAgent')
       ->withArgs([$this->groupId, $upload])->andReturn([32, 33, ""]);
+    $this->markdownPlugin->shouldReceive('scheduleAgent')
+      ->withArgs([$this->groupId, $upload])->andReturn([32, 33, ""]);
     $this->clixmlPlugin->shouldReceive('scheduleAgent')
       ->withArgs([$this->groupId, $upload])->andReturn([32, 33, ""]);
     $this->decisionExporterPlugin->shouldReceive('scheduleAgent')
@@ -307,16 +331,21 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
       ->withArgs([$this->groupId, $upload, M::anyOf('spdx3json', 'spdx3rdf', 'spdx3jsonld', 'spdx3tv')])
       ->andReturn([32, 33, ""]);
 
-    $expectedResponse = new Info(201, "http://localhost/repo/api/v1/report/32",
+    $expectedResponse = new Info(201, "http://localhost/repo/api/v" . $apiVersion . "/report/32",
       InfoType::INFO);
 
     foreach ($this->reportsAllowed as $reportFormat) {
-      $actualResponse = $this->getResponseForReport($uploadId, $reportFormat);
+      $actualResponse = $this->getResponseForReport($uploadId, $reportFormat, $apiVersion);
       $this->assertEquals($expectedResponse->getArray(),
         $this->getResponseJson($actualResponse));
       $this->assertEquals($expectedResponse->getCode(),
         $actualResponse->getStatusCode());
     }
+  }
+
+  public static function apiVersionsProvider()
+  {
+    return array(array(ApiVersion::V1), array(ApiVersion::V2));
   }
 
   /**
@@ -381,8 +410,9 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
    * -# Replicate expected headers
    * -# Check for actual headers
    * -# Check for actual file content
+  * @dataProvider downloadableReportsProvider
    */
-  public function testDownloadReport()
+  public function testDownloadReport($reportFormat)
   {
     $reportId = 43;
     $uploadId = 3;
@@ -390,7 +420,7 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
     $this->dbManager->shouldReceive('getSingleRow')
       ->withArgs(['SELECT jq_type FROM jobqueue WHERE jq_job_fk = $1',
         [$reportId], "reportValidity"])
-      ->andReturn(["jq_type" => $this->reportsAllowed[1]]);
+      ->andReturn(["jq_type" => $reportFormat]);
     $this->dbManager->shouldReceive('getSingleRow')
       ->withArgs(['SELECT job_upload_fk FROM job WHERE job_pk = $1',
         [$reportId], "reportFileUpload"])
@@ -433,6 +463,11 @@ class ReportControllerTest extends \PHPUnit\Framework\TestCase
     $this->assertEquals($expectedResponse->getHeaders(),
       $actualResponse->getHeaders());
     unlink($tmpfile);
+  }
+
+  public static function downloadableReportsProvider()
+  {
+    return array(array('markdownreport'), array('unifiedreport'), array('clixml'), array('spdx2'));
   }
 
   /**

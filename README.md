@@ -24,7 +24,7 @@ https://fossology.org/
 
 ## Requirements
 
-The PHP versions 7.3 and later are supported to work for FOSSology. FOSSology requires PostgreSQL as the database server and Apache HTTP Server 2.4+ as the web server. These and more dependencies are installed by `utils/fo-installdeps`.
+The minimum required PHP version is 8.1. FOSSology requires PostgreSQL as the database server and Apache HTTP Server 2.4+ as the web server. These and more dependencies are installed by `utils/fo-installdeps`.
 
 To install Python dependencies, run `install/fo-install-pythondeps`.
 
@@ -157,7 +157,12 @@ See [Contact Us](https://www.fossology.org/about/contact/)
 
 ## Contributing
 
-We really like contributions in several forms, see [CONTRIBUTING.md](CONTRIBUTING.md)
+We really like contributions in several forms, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+For AI-assisted development, FOSSology also provides an [AGENTS.md](AGENTS.md)
+guide at the repository root, with module-specific AGENTS.md files under
+`src/<module>/`. These files summarize the local architecture, expectations,
+and safety rules that help AI agents make smaller, more targeted changes.
 
 ## Licensing
 

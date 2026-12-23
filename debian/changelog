@@ -1,3 +1,17 @@
+fossology (4.8.0~rc1-2) unstable; urgency=low
+
+  * New upstream release
+  * https://github.com/fossology/fossology/releases/tag/4.8.0-rc2 for details
+
+ -- Kaushlendra Pratap Singh <kaushlendra-pratap.singh@siemens.com>  Thu, 17 Dec 2026 23:38:02 +0530
+
+fossology (4.8.0~rc1-1) unstable; urgency=low
+
+  * New upstream release
+  * https://github.com/fossology/fossology/releases/tag/4.8.0-rc1 for details
+
+ -- Shaheem Azmal M MD <shaheem.azmal@siemens.com>  Mon, 30 Nov 2026 16:45:05 +0530
+
 fossology (4.7.1-1) unstable; urgency=low
 
   * New upstream release

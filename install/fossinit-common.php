@@ -130,6 +130,45 @@ function bootstrap($sysconfdir="")
 }
 
 /**
+ * @brief Get the database name from Db.conf.
+ *
+ * @param string $sysconfdir FOSSology system configuration directory
+ * @return string
+ */
+function getDatabaseNameFromConfig($sysconfdir)
+{
+  $dbConfFile = "$sysconfdir/Db.conf";
+  if (!is_readable($dbConfFile)) {
+    return "fossology";
+  }
+  $dbConf = parse_ini_file($dbConfFile, false, INI_SCANNER_RAW);
+  if ($dbConf === false || !array_key_exists('dbname', $dbConf) ||
+      $dbConf['dbname'] === '') {
+    return "fossology";
+  }
+  return $dbConf['dbname'];
+}
+
+/**
+ * @brief Get the database name to use, checking the -d option against Db.conf.
+ *
+ * The database connection is always opened with the settings in Db.conf, so
+ * a different name given with -d can not be honoured.
+ *
+ * @param string|null $databaseName Name given with -d, null if not given
+ * @param string $sysconfdir FOSSology system configuration directory
+ * @return string|false Database name from Db.conf, false if -d does not match
+ */
+function resolveDatabaseName($databaseName, $sysconfdir)
+{
+  $configuredName = getDatabaseNameFromConfig($sysconfdir);
+  if ($databaseName !== null && $databaseName !== $configuredName) {
+    return false;
+  }
+  return $configuredName;
+}
+
+/**
  * @brief Using bash's read command, read input from STDIN.
  *
  * This function runs a new bash shell and execute read command on it with a
