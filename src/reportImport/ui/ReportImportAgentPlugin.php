@@ -6,6 +6,7 @@
 */
 
 use Fossology\Lib\Plugin\AgentPlugin;
+use Fossology\Lib\Util\FileOperation;
 
 class ReportImportAgentPlugin extends AgentPlugin
 {
@@ -61,10 +62,7 @@ class ReportImportAgentPlugin extends AgentPlugin
 
       global $SysConf;
       $fileBase = $SysConf['FOSSOLOGY']['path']."/ReportImport/";
-      if (!is_dir($fileBase))
-      {
-        mkdir($fileBase,0755,true);
-      }
+      FileOperation::createRepositoryDir($fileBase);
       // TODO: validate filename
       $targetFile = time().'_'.random_int(0, getrandmax()).'_'.$report['name'];
       if (move_uploaded_file($report['tmp_name'], $fileBase.$targetFile))

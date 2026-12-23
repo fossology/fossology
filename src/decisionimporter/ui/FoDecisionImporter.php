@@ -15,6 +15,7 @@
 namespace Fossology\DecisionImporter\UI;
 
 use Fossology\Lib\Plugin\AgentPlugin;
+use Fossology\Lib\Util\FileOperation;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use UnexpectedValueException;
@@ -83,9 +84,7 @@ class FoDecisionImporter extends AgentPlugin
 
       global $SysConf;
       $fileBase = $SysConf['FOSSOLOGY']['path'] . "/DecisionImport/";
-      if (!is_dir($fileBase)) {
-        mkdir($fileBase, 0755, true);
-      }
+      FileOperation::createRepositoryDir($fileBase);
       $targetFile = time() . '_' . rand() . '_' . $report->getClientOriginalName();
       $movedFile = $report->move($fileBase, $targetFile);
       if ($movedFile->isFile()) {
