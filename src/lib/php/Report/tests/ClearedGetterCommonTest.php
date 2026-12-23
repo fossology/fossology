@@ -1,12 +1,14 @@
 <?php
 /*
  SPDX-FileCopyrightText: © 2014 Siemens AG
+ SPDX-FileCopyrightText: © 2026 Kritika Giri <kritikaateteen@gmail.com>
 
  SPDX-License-Identifier: GPL-2.0-only
 */
 
 namespace Fossology\Lib\Report;
 
+use Fossology\Lib\Agent\Agent;
 use Fossology\Lib\Dao\TreeDao;
 use Fossology\Lib\Dao\UploadDao;
 use Mockery as M;
@@ -21,12 +23,34 @@ class TestClearedGetter extends ClearedGetterCommon
     parent::__construct($groupBy);
   }
 
-  protected function getStatements($uploadId, $uploadTreeTableName, $userId = null, $groupId=null)
+  protected function getStatements($uploadId, $uploadTreeTableName, $groupId = null)
   {
     return array(
       array("licenseId" => "371", "risk" => "5", "content" => "1", "text" => "t1", "comments" => "c1", "uploadtree_pk" => 1),
       array("licenseId" => "213", "risk" => "4", "content" => "1", "text" => "t2", "comments" => "c1", "uploadtree_pk" => 2),
-      array("licenseId" => "243", "risk" => "4", "content" => "2", "text" => "t3", "comments" => "c3", "uploadtree_pk" => 3),
+      array("licenseId" => "243", "risk" => "4", "content" => "2", "text" => "t3", "comments" => "c3", "uploadtree_pk" => 3)
+    );
+  }
+
+  protected function getHistogram($uploadId, $groupId)
+  {
+    return array(
+      array(
+        "scannerCount" => 2,
+        "editedCount" => 1,
+        "licenseShortname" => "MIT\f\x1b"
+      )
+    );
+  }
+}
+
+class CachedPathClearedGetter extends ClearedGetterCommon
+{
+  protected function getStatements($uploadId, $uploadTreeTableName, $groupId = null)
+  {
+    return array(
+      array("licenseId" => "10", "content" => "MIT", "text" => "MIT text", "comments" => "", "uploadtree_pk" => 5),
+      array("licenseId" => "11", "content" => "ISC", "text" => "ISC text", "comments" => "", "uploadtree_pk" => 5)
     );
   }
 }
@@ -38,27 +62,29 @@ class WeirdCharClearedGetter extends ClearedGetterCommon
     parent::__construct($groupBy);
   }
 
-  protected function getStatements($uploadId, $uploadTreeTableName, $userId = null, $groupId=null)
+  protected function getStatements($uploadId, $uploadTreeTableName, $groupId = null)
   {
+    return array();
   }
 
   public function getCleared($uploadId, $objectAgent, $groupId = null, $extended = true, $agentcall = null, $isUnifiedReport = false)
   {
     return array(
-      array("good" => "漢", "esc" => "escape", "uml" => ' ü ')
+      array("good" => "漢", "esc" => "esc\x1bape", "uml" => ' ü ')
     );
   }
 }
 
 class GroupingClearedGetter extends ClearedGetterCommon
 {
-  protected function getStatements($uploadId, $uploadTreeTableName, $groupId=null)
+  protected function getStatements($uploadId, $uploadTreeTableName, $groupId = null)
   {
+    return array();
   }
 
-  public function group($statements, $agentCall, $isUnifiedReport)
+  public function group($statements, $agentCall, $isUnifiedReport, $objectAgent = null, $extended = true)
   {
-    return $this->groupStatements($statements, true, $agentCall, $isUnifiedReport, null);
+    return $this->groupStatements($statements, $extended, $agentCall, $isUnifiedReport, $objectAgent);
   }
 }
 
@@ -71,9 +97,16 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
   private $uploadDao;
   /** @var TreeDao|MockInterface */
   private $treeDao;
+  /** @var mixed */
+  private $previousContainer;
+  /** @var bool */
+  private $hadContainer = false;
 
   protected function setUp() : void
   {
+    $this->hadContainer = array_key_exists('container', $GLOBALS);
+    $this->previousContainer = $this->hadContainer ? $GLOBALS['container'] : null;
+
     $this->uploadDao = M::mock(UploadDao::class);
     $this->treeDao = M::mock(TreeDao::class);
 
@@ -87,220 +120,197 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
 
   protected function tearDown() : void
   {
-    $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount()-$this->assertCountBefore);
+    if ($this->hadContainer) {
+      $GLOBALS['container'] = $this->previousContainer;
+    } else {
+      unset($GLOBALS['container']);
+    }
+    $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount() - $this->assertCountBefore);
+    if ($mockeryContainer = M::getContainer()) {
+      $this->addToAssertionCount($mockeryContainer->mockery_getExpectationCount());
+    }
+    M::close();
+  }
+
+  private function mockTreePaths($uploadId, $uploadTreeTableName, $parentId)
+  {
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn($uploadTreeTableName);
+
+    $this->treeDao
+      ->shouldReceive('getMinimalCoveringItem')
+      ->with($uploadId, $uploadTreeTableName)
+      ->once()
+      ->andReturn($parentId);
+
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(1, $uploadTreeTableName, $parentId)
+      ->once()
+      ->andReturn("a/1");
+
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(1)
+      ->once()
+      ->andReturn(array('sha1' => "9B12538E", 'md5' => "MD52538E"));
+
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(2, $uploadTreeTableName, $parentId)
+      ->once()
+      ->andReturn("a/2");
+
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(2)
+      ->once()
+      ->andReturn(array('sha1' => "8C2275AE", 'md5' => "MD5275AE"));
+
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(3, $uploadTreeTableName, $parentId)
+      ->once()
+      ->andReturn("a/b/1");
+
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(3)
+      ->once()
+      ->andReturn(array('sha1' => "CA10238C", 'md5' => "MD50238C"));
   }
 
   public function testGetFileNames()
   {
     $this->clearedGetterTest = new TestClearedGetter();
-
     $uploadId = 1;
-    $parentId = 112;
-    $uploadTreeTableName = "ut";
-
-    $this->uploadDao
-         ->shouldReceive('getUploadtreeTableName')
-         ->with($uploadId)
-         ->andReturn($uploadTreeTableName);
-
-    $this->treeDao
-         ->shouldReceive('getMinimalCoveringItem')
-         ->with($uploadId,$uploadTreeTableName)
-         ->andReturn($parentId);
-
-    $this->treeDao
-         ->shouldReceive('getFullPath')
-         ->with(1, $uploadTreeTableName, $parentId)
-         ->andReturn("a/1");
-
-    $this->treeDao
-         ->shouldReceive('getItemHashes')
-         ->with(1)
-         ->andReturn(array('sha1'=> "9B12538E" ,'md5'=> "MD52538E"));
-
-    $this->treeDao
-         ->shouldReceive('getFullPath')
-         ->with(2, $uploadTreeTableName, $parentId)
-         ->andReturn("a/2");
-
-    $this->treeDao
-         ->shouldReceive('getItemHashes')
-         ->with(2)
-         ->andReturn(array('sha1'=> "8C2275AE" ,'md5'=> "MD5275AE"));
-
-    $this->treeDao
-         ->shouldReceive('getFullPath')
-         ->with(3, $uploadTreeTableName, $parentId)
-         ->andReturn("a/b/1");
-
-    $this->treeDao
-         ->shouldReceive('getItemHashes')
-         ->with(3)
-         ->andReturn(array('sha1'=> "CA10238C" ,'md5'=> "MD50238C"));
-
-    $this->treeDao
-         ->shouldReceive('getFullPath')
-         ->with(4, $uploadTreeTableName, $parentId)
-         ->andReturn("a/4");
-
-    $this->treeDao
-         ->shouldReceive('getItemHashes')
-         ->with(4)
-         ->andReturn(array('sha1'=> "AB12838A" ,'md5'=> "MD52838A"));
+    $this->mockTreePaths($uploadId, "ut", 112);
 
     $statements = $this->clearedGetterTest->getCleared($uploadId, null);
     $expected = array(
       "statements" => array(
         array(
           "licenseId" => "371",
-          "risk" => "5",
           "content" => "1",
-          "text" => "d1",
-          "comments" => "c1",
+          "text" => "t1",
           "files" => array("a/1", "a/2"),
-          "hash" => array("9B12538E","8C2275AE")
-        ),
-        array(
-          "licenseId" => "213",
-          "risk" => "5",
-          "content" => "tf1",
-          "text" => "d1",
-          "comments" => "c1",
-          "files" => array("a/1"),
-          "hash" => array("9B12538E")
+          "hash" => array("9b12538e", "8c2275ae"),
+          "comments" => "c1"
         ),
         array(
           "licenseId" => "243",
-          "risk" => "3",
-          "content" => "tf1",
-          "text" => "d2",
-          "comments" => "c4",
-          "files" => array("a/4"),
-          "hash" => array("AB12838A")
-        ),
-        array(
-          "licenseId" => "8",
-          "risk" => "4",
           "content" => "2",
           "text" => "t3",
-          "comments" => "c3",
           "files" => array("a/b/1"),
-          "hash" => array("CA10238C")
+          "hash" => array("ca10238c"),
+          "comments" => "c3"
         )
       )
     );
-    assertThat(arsort($expected), equalTo($statements));
+    $this->assertSame($expected, $statements);
   }
 
   public function testGetFileNamesGroupByText()
   {
-    $this->clearedGetterTest = new TestClearedGetter();
-    $uploadId = 1;
-    $parentId = 112;
-    $uploadTreeTableName = "ut";
-
-    $this->uploadDao
-         ->shouldReceive('getUploadtreeTableName')
-         ->with($uploadId)
-         ->andReturn($uploadTreeTableName);
-
-    $this->treeDao
-         ->shouldReceive('getMinimalCoveringItem')
-         ->with($uploadId,$uploadTreeTableName)
-         ->andReturn($parentId);
-
-    $this->treeDao
-         ->shouldReceive('getFullPath')
-         ->with(1, $uploadTreeTableName, $parentId)
-         ->andReturn("a/1");
-
-    $this->treeDao
-         ->shouldReceive('getItemHashes')
-         ->with(1)
-         ->andReturn(array('sha1'=> "9B12538E" ,'md5'=> "MD52538E"));
-
-    $this->treeDao
-         ->shouldReceive('getFullPath')
-         ->with(2, $uploadTreeTableName, $parentId)
-         ->andReturn("a/2");
-
-    $this->treeDao
-         ->shouldReceive('getItemHashes')
-         ->with(2)
-         ->andReturn(array('sha1'=> "8C2275AE" ,'md5'=> "MD5275AE"));
-
-    $this->treeDao
-         ->shouldReceive('getFullPath')
-         ->with(3, $uploadTreeTableName, $parentId)
-         ->andReturn("a/b/1");
-
-    $this->treeDao
-         ->shouldReceive('getItemHashes')
-         ->with(3)
-         ->andReturn(array('sha1'=> "CA10238C" ,'md5'=> "MD50238C"));
-
-    $this->treeDao
-         ->shouldReceive('getFullPath')
-         ->with(4, $uploadTreeTableName, $parentId)
-         ->andReturn("a/4");
-
-    $this->treeDao
-         ->shouldReceive('getItemHashes')
-         ->with(4)
-         ->andReturn(array('sha1'=> "AB12838A" ,'md5'=> "MD52838A"));
-
     $tester = new TestClearedGetter("text");
-    $statements = $tester->getCleared($uploadId, null);
+    $uploadId = 1;
+    $this->mockTreePaths($uploadId, "ut", 112);
+
+    $statements = $tester->getCleared($uploadId, null, null, true, "license");
     $expected = array(
       "statements" => array(
         array(
           "licenseId" => "371",
-          "risk" => "5",
-          "content" => "tf1",
-          "text" => "d1",
-          "comments" => "c1",
-          "files" => array("a/1"),
-          "hash" => array("9B12538E")
-        ),
-        array(
-          "licenseId" => "243",
-          "risk" => "4",
           "content" => "1",
-          "text" => "t2",
+          "text" => "t1",
+          "files" => array("a/1"),
+          "hash" => array("9b12538e"),
+          "acknowledgement" => array(""),
           "comments" => "c1",
-          "files" => array("a/2"),
-          "hash" => array("8C2275AE")
+          "risk" => "5"
         ),
         array(
           "licenseId" => "243",
-          "risk" => "4",
           "content" => "2",
           "text" => "t3",
-          "comments" => "c3",
           "files" => array("a/b/1"),
-          "hash" => array("CA10238C")
+          "hash" => array("ca10238c"),
+          "acknowledgement" => array(""),
+          "comments" => "c3",
+          "risk" => "4"
         ),
         array(
-          "licenseId" => "8",
-          "risk" => "3",
-          "content" => "tf1",
-          "text" => "d1",
+          "licenseId" => "213",
+          "content" => "1",
+          "text" => "t2",
+          "files" => array("a/2"),
+          "hash" => array("8c2275ae"),
+          "acknowledgement" => array(""),
           "comments" => "c1",
-          "files" => array("a/4"),
-          "hash" => array("AB12838A")
+          "risk" => "4"
         )
       )
     );
-    assertThat(arsort($expected), equalTo($statements));
+    $this->assertSame($expected, $statements);
   }
 
-  function testWeirdChars()
+  public function testChangeTreeIdsToPathsCachesRepeatedItems()
   {
-    $weirdCharclearedGetter = new WeirdCharclearedGetter();
-    $json = $weirdCharclearedGetter->cJson(0);
+    $uploadId = 2;
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn("uploadtree_a");
+    $this->treeDao
+      ->shouldReceive('getMinimalCoveringItem')
+      ->with($uploadId, "uploadtree_a")
+      ->once()
+      ->andReturn(10);
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(5, "uploadtree_a", 10)
+      ->once()
+      ->andReturn("src/shared.c");
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(5)
+      ->once()
+      ->andReturn(array('sha1' => "ABCDEF01"));
+
+    $getter = new CachedPathClearedGetter();
+    $result = $getter->getCleared($uploadId, null, null, false, "license");
+
+    $this->assertCount(2, $result["statements"]);
+    foreach ($result["statements"] as $statement) {
+      $this->assertSame(array("src/shared.c"), $statement["files"]);
+      $this->assertSame(array("abcdef01"), $statement["hash"]);
+      $this->assertArrayNotHasKey("risk", $statement);
+      $this->assertArrayNotHasKey("comments", $statement);
+    }
+  }
+
+  public function testWeirdChars()
+  {
+    $weirdCharClearedGetter = new WeirdCharClearedGetter();
+    $json = $weirdCharClearedGetter->cJson(0);
     assertThat($json, containsString('"good":"\\u6f22"'));
     assertThat($json, containsString('"esc":"escape"'));
     assertThat($json, containsString('"uml":" \\u00fc "'));
+  }
+
+  public function testCJsonHistStripsControlCharacters()
+  {
+    $getter = new TestClearedGetter();
+    $jsonHist = $getter->cJsonHist(1, 2);
+
+    $this->assertSame(
+      '{"statements":[{"scannerCount":2,"editedCount":1,"licenseShortname":"MIT"}]}',
+      $jsonHist
+    );
   }
 
   public function testGroupStatementsSkipsDuplicateFiles()
@@ -311,7 +321,7 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
       $mit + array("acknowledgement" => "ack2", "fileName" => "a/2", "fileHash" => "h2"),
       $mit + array("acknowledgement" => "ack1", "fileName" => "a/1", "fileHash" => "h1"),
       array("licenseId" => "BSD", "content" => "BSD", "text" => "bsd text", "comments" => "",
-        "fileName" => "a/2", "fileHash" => "h2"),
+        "fileName" => "a/2", "fileHash" => "h2")
     );
 
     $grouped = (new GroupingClearedGetter())->group($statements, "license", false);
@@ -322,7 +332,44 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
         "acknowledgement" => array("ack1", "ack2"), "comments" => "", "risk" => 0),
       array("licenseId" => "BSD", "content" => "BSD", "text" => "bsd text",
         "files" => array("a/2"), "hash" => array("h2"),
-        "acknowledgement" => array(""), "comments" => "", "risk" => 0),
+        "acknowledgement" => array(""), "comments" => "", "risk" => 0)
+    ), $grouped["statements"]);
+  }
+
+  public function testGroupStatementsSeparatesDistinctCustomTextsForSameLicense()
+  {
+    $statements = array(
+      array("licenseId" => "10", "content" => "MIT", "text" => "Custom variant A",
+        "comments" => "", "fileName" => "a/1", "fileHash" => "h1"),
+      array("licenseId" => "10", "content" => "MIT", "text" => "Custom variant B",
+        "comments" => "", "fileName" => "a/2", "fileHash" => "h2")
+    );
+
+    $agent = M::mock(Agent::class);
+    $agent->shouldReceive('heartbeat')->with(2)->once();
+
+    $grouped = (new GroupingClearedGetter())->group($statements, "license", false, $agent);
+    $this->assertSame(array(
+      array(
+        "licenseId" => "10",
+        "content" => "MIT",
+        "text" => "Custom variant B",
+        "files" => array("a/2"),
+        "hash" => array("h2"),
+        "acknowledgement" => array(""),
+        "comments" => "",
+        "risk" => 0
+      ),
+      array(
+        "licenseId" => "10",
+        "content" => "MIT",
+        "text" => "Custom variant A",
+        "files" => array("a/1"),
+        "hash" => array("h1"),
+        "acknowledgement" => array(""),
+        "comments" => "",
+        "risk" => 0
+      )
     ), $grouped["statements"]);
   }
 
@@ -333,15 +380,18 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
     $statements = array(
       $acme + array("comments" => "", "fileName" => "a/1", "fileHash" => "h1"),
       $acme + array("comments" => "edited", "fileName" => "a/2", "fileHash" => "h2"),
-      $acme + array("comments" => "later", "fileName" => "a/3", "fileHash" => "h3"),
+      $acme + array("comments" => "later", "fileName" => "a/3", "fileHash" => "h3")
     );
 
-    $grouped = (new GroupingClearedGetter())->group($statements, "copyright", true);
+    $agent = M::mock(Agent::class);
+    $agent->shouldReceive('heartbeat')->with(6)->once();
+
+    $grouped = (new GroupingClearedGetter())->group($statements, "copyright", true, $agent);
 
     $this->assertSame(array(
       array("licenseId" => "", "content" => "Copyright Acme Inc.", "text" => "",
         "files" => array("a/1", "a/3", "a/2"), "hash" => array("h1", "h3", "h2"),
-        "comments" => "later"),
+        "comments" => "later")
     ), $grouped["userFindings"]);
   }
 }
