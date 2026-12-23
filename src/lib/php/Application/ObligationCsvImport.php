@@ -538,6 +538,32 @@ class ObligationCsvImport
   }
 
   /**
+   * @brief Import a single obligation read from JSON
+   *
+   * Obligations coming from LicenseDB are identified by their external id.
+   * Obligations exported by FOSSology do not have one and are handled the same
+   * way as the rows of a CSV file.
+   * @param array $row Single obligation from the JSON
+   * @return string Log messages
+   */
+  private function handleJsonObligation($row)
+  {
+    $mRow = $this->handleRowJson($row);
+    if (!empty($mRow['external_id'])) {
+      return $this->handleLicenseDBObligationImport($mRow);
+    }
+
+    if (empty($mRow['topic']) || empty($mRow['text'])) {
+      return "Error: obligation topic and text cannot be empty";
+    }
+    $mRow += array('type' => 'Obligation', 'classification' => '',
+      'modifications' => '', 'comment' => '', 'licnames' => '',
+      'candidatenames' => '');
+
+    return $this->handleCsvObligation($mRow);
+  }
+
+  /**
    * @param $data
    * @param string $msg
    * @return string
@@ -545,7 +571,7 @@ class ObligationCsvImport
   public function importJsonData($data, string $msg): string
   {
     foreach ($data as $row) {
-      $log = $this->handleLicenseDBObligationImport($this->handleRowJson($row));
+      $log = $this->handleJsonObligation($row);
       if (!empty($log)) {
         $msg .= "$log\n";
       }
