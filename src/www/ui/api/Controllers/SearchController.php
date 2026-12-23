@@ -13,6 +13,7 @@
 namespace Fossology\UI\Api\Controllers;
 
 use Fossology\Lib\Dao\SearchHelperDao;
+use Fossology\Lib\Proxy\UploadBrowseProxy;
 use Fossology\UI\Api\Exceptions\HttpBadRequestException;
 use Fossology\UI\Api\Helper\ResponseHelper;
 use Fossology\UI\Api\Models\SearchResult;
@@ -122,6 +123,12 @@ class SearchController extends RestController
       $filesizeMin, $filesizeMax, $searchType, $license, $copyright,
       $this->restHelper->getUploadDao(), $this->restHelper->getGroupId());
     $totalPages = intval(ceil($count / $limit));
+
+    if (! empty($results)) {
+      $uploadBrowseProxy = new UploadBrowseProxy($this->restHelper->getGroupId(),
+        0, $this->dbHelper->getDbManager(), false);
+      $uploadBrowseProxy->sanity();
+    }
 
     $searchResults = [];
     // rewrite it and add additional information about its parent upload
