@@ -481,7 +481,6 @@ static gboolean collect_stale_jobs(gpointer key, gpointer val, gpointer data)
  */
 static void reap_stale_jobs(scheduler_t* scheduler)
 {
-  static time_t last_stale_check = 0;
   time_t now = time(NULL);
 
   // Never reap during shutdown: CHECKEDOUT-with-no-agents jobs are legitimately in-flight, not stale.
@@ -502,6 +501,13 @@ static void reap_stale_jobs(scheduler_t* scheduler)
   if(g_tree_nnodes(scheduler->job_list) == 0)
   {
     return;
+  }
+
+  // Queued jobs are waiting for a host or for a lockout/pause to clear, not stale.
+  for(GSequenceIter* qit = g_sequence_get_begin_iter(scheduler->job_queue);
+      !g_sequence_iter_is_end(qit); qit = g_sequence_iter_next(qit))
+  {
+    ((job_t*)g_sequence_get(qit))->checkedout_at = now;
   }
 
   stale_ctx ctx = { NULL, now };
@@ -653,8 +659,7 @@ void scheduler_update(scheduler_t* scheduler)
       // the generic case, this can run anywhere, find a place
       else if((host = get_host(&(scheduler->host_queue), 1)) == NULL)
       {
-        // No host available: remaining queued jobs were already touched by
-        // checkedout_at refresh at loop top, so the reaper won't misidentify them.
+        // No host available; reap_stale_jobs() exempts jobs still in job_queue.
         job = NULL;
         break;
       }
