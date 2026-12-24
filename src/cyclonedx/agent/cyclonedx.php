@@ -270,7 +270,7 @@ class CycloneDXAgent extends Agent
           $seenLicenseIds[$licenseId] = true;
           $licObj = $this->licensesInDocument[$licenseId]->getLicenseObj();
           $isCustomText = $this->licensesInDocument[$licenseId]->isCustomText();
-          $licensedata = $this->getLicenseDataForCycloneDX($licObj, $licenseId, $customLicenseTexts, $isCustomText);
+          $licensedata = $this->getLicenseDataForCycloneDX($licObj, $licenseId, [], $isCustomText);
           $refPrefix = $isConcluded ? 'clearing' : 'scanner';
           $licensedata['bom-ref'] = 'lic-' . $refPrefix . '-main-' . $licenseId;
           $licensedata['acknowledgement'] = $isConcluded ? 'concluded' : 'declared';
@@ -412,7 +412,7 @@ class CycloneDXAgent extends Agent
           if (array_key_exists($licenseId, $this->licensesInDocument)) {
             $licObj = $this->licensesInDocument[$licenseId]->getLicenseObj();
             $isCustomText = $this->licensesInDocument[$licenseId]->isCustomText();
-            $licensedata = $this->getLicenseDataForCycloneDX($licObj, $licenseId, $customLicenseTexts, $isCustomText, $stateOsselot);
+            $licensedata = $this->getLicenseDataForCycloneDX($licObj, $licenseId, [], $isCustomText, $stateOsselot);
             $licensedata['bom-ref'] = 'lic-clearing-' . $licenseId . '-' . $fileId;
             $licensedata['acknowledgement'] = 'concluded';
             $licensesfound[] = $this->reportGenerator->createLicense($licensedata, false);
@@ -423,7 +423,7 @@ class CycloneDXAgent extends Agent
           if (array_key_exists($licenseId, $this->licensesInDocument)) {
             $licObj = $this->licensesInDocument[$licenseId]->getLicenseObj();
             $isCustomText = $this->licensesInDocument[$licenseId]->isCustomText();
-            $licensedata = $this->getLicenseDataForCycloneDX($licObj, $licenseId, $customLicenseTexts, $isCustomText, $stateOsselot);
+            $licensedata = $this->getLicenseDataForCycloneDX($licObj, $licenseId, [], $isCustomText, $stateOsselot);
             $licensedata['bom-ref'] = 'lic-scanner-' . $licenseId . '-' . $fileId;
             $licensedata['acknowledgement'] = 'declared';
             $licensesfound[] = $this->reportGenerator->createLicense($licensedata, false);
@@ -494,20 +494,20 @@ class CycloneDXAgent extends Agent
    */
   private function getLicenseDataForCycloneDX($licObj, $licenseId, $customLicenseTexts, $isCustomText = false, $includeText = true)
   {
-    $customText = array_key_exists($licenseId, $customLicenseTexts) ? $customLicenseTexts[$licenseId] : null;
+    $customText = (!$isCustomText && is_int($licenseId) && array_key_exists($licenseId, $customLicenseTexts))
+      ? $customLicenseTexts[$licenseId]
+      : null;
     $licText = !empty($customText) ? $customText : $licObj->getText();
 
     $licensedata = array(
       'url' => $licObj->getUrl()
     );
 
-    if (!empty($customText) || $isCustomText) {
-      if (!empty($customText)) {
-        $prefix = \Fossology\Lib\Data\LicenseRef::SPDXREF_PREFIX;
-        $licensedata['name'] = $prefix . $licObj->getShortName() . '-' . md5($customText);
-      } else {
-        $licensedata['name'] = $licObj->getShortName();
-      }
+    if ($isCustomText) {
+      $licensedata['name'] = $licObj->getShortName();
+    } elseif (!empty($customText)) {
+      $licensedata['name'] = \Fossology\Lib\Data\LicenseRef::convertToSpdxId(
+        $licObj->getShortName() . '-' . md5($customText), '');
     } else {
       $spdxId = $licObj->getSpdxId();
       if (!empty($spdxId)) {
