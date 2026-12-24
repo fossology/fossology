@@ -111,7 +111,7 @@ $(document).ready(function() {
   $("#searchFolderTree").on('keyup',function(){
     var folderName = $(this).val().toLowerCase();
     $("#tree li").each(function(){
-      if ($(this).text().toLowerCase().search(folderName) > -1) {
+      if ($(this).text().toLowerCase().includes(folderName)) {
         $(this).show();
       } else {
         $(this).hide();
