@@ -13,9 +13,9 @@ from FoScanner.Scanners import ScanResultList
 from FoScanner.SpdxReport import SpdxReport
 
 
-def make_scanner(dependencies, unscanned):
+def make_scanner(dependencies, unscanned, project_name='demo'):
   packages = Packages()
-  packages.parent_package = {'name': 'demo', 'description': None,
+  packages.parent_package = {'name': project_name, 'description': None,
                              'author': '', 'url': ''}
   packages.dependencies = dependencies
   packages.unscanned_dependencies = unscanned
@@ -38,8 +38,9 @@ def component(namespace, license_file=None):
 
 
 class ReportTest(unittest.TestCase):
-  def write_spdx(self, dependencies, unscanned):
-    cli_options, scanner = make_scanner(dependencies, unscanned)
+  def write_spdx(self, dependencies, unscanned, project_name='demo'):
+    cli_options, scanner = make_scanner(
+      dependencies, unscanned, project_name)
     report = SpdxReport(cli_options, scanner)
     report.finalize_document()
     with tempfile.TemporaryDirectory() as directory:
@@ -105,6 +106,29 @@ class ReportTest(unittest.TestCase):
         document = json.load(stream)
     parent = next(p for p in document['packages'] if p['name'] == 'demo')
     self.assertEqual(parent['licenseConcluded'], 'MIT')
+
+  def test_parent_file_ids_are_sanitized_for_project_name(self):
+    with tempfile.TemporaryDirectory() as directory:
+      path = os.path.join(directory, 'LICENSE')
+      with open(path, 'w', encoding='utf-8') as stream:
+        stream.write('MIT License\n')
+      cli_options, scanner = make_scanner({}, {}, 'demo project')
+      scanner.get_scan_packages().parent_package['SCANNER_RESULTS'] = [
+        ScanResultList('LICENSE', path, [{'license': 'MIT'}])]
+      report = SpdxReport(cli_options, scanner)
+      report.finalize_document()
+      report_path = os.path.join(directory, 'report.spdx.json')
+      report.write_report(report_path)
+      with open(report_path, encoding='utf-8') as stream:
+        document = json.load(stream)
+    parent_id = next(p['SPDXID'] for p in document['packages']
+                     if p['name'] == 'demo project')
+    self.assertEqual(parent_id, 'SPDXRef-Package-demo-project')
+    file_entry = next(f for f in document['files']
+                      if f['fileName'] == 'LICENSE')
+    self.assertTrue(
+      file_entry['SPDXID'].startswith('SPDXRef-File-demo-project-'))
+    self.assertNotIn(' ', file_entry['SPDXID'])
 
   def test_unscanned_dependency_is_listed_as_not_analyzed(self):
     purl, unscanned = component('com.b')

@@ -181,9 +181,9 @@ class SpdxReport(ReportBase):
     :return: New SPDX File
     """
     md5_hash, sha1_hash, sha256_hash = self.__get_file_info(scan_result)
-    # Dependencies can share a name, so they are keyed by their unique ID
-    owner = package.name if package is self.package else (
-      package.spdx_id.removeprefix('SPDXRef-Package-'))
+    # Package names can repeat or contain characters not allowed in SPDX IDs,
+    # so use the sanitized or hashed package SPDX ID as the file owner.
+    owner = package.spdx_id.removeprefix('SPDXRef-Package-')
     file_spdx_id = self.__get_file_spdx_id(sha256_hash, owner)
     if file_spdx_id not in self.report_files:
       spdx_file = File(
