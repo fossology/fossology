@@ -38,7 +38,8 @@ class UploadBrowseProxy
          . ' SELECT upload_pk,$1,$2,upload_pk as '.self::PRIO_COLUMN
          . ' FROM upload LEFT JOIN upload_clearing ON upload_pk=upload_fk AND group_fk=$1'
          . ' WHERE upload_clearing.upload_fk IS NULL'
-         . ' AND (public_perm>=$3 OR EXISTS(SELECT * FROM perm_upload WHERE perm_upload.upload_fk = upload_pk AND group_fk=$1))';
+         . ' AND (public_perm>=$3 OR EXISTS(SELECT * FROM perm_upload WHERE perm_upload.upload_fk = upload_pk AND group_fk=$1))'
+         . ' ON CONFLICT DO NOTHING';
     $this->dbManager->getSingleRow($sql, $params);
   }
 
