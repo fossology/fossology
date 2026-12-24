@@ -127,24 +127,44 @@ class CycloneDxImportSourceTest extends \PHPUnit\Framework\TestCase
       $this->licenseIds($data->getLicenseInfosInFile()));
   }
 
+  public function testOnlyLicenseRefsAreUrlDecoded()
+  {
+    $source = $this->writeBom([[
+      "type" => "file", "bom-ref" => "c1", "name" => "update.c",
+      "licenses" => [
+        ["license" => ["name" => "X+Y"]],
+        ["license" => ["name" => "X Y"]],
+        ["license" => ["name" => "X%20Y"]],
+        ["license" => ["name" => "LicenseRef-fossology-Custom+License"]],
+        ["license" => ["name" => "LicenseRef-fossology-A%2BB%20License"]]
+      ]
+    ]], "1.6");
+    $items = $source->getDataForFile("c1")->getLicenseInfosInFile();
+    $expected = ["X+Y", "X Y", "X%20Y", "Custom+License", "A+B License"];
+    $this->assertSame($expected, $this->licenseIds($items));
+    foreach ($items as $index => $item) {
+      $this->assertSame($expected[$index], $item->getLicenseCandidate()->getFullName());
+    }
+  }
+
   public function testCustomTextLicenseRefIsStripped()
   {
     $md5 = md5("some text");
+    $text = ["content" => base64_encode("some text"), "encoding" => "base64"];
     $source = $this->writeBom([[
       "bom-ref" => "c1",
       "name" => "a.c",
-      "licenses" => [[
-        "license" => [
-          "name" => "LicenseRef-fossology-Custom-$md5",
-          "text" => ["content" => base64_encode("some text"), "encoding" => "base64"]
-        ]
-      ]]
+      "licenses" => [
+        ["license" => ["name" => "LicenseRef-fossology-Custom-$md5", "text" => $text]],
+        ["license" => ["name" => "LicenseRef-GPL-2.0+-$md5", "text" => $text]]
+      ]
     ]]);
     $items = $source->getDataForFile("c1")->getLicenseInfosInFile();
-    $this->assertCount(1, $items);
-    $this->assertEquals("Custom", $items[0]->getLicenseId());
-    $this->assertTrue($items[0]->isSetCustomText());
-    $this->assertEquals("some text", $items[0]->getCustomText());
+    $this->assertSame(["Custom", "GPL-2.0+"], $this->licenseIds($items));
+    foreach ($items as $item) {
+      $this->assertTrue($item->isSetCustomText());
+      $this->assertSame("some text", $item->getCustomText());
+    }
   }
 
   public function testTopLevelCopyrightFallbackAndZeroLine()
