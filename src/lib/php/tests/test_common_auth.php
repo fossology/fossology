@@ -10,6 +10,9 @@
  * \brief unit tests for common-auth.php
  */
 
+use Fossology\Lib\Auth\Auth;
+use Fossology\Lib\Test\TestPgDb;
+
 require_once(dirname(__FILE__) . '/../common-auth.php');
 
 /**
@@ -18,6 +21,9 @@ require_once(dirname(__FILE__) . '/../common-auth.php');
  */
 class test_common_auth extends \PHPUnit\Framework\TestCase
 {
+  /** @var TestPgDb|null */
+  private $testDb = null;
+
   /* initialization */
   protected function setUp() : void
   {
@@ -41,6 +47,10 @@ class test_common_auth extends \PHPUnit\Framework\TestCase
    */
   protected function tearDown() : void
   {
+    if ($this->testDb !== null) {
+      $this->testDb->fullDestruct();
+      $this->testDb = null;
+    }
   }
 
   /**
@@ -193,5 +203,86 @@ class test_common_auth extends \PHPUnit\Framework\TestCase
     $expected = '(?=.*[A-Z])(?=.*\\d).{8,16}';
     $actual = generate_password_policy();
     $this->assertEquals($expected, $actual);
+  }
+
+  /**
+   * \brief Prepare tables for read_permission() tests
+   */
+  private function setUpReadPermissionDb()
+  {
+    $this->testDb = new TestPgDb("fosslibtest");
+    $this->testDb->createPlainTables(array(
+      'users',
+      'groups',
+      'group_user_member',
+      'upload',
+      'perm_upload'
+    ));
+    return $this->testDb->getDbManager();
+  }
+
+  /**
+   * \brief test read_permission() for owner, admin, group, public, and denied users
+   */
+  function test_read_permission()
+  {
+    $dbManager = $this->setUpReadPermissionDb();
+
+    $dbManager->insertTableRow('groups', array('group_pk' => 1, 'group_name' => 'fossy'));
+    $dbManager->insertTableRow('groups', array('group_pk' => 2, 'group_name' => 'other'));
+    $dbManager->insertTableRow('groups', array('group_pk' => 3, 'group_name' => 'blocked'));
+
+    $dbManager->insertTableRow('users', array(
+      'user_pk' => 1, 'user_name' => 'admin', 'user_perm' => Auth::PERM_ADMIN
+    ));
+    $dbManager->insertTableRow('users', array(
+      'user_pk' => 2, 'user_name' => 'owner', 'user_perm' => Auth::PERM_WRITE
+    ));
+    $dbManager->insertTableRow('users', array(
+      'user_pk' => 3, 'user_name' => 'reader', 'user_perm' => Auth::PERM_READ
+    ));
+    $dbManager->insertTableRow('users', array(
+      'user_pk' => 4, 'user_name' => 'outsider', 'user_perm' => Auth::PERM_READ
+    ));
+    $dbManager->insertTableRow('users', array(
+      'user_pk' => 5, 'user_name' => 'noperm', 'user_perm' => Auth::PERM_NONE
+    ));
+
+    $dbManager->insertTableRow('group_user_member', array(
+      'group_user_member_pk' => 1, 'group_fk' => 1, 'user_fk' => 3, 'group_perm' => 0
+    ));
+    $dbManager->insertTableRow('group_user_member', array(
+      'group_user_member_pk' => 2, 'group_fk' => 3, 'user_fk' => 4, 'group_perm' => 0
+    ));
+    $dbManager->insertTableRow('group_user_member', array(
+      'group_user_member_pk' => 3, 'group_fk' => 1, 'user_fk' => 5, 'group_perm' => 0
+    ));
+
+    $dbManager->insertTableRow('upload', array(
+      'upload_pk' => 10, 'upload_filename' => 'private.zip',
+      'user_fk' => 2, 'upload_mode' => 104, 'public_perm' => Auth::PERM_NONE
+    ));
+    $dbManager->insertTableRow('upload', array(
+      'upload_pk' => 11, 'upload_filename' => 'public.zip',
+      'user_fk' => 2, 'upload_mode' => 104, 'public_perm' => Auth::PERM_READ
+    ));
+
+    $dbManager->insertTableRow('perm_upload', array(
+      'perm_upload_pk' => 1, 'perm' => Auth::PERM_READ, 'upload_fk' => 10, 'group_fk' => 1
+    ));
+    $dbManager->insertTableRow('perm_upload', array(
+      'perm_upload_pk' => 2, 'perm' => Auth::PERM_NONE, 'upload_fk' => 10, 'group_fk' => 3
+    ));
+
+    $this->assertEquals(1, read_permission(10, 'admin'));
+    $this->assertEquals(1, read_permission(10, 'owner'));
+    $this->assertEquals(1, read_permission(10, 'reader'));
+    $this->assertEquals(0, read_permission(10, 'outsider'));
+    $this->assertEquals(0, read_permission(10, 'noperm'));
+    $this->assertEquals(0, read_permission(10, 'missing_user'));
+
+    $this->assertEquals(1, read_permission(11, 'outsider'));
+    $this->assertEquals(0, read_permission(11, 'noperm'));
+    $this->assertEquals(0, read_permission(999, 'reader'));
   }
 }

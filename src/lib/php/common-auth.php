@@ -6,6 +6,8 @@
  SPDX-License-Identifier: LGPL-2.1-only
 */
 
+use Fossology\Lib\Auth\Auth;
+
 /**
  * \file
  * \brief This file contains common authentication function
@@ -188,15 +190,41 @@ function account_check(&$user, &$passwd, &$group = "")
  */
 function read_permission($upload, $user)
 {
-  $ADMIN_PERMISSION = 10;
   $dbManager = $GLOBALS['container']->get('db.manager');
 
-  /* check if the user if the owner of this upload */
+  $userRow = $dbManager->getSingleRow(
+    "SELECT user_pk, user_perm
+    FROM users
+    WHERE user_name = $1",
+    array($user),
+    __METHOD__.".getUser"
+  );
+
+  if (empty($userRow)) {
+    return 0;
+  }
+
+  $userId = intval($userRow['user_pk']);
+  $userPerm = intval($userRow['user_perm']);
+
+  /* check if the user is administrator */
+  if ($userPerm >= Auth::PERM_ADMIN) {
+    /* user has permission */
+    return 1;
+  }
+
+  if ($userPerm < Auth::PERM_READ) {
+    /* user does not have permission */
+    return 0;
+  }
+
+  /* check if the user is the owner of this upload or if it is publicly readable */
   $row = $dbManager->getSingleRow(
     "SELECT 1
-    FROM upload INNER JOIN users ON users.user_pk = upload.user_fk
-    WHERE users.user_name = $1 AND upload.upload_pk = $2",
-    array($user, $upload),
+    FROM upload
+    WHERE upload_pk = $1
+      AND (user_fk = $2 OR public_perm >= $3)",
+    array($upload, $userId, Auth::PERM_READ),
     __METHOD__.".checkUpload"
   );
 
@@ -205,13 +233,17 @@ function read_permission($upload, $user)
     return 1;
   }
 
-  /* check if the user is administrator */
+  /* check if any of the user's groups has read permission on this upload */
   $row = $dbManager->getSingleRow(
     "SELECT 1
-    FROM users
-    WHERE user_name = $1 AND user_perm = $2",
-    array($user, $ADMIN_PERMISSION),
-    __METHOD__.".checkPerm"
+    FROM perm_upload
+      INNER JOIN group_user_member ON group_user_member.group_fk = perm_upload.group_fk
+    WHERE perm_upload.upload_fk = $1
+      AND group_user_member.user_fk = $2
+      AND perm_upload.perm >= $3
+    LIMIT 1",
+    array($upload, $userId, Auth::PERM_READ),
+    __METHOD__.".checkGroupPerm"
   );
 
   if (! empty($row)) {
