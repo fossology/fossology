@@ -311,4 +311,51 @@ class UserController extends RestController
     $res[$tokenType . ($apiVersion == ApiVersion::V2 ? 'Tokens' : '_tokens')] = $finalTokens;
     return $response->withJson($res, $returnVal->getCode());
   }
+
+  /**
+   * Revoke a REST API token of the current user
+   *
+   * The token id is the one listed by getTokens(), in the form
+   * `<tokenPk>.<userId>`. Ownership check and revocation are delegated to
+   * the `manage-token` plugin used by the legacy UI.
+   *
+   * @param ServerRequestInterface $request
+   * @param ResponseHelper $response
+   * @param array $args
+   * @return ResponseHelper
+   * @throws HttpBadRequestException If the token id is malformed
+   * @throws HttpNotFoundException If the token does not exist or does not
+   *         belong to the current user
+   */
+  public function revokeRestApiToken($request, $response, $args)
+  {
+    $tokenParts = explode(".", $args['id']);
+    // pat_pk and user_pk are int4 columns. Larger values would make Postgres
+    // fail with an out-of-range error instead of just not matching a row.
+    $intOptions = ['options' => ['min_range' => 1, 'max_range' => 2147483647]];
+    $tokenPk = false;
+    $tokenUserId = false;
+    if (count($tokenParts) == 2) {
+      $tokenPk = filter_var($tokenParts[0], FILTER_VALIDATE_INT, $intOptions);
+      $tokenUserId = filter_var($tokenParts[1], FILTER_VALIDATE_INT,
+        $intOptions);
+    }
+    if ($tokenPk === false || $tokenUserId === false) {
+      throw new HttpBadRequestException(
+        "Invalid token id. Expected format: <tokenId>.<userId>");
+    }
+
+    // A token of another user is reported as not found, like a missing one,
+    // so the endpoint does not reveal which token ids exist.
+    $userId = intval($this->restHelper->getUserId());
+    $manageTokenObj = $this->restHelper->getPlugin('manage-token');
+    if ($tokenUserId !== $userId ||
+      ! $manageTokenObj->isTokenOwnedByUser($tokenPk, $userId)) {
+      throw new HttpNotFoundException("Token not found");
+    }
+
+    $manageTokenObj->invalidateToken($tokenPk);
+    $returnVal = new Info(200, "Token revoked successfully", InfoType::INFO);
+    return $response->withJson($returnVal->getArray(), $returnVal->getCode());
+  }
 }

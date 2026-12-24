@@ -49,17 +49,9 @@ class AjaxManageToken extends DefaultPlugin
     $response = null;
 
     list($tokenPk, $userId) = explode(".", $tokenId);
-    if (Auth::getUserId() != $userId) {
+    if (Auth::getUserId() != $userId ||
+      !$this->isTokenOwnedByUser($tokenPk, $userId)) {
       $task = "invalid";
-    } else {
-      $verifySql = "SELECT user_fk FROM personal_access_tokens " .
-                   "WHERE pat_pk = $1 LIMIT 1;";
-
-      $row = $this->dbManager->getSingleRow($verifySql, [$tokenPk],
-        __METHOD__ . ".verifyToken");
-      if (empty($row) || $row['user_fk'] != $userId) {
-        $task = "invalid";
-      }
     }
     switch ($task) {
       case "reveal":
@@ -73,6 +65,24 @@ class AjaxManageToken extends DefaultPlugin
         $response = new JsonResponse(["status" => false], 400);
     }
     return $response;
+  }
+
+  /**
+   * @brief Check if a token exists and belongs to the given user
+   *
+   * @param int $tokenPk The token id (pat_pk)
+   * @param int $userId  The user expected to own the token
+   * @return bool True if the token exists and belongs to the user, false
+   *         otherwise.
+   */
+  public function isTokenOwnedByUser($tokenPk, $userId)
+  {
+    $verifySql = "SELECT user_fk FROM personal_access_tokens " .
+                 "WHERE pat_pk = $1 LIMIT 1;";
+
+    $row = $this->dbManager->getSingleRow($verifySql, [$tokenPk],
+      __METHOD__ . ".verifyToken");
+    return !empty($row) && $row['user_fk'] == $userId;
   }
 
   /**
@@ -115,7 +125,7 @@ class AjaxManageToken extends DefaultPlugin
    * @param int $tokenPk  The token id to be revoked
    * @returns array Array with success status.
    */
-  private function invalidateToken($tokenPk)
+  public function invalidateToken($tokenPk)
   {
     global $container;
     $restDbHelper = $container->get("helper.dbHelper");
