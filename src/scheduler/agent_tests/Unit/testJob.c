@@ -150,7 +150,7 @@ void test_job_fun()
  * @brief Jobs blocked at max_run must not be reaped as stale.
  *
  * Ages 300 jobs past the grace period then runs one scheduler_update() cycle.
- * The skip loop refreshes checkedout_at so the stale reaper finds nothing.
+ * The stale reaper must leave queued jobs alone.
  */
 void test_scheduler_high_load_no_false_stale(void)
 {
@@ -267,6 +267,190 @@ void test_scheduler_priority_order_preserved(void)
 }
 
 /**
+ * @brief Jobs waiting for full or unavailable hosts must not be reaped.
+ */
+void test_scheduler_unavailable_hosts_not_stale(void)
+{
+  scheduler_t* scheduler = scheduler_init(testdb, NULL);
+  job_t* job;
+  uint32_t saved_interval;
+  int saved_closing;
+  int local_id = STRESS_BASE_ID + 2100;
+  int required_id = STRESS_BASE_ID + 2101;
+  int any_id = STRESS_BASE_ID + 2102;
+
+  database_init(scheduler);
+  FO_ASSERT_PTR_NOT_NULL_FATAL(scheduler->db_conn);
+  add_meta_agent(scheduler->meta_agents, "local_test", "echo", -1,
+      SAG_LOCAL | SAG_NOEMAIL);
+  add_meta_agent(scheduler->meta_agents, "host_test", "echo", -1, SAG_NOEMAIL);
+  host_insert(host_init(LOCAL_HOST, "localhost", ".", 0), scheduler);
+  host_insert(host_init("busy_host", "localhost", ".", 0), scheduler);
+  scheduler->s_pause = FALSE;
+
+  job = job_init(scheduler->job_list, scheduler->job_queue, "local_test", NULL,
+      local_id, 0, 1, 1, -2, NULL);
+  job->checkedout_at = time(NULL) - 5;
+  job = job_init(scheduler->job_list, scheduler->job_queue, "host_test",
+      "busy_host", required_id, 0, 1, 1, -1, NULL);
+  job->checkedout_at = time(NULL) - 5;
+  job = job_init(scheduler->job_list, scheduler->job_queue, "host_test", NULL,
+      any_id, 0, 1, 1, 0, NULL);
+  job->checkedout_at = time(NULL) - 5;
+
+  saved_interval = CONF_agent_update_interval;
+  saved_closing = closing;
+  CONF_agent_update_interval = 0;
+  closing = 0;
+  scheduler_update(scheduler);
+  FO_ASSERT_PTR_NOT_NULL(g_tree_lookup(scheduler->job_list, &local_id));
+  FO_ASSERT_PTR_NOT_NULL(g_tree_lookup(scheduler->job_list, &required_id));
+  FO_ASSERT_PTR_NOT_NULL(g_tree_lookup(scheduler->job_list, &any_id));
+  FO_ASSERT_EQUAL((int)g_sequence_get_length(scheduler->job_queue), 3);
+
+  CONF_agent_update_interval = saved_interval;
+  closing = saved_closing;
+  scheduler_destroy(scheduler);
+}
+
+/**
+ * @brief Queued jobs survive both an exclusive wait and an exclusive lockout.
+ */
+void test_scheduler_exclusive_queue_not_stale(void)
+{
+  scheduler_t* scheduler = scheduler_init(testdb, NULL);
+  meta_agent_t* meta;
+  job_t* job;
+  uint32_t saved_interval;
+  int saved_closing;
+  int blocker_id = -1;
+  int held_id = STRESS_BASE_ID + 3000;
+  int first_id = STRESS_BASE_ID + 3001;
+  int second_id = STRESS_BASE_ID + 3002;
+
+  database_init(scheduler);
+  FO_ASSERT_PTR_NOT_NULL_FATAL(scheduler->db_conn);
+  add_meta_agent(scheduler->meta_agents, "exclusive_test", "echo", -1,
+      SAG_EXCLUSIVE | SAG_NOEMAIL);
+  meta = g_tree_lookup(scheduler->meta_agents, "exclusive_test");
+  FO_ASSERT_PTR_NOT_NULL_FATAL(meta);
+  host_insert(host_init("test_host", "localhost", ".", 1), scheduler);
+  scheduler->s_pause = FALSE;
+
+  saved_interval = CONF_agent_update_interval;
+  saved_closing = closing;
+  CONF_agent_update_interval = 0;
+  closing = 0;
+
+  /* A startup job keeps the exclusive job held without spawning a process. */
+  job_init(scheduler->job_list, scheduler->job_queue, "exclusive_test", NULL,
+      blocker_id, 0, 0, 0, 0, NULL);
+  job_init(scheduler->job_list, scheduler->job_queue, "exclusive_test", NULL,
+      held_id, 0, 1, 1, -10, NULL);
+  job = job_init(scheduler->job_list, scheduler->job_queue, "exclusive_test",
+      NULL, first_id, 0, 1, 1, 0, NULL);
+  job->checkedout_at = time(NULL) - 5;
+  job = job_init(scheduler->job_list, scheduler->job_queue, "exclusive_test",
+      NULL, second_id, 0, 1, 1, 10, NULL);
+  job->checkedout_at = time(NULL) - 5;
+
+  scheduler_update(scheduler);
+  FO_ASSERT_PTR_NOT_NULL(g_tree_lookup(scheduler->job_list, &held_id));
+  FO_ASSERT_PTR_NOT_NULL(g_tree_lookup(scheduler->job_list, &first_id));
+  FO_ASSERT_PTR_NOT_NULL(g_tree_lookup(scheduler->job_list, &second_id));
+  FO_ASSERT_EQUAL((int)g_sequence_get_length(scheduler->job_queue), 2);
+
+  job = g_tree_lookup(scheduler->job_list, &held_id);
+  if(job) job->checkedout_at = time(NULL) - 5;
+  scheduler_update(scheduler);
+  FO_ASSERT_PTR_NOT_NULL(g_tree_lookup(scheduler->job_list, &held_id));
+  FO_ASSERT_EQUAL((int)g_sequence_get_length(scheduler->job_queue), 2);
+
+  /* Invalidating the agent lets the held job leave without starting a process. */
+  g_tree_remove(scheduler->job_list, &blocker_id);
+  meta->valid = FALSE;
+  scheduler_update(scheduler);
+  FO_ASSERT_PTR_NULL(g_tree_lookup(scheduler->job_list, &held_id));
+
+  job_init(scheduler->job_list, scheduler->job_queue, "exclusive_test", NULL,
+      blocker_id, 0, 0, 0, 0, NULL);
+  job = g_tree_lookup(scheduler->job_list, &first_id);
+  if(job) job->checkedout_at = time(NULL) - 5;
+  job = g_tree_lookup(scheduler->job_list, &second_id);
+  if(job) job->checkedout_at = time(NULL) - 5;
+  scheduler_update(scheduler);
+  FO_ASSERT_PTR_NOT_NULL(g_tree_lookup(scheduler->job_list, &first_id));
+  FO_ASSERT_PTR_NOT_NULL(g_tree_lookup(scheduler->job_list, &second_id));
+  FO_ASSERT_EQUAL((int)g_sequence_get_length(scheduler->job_queue), 2);
+
+  g_tree_remove(scheduler->job_list, &blocker_id);
+  scheduler_update(scheduler);
+  FO_ASSERT_PTR_NULL(g_tree_lookup(scheduler->job_list, &first_id));
+  FO_ASSERT_PTR_NOT_NULL(g_tree_lookup(scheduler->job_list, &second_id));
+  FO_ASSERT_EQUAL((int)g_sequence_get_length(scheduler->job_queue), 1);
+
+  meta->max_run = 0;
+  scheduler_update(scheduler);
+  CONF_agent_update_interval = saved_interval;
+  closing = saved_closing;
+  scheduler_destroy(scheduler);
+}
+
+/**
+ * @brief A dispatched job without an agent is still marked stale in the database.
+ */
+void test_scheduler_dispatched_job_still_reaped(void)
+{
+  scheduler_t* scheduler = scheduler_init(testdb, NULL);
+  job_t* job;
+  job_t* dispatched;
+  PGresult* result;
+  gchar* sql;
+  uint32_t saved_interval;
+  int saved_closing;
+  int jq_pk;
+
+  database_init(scheduler);
+  FO_ASSERT_PTR_NOT_NULL_FATAL(scheduler->db_conn);
+  add_meta_agent(scheduler->meta_agents, "stale_test", "echo", 0, SAG_NOEMAIL);
+  jq_pk = Prepare_Testing_Data_Job(scheduler);
+  job = job_init(scheduler->job_list, scheduler->job_queue, "stale_test", NULL,
+      jq_pk, 0, 1, 1, 0, NULL);
+  dispatched = next_job(scheduler->job_queue);
+  FO_ASSERT_PTR_EQUAL(dispatched, job);
+  job->checkedout_at = time(NULL) - 5;
+
+  saved_interval = CONF_agent_update_interval;
+  saved_closing = closing;
+  CONF_agent_update_interval = 0;
+  closing = 0;
+  scheduler_update(scheduler);
+  FO_ASSERT_PTR_NULL(g_tree_lookup(scheduler->job_list, &jq_pk));
+
+  sql = g_strdup_printf("SELECT jq_end_bits, jq_endtext, jq_starttime IS NULL "
+      "FROM jobqueue WHERE jq_pk = %d", jq_pk);
+  result = database_exec(scheduler, sql);
+  g_free(sql);
+  FO_ASSERT_PTR_NOT_NULL(result);
+  if(result != NULL)
+  {
+    FO_ASSERT_EQUAL(PQntuples(result), 1);
+    if(PQntuples(result) == 1)
+    {
+      FO_ASSERT_TRUE((atoi(PQgetvalue(result, 0, 0)) & 2) != 0);
+      FO_ASSERT_STRING_EQUAL(PQgetvalue(result, 0, 1),
+          "job checked out but no agent was ever started (stale)");
+      FO_ASSERT_STRING_EQUAL(PQgetvalue(result, 0, 2), "t");
+    }
+    PQclear(result);
+  }
+
+  CONF_agent_update_interval = saved_interval;
+  closing = saved_closing;
+  scheduler_destroy(scheduler);
+}
+
+/**
  * @brief agent_transition() must not crash when agent->owner is NULL.
  */
 void test_agent_transition_null_owner_safe(void)
@@ -324,6 +508,9 @@ CU_TestInfo tests_job[] =
     {"Test job_fun",                                test_job_fun                           },
     {"Test 15-users-20-uploads no false stale kill",test_scheduler_high_load_no_false_stale},
     {"Test priority order preserved after skip",    test_scheduler_priority_order_preserved},
+    {"Test unavailable hosts do not cause stale jobs",test_scheduler_unavailable_hosts_not_stale},
+    {"Test exclusive queue is not stale",           test_scheduler_exclusive_queue_not_stale},
+    {"Test dispatched stale job is reaped",         test_scheduler_dispatched_job_still_reaped},
     {"Test agent_transition null owner safe",       test_agent_transition_null_owner_safe  },
     {"Test max_run=-1 means unlimited",             test_meta_agent_negative_max_run_is_unlimited},
     CU_TEST_INFO_NULL

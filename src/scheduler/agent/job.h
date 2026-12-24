@@ -74,7 +74,7 @@ typedef struct
     int32_t  id;        ///< The identifier for this job
     int32_t  user_id;   ///< The id of the user that created the job
     int32_t  group_id;  ///< The id of the group that created the job
-    time_t   checkedout_at; ///< Timestamp when job entered JB_CHECKEDOUT (for stale detection grace period)
+    time_t   checkedout_at; ///< Start of the current stale-detection grace period
 } job_t;
 
 /* ************************************************************************** */
