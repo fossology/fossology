@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: © Fossology contributors
+#
+# SPDX-License-Identifier: GPL-2.0-only
+
+*.sh text eol=lf
+*.bash text eol=lf
+/install/fo-install-pythondeps text eol=lf
+/utils/fo-installdeps text eol=lf
