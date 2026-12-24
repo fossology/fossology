@@ -219,13 +219,6 @@ if [[ $COMMON ]]; then
      chown --recursive @FO_PROJECTUSER@:$PROJECTGROUP ${REPO%/*} $REPO
    fi
    chmod 2770 ${REPO%/*} $REPO
-   # The web server writes these. Older releases created them without group
-   # write, which a change of owner turns into a lockout.
-   for webDir in ReportImport DecisionImport; do
-     if [[ -d "$REPO/$webDir" ]]; then
-       chmod 2775 "$REPO/$webDir"
-     fi
-   done
 
    # make sure group can traverse user home dir
    chmod 750 "$USERHOME"

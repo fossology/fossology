@@ -37,7 +37,7 @@ class FileOperationTest extends \PHPUnit\Framework\TestCase
   {
     $dir = "$this->base/ReportImport/";
     $this->assertTrue(FileOperation::createRepositoryDir($dir));
-    $this->assertEquals(02775, $this->mode($dir));
+    $this->assertEquals(02770, $this->mode($dir));
   }
 
   public function testKeepsAnExistingDir()

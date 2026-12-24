@@ -9,8 +9,8 @@ namespace Fossology\Lib\Util;
 
 class FileOperation
 {
-  /** Group rwx, setgid keeps the group, others keep the read access 0755 gave. */
-  const REPOSITORY_DIR_MODE = 02775;
+  /** Group rwx, setgid keeps the group, no access for others like the repository. */
+  const REPOSITORY_DIR_MODE = 02770;
 
   /**
    * @brief Create a repository directory the web server and agents share

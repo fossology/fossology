@@ -454,7 +454,8 @@ class SpdxThreeImportSource implements ImportSource
       if (count($nodes) == 1) {
         $blocks[$fileUri] = $nodes;
       } else {
-        error_log("WARNING: concluded license of $fileUri is ambiguous, not imported");
+        $logUri = str_replace(["\r", "\n"], " ", $fileUri);
+        error_log("WARNING: concluded license of $logUri is ambiguous, not imported");
       }
     }
     return $blocks;
