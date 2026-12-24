@@ -23,6 +23,7 @@ use Fossology\Lib\Dao\AgentDao;
 use Fossology\Lib\Dao\ClearingDao;
 use Fossology\Lib\Dao\LicenseDao;
 use Fossology\Lib\Data\AgentRef;
+use Fossology\Lib\Data\LicenseRef;
 use Fossology\Lib\Data\UploadStatus;
 use Fossology\Lib\Exception;
 use Fossology\Lib\Proxy\ScanJobProxy;
@@ -48,6 +49,7 @@ use Fossology\UI\Api\Models\Obligation;
 use Fossology\UI\Api\Models\Permissions;
 use Fossology\UI\Api\Models\ScannedLicense;
 use Fossology\UI\Api\Models\SuccessfulAgent;
+use Fossology\UI\Api\Models\UploadObligation;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Psr7\Factory\StreamFactory;
 
@@ -979,6 +981,142 @@ class UploadController extends RestController
       $licenses[] = $licenseObj->getArray();
     }
     return $response->withJson($licenses, 200);
+  }
+
+  /**
+   * Record that a license belongs to the given source for an upload.
+   *
+   * @param array   $licenseSources Map of license id to source list
+   * @param integer $licenseId      License id
+   * @param string  $source         License source
+   */
+  private function addLicenseSource(&$licenseSources, $licenseId, $source)
+  {
+    $licenseId = intval($licenseId);
+    if ($licenseId <= 0) {
+      return;
+    }
+    if (!isset($licenseSources[$licenseId])) {
+      $licenseSources[$licenseId] = [];
+    }
+    if (!in_array($source, $licenseSources[$licenseId], true)) {
+      $licenseSources[$licenseId][] = $source;
+    }
+  }
+
+  /**
+   * Get the active obligations for the upload's main, concluded and scanned
+   * licenses.
+   *
+   * @param ServerRequestInterface $request
+   * @param ResponseHelper $response
+   * @param array $args
+   * @return ResponseHelper
+   * @throws HttpErrorException
+   */
+  public function getUploadObligations($request, $response, $args)
+  {
+    $uploadId = intval($args['id']);
+
+    $this->uploadAccessible($uploadId);
+
+    $query = $request->getQueryParams();
+    $selectedAgentId = $query['agentId'] ?? null;
+
+    if ($selectedAgentId !== null) {
+      $selectedAgentId = intval($selectedAgentId);
+      if (!$this->dbHelper->doesIdExist("agent", "agent_pk", $selectedAgentId)) {
+        throw new HttpNotFoundException("Agent does not exist.");
+      }
+    }
+
+    $uploadDao = $this->restHelper->getUploadDao();
+    $clearingDao = $this->container->get('dao.clearing');
+    $licenseDao = $this->container->get('dao.license');
+    $agentDao = $this->container->get('dao.agent');
+
+    $licenseSources = [];
+    $mainLicenseIds = $clearingDao->getMainLicenseIds($uploadId,
+      $this->restHelper->getGroupId());
+    foreach ($mainLicenseIds as $licenseId) {
+      $this->addLicenseSource($licenseSources, $licenseId, 'main');
+    }
+
+    $uploadTreeTableName = $uploadDao->getUploadtreeTableName($uploadId);
+    $itemTreeBounds = $uploadDao->getParentItemBounds($uploadId,
+      $uploadTreeTableName);
+    if ($itemTreeBounds !== false) {
+      $clearedLicenses = $clearingDao->getClearedLicenseIdAndMultiplicities(
+        $itemTreeBounds, $this->restHelper->getGroupId());
+      foreach ($clearedLicenses as $license) {
+        if (!empty($license['rf_pk'])) {
+          $this->addLicenseSource($licenseSources, $license['rf_pk'],
+            'concluded');
+        }
+      }
+
+      $scannerAgents = array_keys($this->agentNames);
+      $scanJobProxy = new ScanJobProxy($agentDao, $uploadId);
+      $scanJobProxy->createAgentStatus($scannerAgents);
+      $selectedAgentIds = empty($selectedAgentId) ?
+        $scanJobProxy->getLatestSuccessfulAgentIds() : $selectedAgentId;
+      $scannedLicenses = $licenseDao->getLicenseHistogram($itemTreeBounds,
+        $selectedAgentIds);
+      foreach ($scannedLicenses as $license) {
+        if (!empty($license['rf_pk'])) {
+          $this->addLicenseSource($licenseSources, $license['rf_pk'],
+            'scanned');
+        }
+      }
+    }
+
+    $licenseIds = array_values(array_filter(
+      array_map('intval', array_keys($licenseSources)),
+      function ($licenseId) {
+        return $licenseId > 0;
+      }
+    ));
+    if (empty($licenseIds)) {
+      return $response->withJson([], 200);
+    }
+
+    $obligations = array_merge(
+      $licenseDao->getLicenseObligations($licenseIds) ?: [],
+      $licenseDao->getLicenseObligations($licenseIds, true) ?: []
+    );
+
+    $uploadObligations = [];
+    foreach ($obligations as $obligation) {
+      $obligationId = intval($obligation['ob_pk']);
+      $licenseId = intval($obligation['rf_fk']);
+      if ($obligationId <= 0 || !isset($licenseSources[$licenseId])) {
+        continue;
+      }
+      if (!isset($uploadObligations[$obligationId])) {
+        $uploadObligations[$obligationId] = new UploadObligation(
+          $obligationId,
+          $obligation['ob_topic'] ?? '',
+          $obligation['ob_type'] ?? '',
+          $obligation['ob_text'] ?? '',
+          $obligation['ob_classification'] ?? '',
+          $obligation['ob_comment'] ?? ''
+        );
+      }
+      $shortName = $obligation['rf_shortname'];
+      $spdxId = LicenseRef::convertToSpdxId($shortName,
+        $obligation['rf_spdx_id'] ?? null);
+      foreach ($licenseSources[$licenseId] as $source) {
+        $uploadObligations[$obligationId]->addTriggeringLicense($licenseId,
+          $shortName, $spdxId, $source);
+      }
+    }
+    ksort($uploadObligations);
+
+    $output = [];
+    foreach ($uploadObligations as $obligation) {
+      $output[] = $obligation->getArray(ApiVersion::getVersion($request));
+    }
+    return $response->withJson($output, 200);
   }
 
   /**

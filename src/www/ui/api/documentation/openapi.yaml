@@ -1969,6 +1969,61 @@ paths:
                 $ref: '#/components/schemas/Info'
         default:
           $ref: '#/components/responses/defaultResponse'
+  /uploads/{id}/obligations:
+    parameters:
+      - name: id
+        required: true
+        description: Id of the upload
+        in: path
+        schema:
+          type: integer
+      - name: agentId
+        required: false
+        description: >
+          Id of the agent whose scanner findings should be considered instead
+          of the latest successful scanner run
+        in: query
+        schema:
+          type: integer
+    get:
+      operationId: getUploadObligations
+      tags:
+        - Upload
+      summary: Get obligations for the upload
+      description: >
+        Get active obligations triggered by the main, concluded and scanned
+        licenses of an upload. The response contains each obligation once,
+        with the licenses that trigger it and the sources where each license
+        was found.
+      responses:
+        '200':
+          description: Active obligations for the upload
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UploadObligation'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        '404':
+          description: Upload or agent not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        '500':
+          description: Internal server error with details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        default:
+          $ref: '#/components/responses/defaultResponse'
   /uploads/{id}/agents:
     parameters:
       - name: id
@@ -6817,6 +6872,45 @@ components:
           nullable: true
           example:
             "Please respect the obligation"
+    ObligationLicense:
+      description: License triggering an obligation on an upload
+      type: object
+      properties:
+        id:
+          description: Id of the license
+          type: integer
+          example: 357
+        shortName:
+          description: Short name of the license
+          type: string
+          example: "MIT"
+        spdxId:
+          description: SPDX identifier of the license
+          type: string
+          example: "MIT"
+        sources:
+          description: Sources where the license was found on the upload
+          type: array
+          items:
+            type: string
+            enum:
+              - main
+              - concluded
+              - scanned
+          example:
+            - main
+            - concluded
+    UploadObligation:
+      description: Obligation applicable to an upload
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/Obligation'
+      properties:
+        licenses:
+          description: Licenses triggering the obligation
+          type: array
+          items:
+            $ref: '#/components/schemas/ObligationLicense'
     ApiInfo:
       description: Info about the API
       type: object
