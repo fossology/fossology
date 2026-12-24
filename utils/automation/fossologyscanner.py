@@ -292,8 +292,7 @@ def perform_scans(cli_options, format_results, result_dir, return_val, scanner):
       result_type='keyword', key='content'
     )
     keyword_results = [
-      r.result.get('content') for r in scanner.get_keyword_results()
-      if r.result and r.result.get('content')
+      r for r in scanner.get_keyword_results() if r and r.result
     ]
 
     return_val = print_log_message(
