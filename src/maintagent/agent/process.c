@@ -499,6 +499,14 @@ FUNCTION void reIndexAllTables()
   return; // success
 }
 
+/** Log the end of step n of total in removeOrphanedRows(). */
+static void logOrphanStep(int n, int total, const char *table, double start)
+{
+  char step[128];
+  snprintf(step, sizeof(step), "removeOrphanedRows: %d/%d - %s", n, total, table);
+  log_action_end(step, start);
+}
+
 /**
  * @brief remove orphaned rows from fossology database
  * @returns void but writes status to stdout
@@ -509,7 +517,19 @@ FUNCTION void removeOrphanedRows()
   char *countTuples;
   long startTime, endTime;
   double _start = now_monotonic_seconds();
-  log_action_start("removeOrphanedRows (6 Queries)");
+  /* Rows of deleted uploads that no foreign key can remove: uploadtree is split
+     across tables, and the upload row is kept (marked deleted) for job history. */
+  const char *eventTables[] = {"author_event", "copyright_event", "ecc_event",
+    "ipra_event", "keyword_event"};
+  /* upload_clearing only for missing uploads: the browse view recreates it
+     for every upload row, deleted ones included (UploadBrowseProxy::sanity()). */
+  const char *uploadTables[] = {"upload_reuse"};
+  const int nEvent = sizeof(eventTables) / sizeof(eventTables[0]);
+  const int nUpload = sizeof(uploadTables) / sizeof(uploadTables[0]);
+  const int total = 6 + nEvent + nUpload + 1;
+  char sql[256], step[128];
+  snprintf(step, sizeof(step), "removeOrphanedRows (%d Queries)", total);
+  log_action_start(step);
 
   char* SQL1 =
       "DELETE FROM uploadtree UT "
@@ -571,48 +591,75 @@ FUNCTION void removeOrphanedRows()
   PQclear(result);
   printf("%s Orphaned records have been removed from uploadtree table\n", countTuples);
   fo_scheduler_heart(1);
-  log_action_end("removeOrphanedRows: 1/6 - uploadtree", _start);
+  logOrphanStep(1, total, "uploadtree", _start);
 
   result = PQexecCheck(-201, SQL2, __FILE__, __LINE__);
   countTuples = PQcmdTuples(result);
   PQclear(result);
   printf("%s Orphaned records have been removed from clearing_decision table\n", countTuples);
   fo_scheduler_heart(1);
-  log_action_end("removeOrphanedRows: 2/6 - clearing_decision", _start);
+  logOrphanStep(2, total, "clearing_decision", _start);
 
   result = PQexecCheck(-202, SQL3, __FILE__, __LINE__);
   countTuples = PQcmdTuples(result);
   PQclear(result);
   printf("%s Orphaned records have been removed from clearing_event table\n", countTuples);
   fo_scheduler_heart(1);
-  log_action_end("removeOrphanedRows: 3/6 - clearing_event", _start);
+  logOrphanStep(3, total, "clearing_event", _start);
 
   result = PQexecCheck(-203, SQL4, __FILE__, __LINE__);
   countTuples = PQcmdTuples(result);
   PQclear(result);
   printf("%s Orphaned records have been removed from clearing_decision_event table\n", countTuples);
   fo_scheduler_heart(1);
-  log_action_end("removeOrphanedRows: 4/6 - clearing_decision_event", _start);
+  logOrphanStep(4, total, "clearing_decision_event", _start);
 
   result = PQexecCheck(-204, SQL5, __FILE__, __LINE__);
   countTuples = PQcmdTuples(result);
   PQclear(result);
   printf("%s Orphaned records have been removed from obligation_map table\n", countTuples);
   fo_scheduler_heart(1);
-  log_action_end("removeOrphanedRows: 5/6 - obligation_map", _start);
+  logOrphanStep(5, total, "obligation_map", _start);
 
   result = PQexecCheck(-205, SQL6, __FILE__, __LINE__);
   countTuples = PQcmdTuples(result);
   PQclear(result);
   printf("%s Orphaned records have been removed from obligation_candidate_map table\n", countTuples);
   fo_scheduler_heart(1); // Tell the scheduler that we are alive and update item count
-  log_action_end("removeOrphanedRows: 6/6 - obligation_candidate_map", _start);
+  logOrphanStep(6, total, "obligation_candidate_map", _start);
+
+  for (int i = 0; i < nEvent + nUpload; i++)
+  {
+    const char *table = i < nEvent ? eventTables[i] : uploadTables[i - nEvent];
+    if (i < nEvent)
+      snprintf(sql, sizeof(sql), "DELETE FROM %s E WHERE NOT EXISTS "
+        "(SELECT 1 FROM uploadtree UT WHERE UT.uploadtree_pk = E.uploadtree_fk);", table);
+    else
+      snprintf(sql, sizeof(sql), "DELETE FROM %s X WHERE NOT EXISTS "
+        "(SELECT 1 FROM upload U WHERE U.upload_pk = X.upload_fk "
+        "AND U.expire_action IS DISTINCT FROM 'd');", table);
+    result = PQexecCheck(-206 - i, sql, __FILE__, __LINE__);
+    countTuples = PQcmdTuples(result);
+    printf("%s Orphaned records have been removed from %s table\n", countTuples, table);
+    PQclear(result);
+    fo_scheduler_heart(1);
+    logOrphanStep(7 + i, total, table, _start);
+  }
+
+  result = PQexecCheck(-206 - nEvent - nUpload, "DELETE FROM upload_clearing X WHERE NOT EXISTS "
+    "(SELECT 1 FROM upload U WHERE U.upload_pk = X.upload_fk);", __FILE__, __LINE__);
+  countTuples = PQcmdTuples(result);
+  printf("%s Orphaned records have been removed from upload_clearing table\n", countTuples);
+  PQclear(result);
+  fo_scheduler_heart(1);
+  logOrphanStep(total, total, "upload_clearing", _start);
 
   endTime = (long)time(0);
 
   printf("Time taken for removing orphaned rows from database : %ld seconds\n", endTime-startTime);
 
-  log_action_end("removeOrphanedRows (6 Queries)", _start);
+  snprintf(step, sizeof(step), "removeOrphanedRows (%d Queries)", total);
+  log_action_end(step, _start);
 
   return; // success
 }
