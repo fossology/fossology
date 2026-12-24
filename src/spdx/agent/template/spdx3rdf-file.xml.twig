@@ -56,9 +56,9 @@
   </spdx:expandedlicensing_IndividualLicensingInfo>
   {%~ elseif fileData.concludedLicenses|length > 1 %}
   {% if dualLicense %}
-  <spdx:expandedlicensing_DisjunctiveLicenseSet>
+  <spdx:expandedlicensing_DisjunctiveLicenseSet rdf:nodeID="concludedLicense-item{{ fileId }}">
   {% else %}
-  <spdx:expandedlicensing_ConjunctiveLicenseSet>
+  <spdx:expandedlicensing_ConjunctiveLicenseSet rdf:nodeID="concludedLicense-item{{ fileId }}">
   {% endif %} {# End dual license check #}
       <spdx:spdxId rdf:resource="#SPDXRef-item{{ fileId }}"/>
       <spdx:creationInfo rdf:resource="https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1"/>
@@ -125,7 +125,7 @@
     {%~ else %}
       {%~ if res not in textPrintedList and not licenseList[res].isTextPrinted() ~%}{# License to be printed #}
         {%~ set textPrintedList = textPrintedList|merge([res]) %}
-  <spdx:expandedlicensing_ListedLicense rdf:about="#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|e }}">
+  <spdx:expandedlicensing_ListedLicense rdf:about="http://spdx.org/licenses/{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|url_encode }}">
       <spdx:creationInfo rdf:resource="https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1"/>
       <spdx:spdxId rdf:resource="#SPDXRef-item{{ fileId }}"/>
     {% if licenseList[res].licenseObj.url is not empty %}
@@ -156,6 +156,31 @@
     <spdx:creationInfo rdf:resource="https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1"/>
   </spdx:expandedlicensing_IndividualLicensingInfo>
 {% endif %}{# End license conclusion block #}
+{#- One relationship per file, so conclusions sharing a license URI stay apart. #}
+  <spdx:Relationship rdf:about="#SPDXRef-item{{ fileId }}-concludedLicense">
+    <spdx:spdxId>SPDXRef-item{{ fileId }}-concludedLicense</spdx:spdxId>
+    <spdx:creationInfo rdf:resource="https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1"/>
+    <spdx:relationshipType>hasConcludedLicense</spdx:relationshipType>
+    <spdx:from rdf:resource="#SPDXRef-item{{ fileId|url_encode }}"/>
+  {%- if not fileData.isCleared() %}
+    <spdx:to rdf:resource="https://spdx.org/rdf/3.0.0/terms#NoAssertionLicense"/>
+  {%- elseif fileData.concludedLicenses|default is empty %}
+    <spdx:to rdf:resource="https://spdx.org/rdf/3.0.0/terms#NoneLicense"/>
+  {%- elseif fileData.concludedLicenses|length > 1 %}
+    <spdx:to rdf:nodeID="concludedLicense-item{{ fileId }}"/>
+  {%- else %}
+    {%- set res = fileData.concludedLicenses[0] %}
+    {%- if licenseList[res].licenseObj.spdxId starts with 'LicenseRef-' or licenseList[res].licenseObj.shortName starts with 'LicenseRef-' %}
+      {%- set licId = licenseList[res].licenseObj.spdxId %}
+      {%- if licenseList[res].licenseObj.shortName starts with 'LicenseRef-' %}
+        {%- set licId = licenseList[res].licenseObj.shortName %}
+      {%- endif %}
+    <spdx:to rdf:resource="#{{ licId|replace({' ': '-'})|url_encode }}"/>
+    {%- else %}
+    <spdx:to rdf:resource="http://spdx.org/licenses/{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|url_encode }}"/>
+    {%- endif %}
+  {%- endif %}
+  </spdx:Relationship>
 {%~ if fileData.scanners|default is empty %}
   <spdx:Annotation rdf:about="https://spdx.org/rdf/3.0.0/terms#NoAssertionLicense">
     <spdx:spdxId rdf:resource="#SPDXRef-item{{ fileId }}"/>

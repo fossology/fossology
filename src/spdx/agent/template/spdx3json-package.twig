@@ -23,7 +23,7 @@
     "externalRef": [
           {
             "type": "ExternalRef",
-            "comment":"Package-Manager"
+            "comment":"Package-Manager",
             "externalRefType": "{{ componentType }}",
             "locator":["{{ componentId|trim }}"]
           }
@@ -60,11 +60,11 @@
     "type": "expandedlicensing_DisjunctiveLicenseSet",{% else %}
     "type": "expandedlicensing_ConjunctiveLicenseSet",{% endif %}{{ "\n" }}
     "spdxId": "https://spdx.org/rdf/3.0.0/terms/Software/Package#SPDXRef-upload{{ packageId }}",
-    "creationInfo":"https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1"
+    "creationInfo":"https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
     "expandedlicensing_member": [{{ "\n" }}{% for res in mainLicenses %}{% if licenseList[res].licenseObj.spdxId starts with 'LicenseRef-' %}{% set licId = licenseList[res].licenseObj.spdxId %}{% if licenseList[res].licenseObj.shortName starts with 'LicenseRef-' %}{% set licId = licenseList[res].licenseObj.shortName %}{% endif %}
       {
         "type": "simplelicensing_AnyLicenseInfo",
-        "creationInfo":"https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1"
+        "creationInfo":"https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
         "spdxId": "https://spdx.org/rdf/3.0.0/terms/Software/Package#SPDXRef-upload{{ packageId }}#{{ licId|replace({' ': '-'})|url_encode }}"
       }{% if not loop.last %},{{ "\n" }}{% endif %}{{ "\n" }}{% else %}
       {

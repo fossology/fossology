@@ -12,6 +12,7 @@ use Fossology\UI\Api\Models\InfoType;
 use Fossology\UI\Api\Exceptions\HttpBadRequestException;
 use Fossology\UI\Api\Exceptions\HttpConflictException;
 use Fossology\UI\Api\Exceptions\HttpServiceUnavailableException;
+use Fossology\Lib\Util\FileOperation;
 use Fossology\Lib\Util\OsselotLookupHelper;
 use Fossology\Lib\Auth\Auth;
 use Symfony\Component\HttpFoundation\Request;
@@ -121,7 +122,7 @@ class OsselotController extends RestController
         }
 
           $fileBase = $SysConf['FOSSOLOGY']['path'] . "/ReportImport/";
-        if (!is_dir($fileBase) && !mkdir($fileBase, 0755, true)) {
+        if (!FileOperation::createRepositoryDir($fileBase)) {
             throw new \RuntimeException('Failed to create ReportImport directory');
         }
 
