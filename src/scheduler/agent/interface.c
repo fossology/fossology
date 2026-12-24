@@ -95,6 +95,18 @@ static void interface_conn_destroy(interface_connection* inter)
   g_free(inter);
 }
 
+typedef struct { int id; gchar* message; } kill_msg_t;
+
+/** Fails a job that is not in memory; runs on the main thread, where db_conn may be used. */
+static void interface_kill_event(scheduler_t* scheduler, kill_msg_t* msg)
+{
+  char* escaped = PQescapeLiteral(scheduler->db_conn, msg->message, strlen(msg->message));
+  database_exec_event(scheduler, g_strdup_printf(jobsql_failed, escaped ? escaped : "'Failed'", msg->id));
+  PQfreemem(escaped);
+  g_free(msg->message);
+  g_free(msg);
+}
+
 /**
  * @brief Function that will run the thread associated with a particular interface
  * instance.
@@ -129,7 +141,7 @@ void interface_thread(interface_connection* conn, scheduler_t* scheduler)
   job_t* job;
   char buffer[BUFFER_SIZE];
   char org[sizeof(buffer)];
-  char* arg1, * arg2, * arg3;
+  char* arg1, * arg2;
   char* cmd;
   arg_int* params;
   int i;
@@ -244,8 +256,10 @@ void interface_thread(interface_connection* conn, scheduler_t* scheduler)
       }
       else if((job = g_tree_lookup(scheduler->job_list, &i)) == NULL)
       {
-        arg3 = g_strdup_printf(jobsql_failed, arg2, i);
-        event_signal(database_exec_event, arg3);
+        kill_msg_t* msg = g_new(kill_msg_t, 1);
+        msg->id = i;
+        msg->message = g_strdup(arg2);
+        event_signal(interface_kill_event, msg);
       }
       else
       {
