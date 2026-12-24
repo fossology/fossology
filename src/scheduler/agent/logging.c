@@ -108,6 +108,7 @@ log_t* log_new(gchar* log_name, gchar* pro_name, pid_t pro_pid)
     ERROR("could not open log file \"%s\"", ret->log_name);
     g_free(ret->pro_name);
     g_free(ret->log_name);
+    g_free(ret);
     return NULL;
   }
 

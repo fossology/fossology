@@ -86,7 +86,7 @@ int sigmask = 0;
  * | SIGALRM | Scheduler will run agent updates and database updates |
  * | SIGTERM | Scheduler will gracefully shut down |
  * | SIGQUIT | Scheduler will forcefully shut down |
- * |  SIGHIP | Scheduler will reload configuration data |
+ * |  SIGHUP | Scheduler will reload configuration data |
  *
  * @param signo  the number of the signal that was sent
  */
@@ -212,7 +212,7 @@ void scheduler_signal(scheduler_t* scheduler)
    */
   if(mask & MASK_SIGHUP)
   {
-    V_SCHED("SIGNALS: Scheduler received SGIHUP, reloading configuration data\n");
+    V_SCHED("SIGNALS: Scheduler received SIGHUP, reloading configuration data\n");
     scheduler_config_event(scheduler, NULL);
   }
 
@@ -869,6 +869,8 @@ void scheduler_clear_config(scheduler_t* scheduler)
 
   fo_config_free(scheduler->sysconfig);
   scheduler->sysconfig = NULL;
+  if(!scheduler->logcmdline)
+    scheduler->logdir = LOG_DIR;
 
   /* keep scheduler_version: scheduler_foss_config() compares it against the
    * re-read COMMIT_HASH to detect a version change */
@@ -1059,16 +1061,23 @@ void scheduler_foss_config(scheduler_t* scheduler)
         "FOSSOLOGY", "port", &error));
 
   /* load the log directory */
-  if(!scheduler->logcmdline)
+  if(!scheduler->logcmdline &&
+      fo_config_has_key(scheduler->sysconfig, "DIRECTORIES", "LOGDIR"))
   {
-    if(fo_config_has_key(scheduler->sysconfig, "DIRECTORIES", "LOGDIR"))
-      scheduler->logdir = fo_config_get(scheduler->sysconfig, "DIRECTORIES", "LOGDIR", &error);
-    scheduler->main_log = log_new(scheduler->logdir, NULL, scheduler->s_pid);
-
-    if(main_log)
+    scheduler->logdir = fo_config_get(scheduler->sysconfig, "DIRECTORIES", "LOGDIR", &error);
+  }
+  if(scheduler->logdir != NULL)
+  {
+    log_t* new_log = log_new(scheduler->logdir, NULL, scheduler->s_pid);
+    if(new_log != NULL)
     {
-      log_destroy(main_log);
-      main_log = scheduler->main_log;
+      log_t* old_log = scheduler->main_log ? scheduler->main_log : main_log;
+      scheduler->main_log = new_log;
+      main_log = new_log;
+      if(old_log)
+      {
+        log_destroy(old_log);
+      }
     }
   }
 
