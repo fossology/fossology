@@ -11,6 +11,7 @@
 # Description: Docker container image recipe
 
 FROM debian:trixie-slim AS builder
+ARG APT_REFRESH_ID=0
 LABEL org.opencontainers.image.authors="Fossology <fossology@fossology.org>"
 LABEL org.opencontainers.image.source="https://github.com/fossology/fossology"
 LABEL org.opencontainers.image.vendor="FOSSology"
@@ -18,7 +19,8 @@ LABEL org.opencontainers.image.licenses="GPL-2.0-only AND LGPL-2.1-only"
 
 WORKDIR /fossology
 
-RUN DEBIAN_FRONTEND=noninteractive apt-get update \
+RUN echo "APT refresh id: ${APT_REFRESH_ID}" \
+ && DEBIAN_FRONTEND=noninteractive apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       git \
       lsb-release \
@@ -48,7 +50,8 @@ COPY ./src/scanoss/mod_deps ./src/scanoss/
 RUN mkdir -p /fossology/dependencies-for-runtime \
  && cp -R /fossology/src /fossology/utils /fossology/dependencies-for-runtime/
 
-RUN DEBIAN_FRONTEND=noninteractive apt-get update \
+RUN echo "APT refresh id: ${APT_REFRESH_ID}" \
+ && DEBIAN_FRONTEND=noninteractive apt-get update \
  && DEBIAN_FRONTEND=noninteractive /fossology/utils/fo-installdeps --buildtime -y \
  && DEBIAN_FRONTEND=noninteractive /fossology/install/fo-install-pythondeps --buildtime -y \
  && rm -rf /var/lib/apt/lists/*
@@ -60,6 +63,8 @@ RUN cmake -DCMAKE_BUILD_TYPE=MinSizeRel -S. -B./build -G Ninja \
  && cmake --install build
 
 FROM debian:trixie-slim
+
+ARG APT_REFRESH_ID=0
 
 LABEL org.opencontainers.image.authors="Fossology <fossology@fossology.org>"
 LABEL org.opencontainers.image.url="https://fossology.org"
@@ -85,7 +90,8 @@ RUN groupadd --system --gid "$FOSSY_GID" fossy \
 # Fix for Postgres and other packages in slim variant
 # Note: cron, python, python-psycopg2 are installed
 #       specifically for metrics reporting
-RUN mkdir -p /usr/share/man/man1 /usr/share/man/man7 \
+RUN echo "APT refresh id: ${APT_REFRESH_ID}" \
+ && mkdir -p /usr/share/man/man1 /usr/share/man/man7 \
  && DEBIAN_FRONTEND=noninteractive apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
