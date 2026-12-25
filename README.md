@@ -75,6 +75,9 @@ The FOSSology web service allows you to configure its database connection using 
 
 You can change them if you want to use a different database server or credentials. 
 
+To use a different database name in a new Compose deployment, set `FOSSOLOGY_DB_NAME` under both `web` and `scheduler`, and set `POSTGRES_DB` under `db` to the same name.
+For example, to use `license_review`, enter `license_review` in all three places.
+
 ### Notes on PostgreSQL volume mounts (Docker)
 
 When running FOSSology using Docker, the PostgreSQL data directory should follow the mount path recommended by the official Postgres container documentation:
