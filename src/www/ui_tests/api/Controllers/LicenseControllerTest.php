@@ -1326,6 +1326,27 @@ class LicenseControllerTest extends \PHPUnit\Framework\TestCase
     $this->assertEquals($expectedResponse->getBody()->getContents(),$actualResponse->getBody()->getContents());
   }
 
+  public function testHandleLicenseStandardCommentDisable()
+  {
+    $_SESSION[Auth::USER_LEVEL] = Auth::PERM_ADMIN;
+    $this->dbManager->shouldReceive('getSingleRow')->andReturn([
+      'name' => 'Existing', 'comment' => 'Text'
+    ]);
+    $this->licenseStdCommentDao->shouldReceive('setCommentEnabled')
+      ->once()->withArgs([5, false]);
+    $this->licenseStdCommentDao->shouldNotReceive('updateComment');
+    $headers = new Headers();
+    $headers->setHeader('Content-Type', 'application/json');
+    $body = $this->streamFactory->createStream(json_encode([
+      ['id' => 5, 'update' => true, 'toggle' => false]
+    ]));
+    $request = new Request('PUT', new Uri('HTTP', 'localhost'), $headers, [], [], $body);
+    $response = $this->licenseController->handleLicenseStandardComment($request, new ResponseHelper(), []);
+    $result = $this->getResponseJson($response);
+    $this->assertCount(1, $result['success']);
+    $this->assertCount(0, $result['errors']);
+  }
+
   /**
    * @test
    *  - # Test LicenseController::handleLicenseStandardComment()
@@ -1480,7 +1501,7 @@ class LicenseControllerTest extends \PHPUnit\Framework\TestCase
     $this->dbManager->shouldReceive("getSingleRow")
       ->withAnyArgs()->andReturn($existingLicenseStdComments);
     $this->licenseStdCommentDao->shouldReceive('updateComment')->withArgs([$bodyContent[0]["id"], $bodyContent[0]["name"], $bodyContent[0]["comment"]]);
-    $this->licenseStdCommentDao->shouldReceive('toggleComment')->withArgs([$bodyContent[0]["id"]]);
+    $this->licenseStdCommentDao->shouldReceive('setCommentEnabled')->withArgs([$bodyContent[0]["id"], true]);
 
 
     $requestHeaders = new Headers();

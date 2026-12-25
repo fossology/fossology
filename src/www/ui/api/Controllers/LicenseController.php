@@ -624,6 +624,12 @@ class LicenseController extends RestController
     }
     foreach (array_keys($body) as $index) {
       $commentReq = $body[$index];
+      if (array_key_exists('toggle', $commentReq) && !is_bool($commentReq['toggle'])) {
+        $error = new Info(400, "Toggle must be a boolean for the request #" . ($index + 1), InfoType::ERROR);
+        $errors[] = $error->getArray();
+        continue;
+      }
+      $commentReq += ['name' => '', 'comment' => '', 'toggle' => null];
 
       // Check if name and comment are present if update is false
       if ((!$commentReq['update'] && empty($commentReq['name']))) {
@@ -634,7 +640,7 @@ class LicenseController extends RestController
         $error = new Info(400, "Comment text missing from the request #" . ($index + 1), InfoType::ERROR);
         $errors[] = $error->getArray();
         continue;
-      } else if ($commentReq['update'] && empty($commentReq['name']) && empty($commentReq['comment']) && empty($commentReq['toggle'])) {
+      } else if ($commentReq['update'] && empty($commentReq['name']) && empty($commentReq['comment']) && $commentReq['toggle'] === null) {
         $error = new Info(400, "Comment name, text or toggle missing from the request #" . ($index + 1), InfoType::ERROR);
         $errors[] = $error->getArray();
         continue;
@@ -656,7 +662,7 @@ class LicenseController extends RestController
           $errors[] = $error->getArray();
           continue;
           // check if the new name doesn't already exist
-        } else if ($existingComment["name"] != $commentReq["name"] && $this->dbHelper->doesIdExist("license_std_comment", "name", $commentReq["name"])) {
+        } else if ($commentReq["name"] !== '' && $existingComment["name"] != $commentReq["name"] && $this->dbHelper->doesIdExist("license_std_comment", "name", $commentReq["name"])) {
           $error = new Info(400, "Name already exists.", InfoType::ERROR);
           $errors[] = $error->getArray();
           continue;
@@ -670,9 +676,9 @@ class LicenseController extends RestController
         } else if ($commentReq["comment"]) {
           $this->licenseStdCommentDao->updateComment($commentReq["id"], $existingComment["name"], $commentReq["comment"]);
         }
-        // toggle the comment if the toggle field is set to true
-        if ($commentReq["toggle"]) {
-          $this->licenseStdCommentDao->toggleComment($commentReq["id"]);
+        // The toggle field contains the desired state, including false.
+        if ($commentReq["toggle"] !== null) {
+          $this->licenseStdCommentDao->setCommentEnabled($commentReq["id"], $commentReq["toggle"]);
         }
 
         $info = new Info(200, "Successfully updated standard comment", InfoType::INFO);

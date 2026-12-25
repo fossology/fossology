@@ -192,6 +192,27 @@ class LicenseStdCommentDao
   }
 
   /**
+   * Set the desired comment status.
+   *
+   * @param int $commentPk The comment id
+   * @param bool $enabled Desired enabled state
+   * @return boolean True if the state is set, false if not authorized
+   */
+  function setCommentEnabled($commentPk, bool $enabled)
+  {
+    if (! Auth::isAdmin()) {
+      return false;
+    }
+    $this->isCommentIdValid($commentPk);
+
+    $sql = "UPDATE license_std_comment " .
+      "SET is_enabled = $3, user_fk = $2 WHERE lsc_pk = $1;";
+    $this->dbManager->getSingleRow($sql,
+      [$commentPk, Auth::getUserId(), $enabled ? 'true' : 'false']);
+    return true;
+  }
+
+  /**
    * Toggle comment status.
    *
    * @param int $commentPk The comment id
