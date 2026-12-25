@@ -145,8 +145,9 @@ class UserHelper
       if (isset($userDetails['agents']['reso'])) {
         $newAgents['Check_agent_reso'] = $userDetails['agents']['reso'] ? 1 : 0;
       }
-      if (isset($userDetails['agents']['heritage'])) {
-        $newAgents['Check_agent_shagent'] = $userDetails['agents']['heritage'] ? 1 : 0;
+      $shAgentKey = $version == ApiVersion::V2 ? 'softwareHeritage' : 'heritage';
+      if (isset($userDetails['agents'][$shAgentKey])) {
+        $newAgents['Check_agent_shagent'] = filter_var($userDetails['agents'][$shAgentKey], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
       }
       // Make sure all agents are in the list
       $agentList = listAgents();
