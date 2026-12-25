@@ -136,7 +136,7 @@ class ReportImportAgent extends Agent
 
   static private function getEntries($fileId, $fileName, &$pfilePerFileName, &$hashMap=NULL, &$pfilesPerHash=NULL, $hashAlgo="sha1")
   {
-    $pfilesByFilename = self::getEntriesForFilename($fileName, $pfilePerFileName);
+    $pfilesByFilename = ReportImportHelper::getEntriesForFilename($fileName, $pfilePerFileName);
 
     if (($pfilesByFilename !== null && sizeof($pfilesByFilename) > 0))
     {
@@ -168,29 +168,6 @@ class ReportImportAgent extends Agent
       return self::getEntriesForHash($hashMap, $pfilesPerHash, 'sha1');
     }
 
-    return array();
-  }
-
-  static private function getEntriesForFilename($filename, &$pfilesPerFileName)
-  {
-    if(array_key_exists($filename, $pfilesPerFileName))
-    {
-      return array($pfilesPerFileName[$filename]);
-    }
-    # Allow matching "./README.MD" with "pack.tar.gz/pack.tar/README.MD" by
-    # matching "/README.MD" with "/README.MD".
-    $length = strlen($filename) - 1;
-    $fileWithoutDot = substr($filename, -$length);
-    if($length > 3)
-    {
-      foreach(array_keys($pfilesPerFileName) as $key)
-      {
-        if(substr($key, -$length) === $fileWithoutDot)
-        {
-          return array($pfilesPerFileName[$key]);
-        }
-      }
-    }
     return array();
   }
 
