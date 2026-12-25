@@ -202,6 +202,8 @@ class FoDecisionData
    */
   private function createDecisionItem(array $decisionItemData): array
   {
+    // Older dumps omitted is_enabled and imported all manual entries as active.
+    $decisionItemData += ['is_enabled' => true];
     return [
       "old_pfile" => $decisionItemData['pfile_fk'],
       "clearing_decision_type_fk" => $decisionItemData['clearing_decision_type_fk'],
@@ -209,6 +211,7 @@ class FoDecisionData
       "textfinding" => $decisionItemData['textfinding'],
       "hash" => $decisionItemData['hash'],
       "comment" => $decisionItemData['comment'],
+      "is_enabled" => $decisionItemData['is_enabled'],
     ];
   }
 
