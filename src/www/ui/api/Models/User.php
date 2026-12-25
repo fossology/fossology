@@ -234,7 +234,12 @@ class User
       $returnUser["rootFolderId"] = $this->rootFolderId;
     }
     if ($this->defaultGroup !== null) {
-      $returnUser["defaultGroup"] = $version == ApiVersion::V2 ? $restHelper->getUserDao()->getGroupNameById($this->defaultGroup) : $this->defaultGroup;
+      if ($version == ApiVersion::V2) {
+        $returnUser["defaultGroup"] = $restHelper->getUserDao()
+          ->getGroupNameByIdOrNull($this->defaultGroup);
+      } else {
+        $returnUser["defaultGroup"] = $this->defaultGroup;
+      }
     }
     if ($this->emailNotification !== null) {
       $returnUser["emailNotification"] = $this->emailNotification;

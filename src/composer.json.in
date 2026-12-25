@@ -10,7 +10,7 @@
         "without any warranty."
     ],
     "require" : {
-        "easyrdf/easyrdf" : "1.1.1",
+        "sweetrdf/easyrdf" : "1.19.0",
         "ext-gettext": "*",
         "ext-mbstring": "*",
         "ext-json" : "*",

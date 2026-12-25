@@ -4,6 +4,175 @@
 -->
 # Changelog of FOSSology
 
+### 4.8.0 (Dec 24th 2026)
+
+This release [4.8.0](https://github.com/fossology/fossology/releases/tag/4.8.0)
+includes important fixes to
+[4.7.3](https://github.com/fossology/fossology/releases/tag/4.7.3)
+and introduces several fixes & enhancements to FOSSology, including:
+
+* SBOM Enhancements
+  - Added CycloneDX 1.7 export support with per-upload configuration and user default settings.
+  - Introduced CycloneDX JSON report import.
+  - Added SPDX 3.0 report generation; SPDX 3.0 conclusions are now read and written unambiguously and exported as valid JSON.
+  - Restored SPDX import on PHP 8.4 by switching to `sweetrdf/easyrdf`.
+
+* Reporting
+  - Added a Markdown version of the unified report.
+
+* Dependency Scanning
+  - Extended dependency scanning support for PHP, Maven, Go, GitHub, and Debian.
+
+* License Detection & Analysis
+  - Added new license footprints to Nomos and narrowed false positives, reporting exact SPDX ids.
+  - Introduced MONK-like agent 'KOTOBA' for bulk custom phrase scanning.
+  - Updated license types across all FOSSology licenses.
+
+* Component Reuse & Comparison
+  - Added automatic component selection for reuse.
+  - Migrated the Reuser agent from PHP to C++.
+  - Introduced file-level diff view for reuse uploads.
+  - Added support for comparing multiple components.
+
+* Installation & Platform
+  - Added Ubuntu 26.04 (Resolute Raccoon) support (Boost 1.90, Python 3.14, PHP 8.5, GCC 15).
+  - Hardened repository directory permissions for installation and Docker deployments.
+
+* For more check [4.8.0-rc1](https://github.com/fossology/fossology/releases/tag/4.8.0-rc1)
+  and [4.8.0-rc2](https://github.com/fossology/fossology/releases/tag/4.8.0-rc2)
+
+#### Credits to contributors for 4.8.0
+
+From the GIT commit history, we have the following contributors since
+[4.7.3](https://github.com/fossology/fossology/releases/tag/4.7.3):
+
+```
+> Aditya30ag <adityaagrwal3005@gmail.com>
+> Ajay kumar T A <ajay12942@gmail.com>
+> Ananya Singh <ananya.singh@siemens-healthineers.com>
+> ankit kumar <ankits.kumar.cg@gmail.com>
+> Apeksha-22 <morenaapekshajain2209@gmail.com>
+> ayxsh_shxrma <ayushmaan.sharma911@gmail.com>
+> bhuvan-somisetty <somisettybhuvan5@gmail.com>
+> console-log-life <morenaapekshajain2209@gmail.com>
+> darshan <darshanwagh2025@gmail.com>
+> Dearsh Oberoi <oberoidearsh@gmail.com>
+> DenishShiroya22 <denishshiroya22@gmail.com>
+> Dietmar Helmut Leher <helmut.leher.ext@vaillant-group.com>
+> dineshr93 <dineshr93@gmail.com>
+> George Jacob Alexander <george.j.alexander77@gmail.com>
+> harshitg927 <gandhiharshit716@gmail.com>
+> Harshit Gandhi <gandhiharshit716@gmail.com>
+> harshit kudhial <harshitkudhial@gmail.com>
+> its-sushant <sushant.kumar@siemens-healthineers.com>
+> Jah-yee <166608075+Jah-yee@users.noreply.github.com>
+> Karn Ashutosh  Singh <karns7844@gmail.com>
+> Kaushlendra Pratap <kaushlendra-pratap.singh@siemens.com>
+> Krrish Biswas <krrishbiswas175@gmail.com>
+> Mandar Joshi <mandarjoshi1045@gmail.com>
+> Rajat Aggarwal <rajataggarwal9646@gmail.com>
+> Rajay Singh <rajaysingh2007@gmail.com>
+> Saksham Mishra <sakshammishra112@gmail.com>
+> Samar Singla <samarsingla13@gmail.com>
+> Shaheem Azmal M MD <shaheem.azmal@gmail.com>
+> Shatakshi Tiwari <shatakshi.tiwari@siemens.com>
+> Shubham Padkonde <shubhampadkonde12@gmail.com>
+> SooryanshSingh <sooryanshsingh56@gmail.com>
+> Sushant Kumar <sushant.kumar@siemens-healthineers.com>
+> tanmaysachann <tanmaysachan0005@gmail.com>
+> Tiyasa Kundu <tiyasakundu20@gmail.com>
+> Vishakha7-Kumari <singhdaisy669@gmail.com>
+> Vishal <vishal08456@gmail.com>
+> vivs24307-maker <vivs24307@gmail.com>
+```
+
+#### Corrections
+
+* `d7d04a2cc` fix(install): harden repository dir permissions and SPDX3 import log
+* `c7e2ab5da` fix(kotoba): let only admins add custom phrases from a bulk scan
+* `6801b5552` fix(docker): pin fossy uid/gid and keep web-written repository dirs group-writable
+* `9279627a5` fix(spdx): read and write SPDX3 conclusions unambiguously and emit valid JSON
+* `5443d7b6a` fix(deps): replace easyrdf with sweetrdf/easyrdf for PHP 8.4 SPDX import
+* `12df7659a` fix(reuser): copy decisions without events and deactivate copyrights of irrelevant files
+* `b7c6fbdce` fix(nomos): split exceptions, version unversioned GNU grants and bare names
+* `556f0b122` fix(user-edit): use parameterized query for username check
+* `51f43ca37` fix(nomos): narrow false positives, report exact SPDX ids and bound regex memory
+
+#### Infrastructure
+
+* `a142de889` fix(wget_agent): use ams kernel mirror in tests
+* `e7485beed` docs(readme): correct the minimum PHP version
+
+### 4.8.0-rc2 (Dec 17th 2026)
+
+This release [4.8.0-rc2](https://github.com/fossology/fossology/releases/tag/4.8.0-rc2) includes important fixes to [4.8.0-rc1](https://github.com/fossology/fossology/releases/tag/4.8.0-rc1) and introduces several fixes & enhancements to FOSSology, including:
+
+* Reporting
+  - Added a Markdown version of the unified report.
+  - Restored compliance details and download links in the Markdown report.
+  - Show the upload id in the report configuration.
+  - Avoided quadratic file grouping in report getters.
+
+* License Detection & Analysis
+  - Generalized "see copyright notice in <file>" detection in Nomos.
+  - Fixed or-later detection when a version plus precedes punctuation.
+  - Fixed the nomossa build in the new runner.
+
+* Installation & Platform
+  - Ubuntu 26.04 support completed (Boost 1.90, Python 3.14, PHP 8.5, GCC 15).
+  - Installation now honours `FOSSOLOGY_DB_NAME` and reads the database name from `Db.conf`.
+  - Fixed end-to-end installation from the database configuration.
+  - Fixed applyschema and core-schema to avoid PostgreSQL errors.
+
+* Stability & Performance
+  - Preserved job history for missing groups and handled missing groups in reused uploads and V2 users.
+  - Matched exact group IDs in upload permission lookups.
+  - Avoided full `clearing_event` scans in bulk history and repeated copyright array copies in CycloneDX export.
+  - Made wget_agent tests use an edge mirror and skip on network failure.
+
+#### Credits to contributors for 4.8.0-rc2
+
+From the GIT commit history, we have the following contributors since [4.8.0-rc1](https://github.com/fossology/fossology/releases/tag/4.8.0-rc1):
+
+```
+> Ananya Singh <ananya.singh@siemens-healthineers.com>
+> console-log-life <morenaapekshajain2209@gmail.com>
+> Dietmar Helmut Leher <helmut.leher.ext@vaillant-group.com>
+> its-sushant <sushant.kumar@siemens-healthineers.com>
+> Kaushlendra Pratap <kaushlendra-pratap.singh@siemens.com>
+> Samar Singla <samarsingla13@gmail.com>
+> Shaheem Azmal M MD <shaheem.azmal@gmail.com>
+```
+
+#### Features
+
+* `db4dc8b112` feat(report): add Markdown version of the unified report
+* `57dd01c0c9` feat(ui): show upload id in report configuration
+
+#### Corrections
+
+* `a700638e28` fix(api): preserve job history for missing groups
+* `d64917a6bf` fix(markdownreport): restore compliance details and download links
+* `e8e34e26fa` fix(nomos): generalize 'see copyright notice in <file>' detection
+* `cff53a7d9d` fix(install): e2e installation from Db conf
+* `04c90c09cd` fix(install): honour FOSSOLOGY_DB_NAME when creating the database
+* `06326efac4` fix(ui): match exact group IDs in upload permissions lookup
+* `cb0a78d119` fix(nomossa): new runner fails building nomossa
+* `4cc2c64853` fix(ubuntu): support Ubuntu 26.04 (Boost 1.90, Python 3.14, PHP 8.5, GCC 15)
+* `9c4bffe5f5` fix(nomos): keep version plus before punctuation for or-later detection
+* `e2eec001e0` fix: handle missing groups in reused uploads and V2 users
+* `627dce0989` fix(db): fix applyschema and core-schema avoid postgres error
+* `bfd4ecc047` fix(install): read fossinit database name from Db.conf
+* `52a0922805` perf(report): avoid quadratic file grouping in report getters
+* `c0bd8bd506` perf(cyclonedx): avoid repeated copyright array copies
+* `aa9e7521f3` perf(clearing): avoid full clearing_event scan in bulk history
+
+#### Infrastructure
+
+* `ef3c722341` fix(wget_agent): use edge mirror in tests, skip on network failure
+* `1727122d24` refactor(reports): rename unifiedreportmarkdown to markdownreport
+* `ea5b6648dd` fix(tests): adress php deprecation warnings
+
 ### 4.8.0-rc1 (Nov 30th 2026)
 
 This release [4.8.0-rc1](https://github.com/fossology/fossology/releases/tag/4.8.0-rc1)

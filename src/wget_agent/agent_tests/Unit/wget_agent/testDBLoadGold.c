@@ -46,12 +46,12 @@ int  DBLoadGoldInit()
 
   /** -# Set  */
   strcpy(GlobalParam, "-l 1 -A *.list -R *.deb");
-  strcpy(URL, "https://mirrors.kernel.org/fossology/releases/3.0.0/ubuntu/14.04/");
+  strcpy(URL, "https://ams.mirrors.kernel.org/fossology/releases/3.0.0/ubuntu/14.04/");
   strcpy(TempFileDir, "./test_result/");
   strcpy(TempFile, "./test_result/fossology.sources.list");
   GetURL(TempFile, URL, TempFileDir);
   strcpy(GlobalTempFile,"./test_result/fossology.sources.list");
-  strcpy(GlobalURL, "https://mirrors.kernel.org/fossology/releases/3.0.0/ubuntu/14.04/");
+  strcpy(GlobalURL, "https://ams.mirrors.kernel.org/fossology/releases/3.0.0/ubuntu/14.04/");
 
   /** -# Delete the record that upload_filename is wget.tar, pre testing */
   memset(SQL,'\0',STRMAX);
