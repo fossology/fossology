@@ -856,7 +856,7 @@ int Archivefs(char *Path, char *TempFile, char *TempFileDir, struct stat Status)
       return 0;
     }
     rc_system = system(cmd);
-    if (rc_system != 0)
+    if (!WIFEXITED(rc_system) || WEXITSTATUS(rc_system) > 1)
     {
       systemError(__LINE__, rc_system, cmd)
       free(cmd);
