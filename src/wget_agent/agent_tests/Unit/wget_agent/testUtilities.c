@@ -181,6 +181,51 @@ void test_Archivefs_file()
   rmdir(des_dir);
 }
 
+/** A source can disappear between the agent's stat and the copy. */
+void test_Archivefs_missing_file()
+{
+  char dir[] = "./archive-XXXXXX";
+  char source[64];
+  char target[64];
+  struct stat status = { .st_mode = S_IFREG };
+  CU_ASSERT_PTR_NOT_NULL_FATAL(mkdtemp(dir));
+  snprintf(source, sizeof(source), "%s/missing", dir);
+  snprintf(target, sizeof(target), "%s/output", dir);
+
+  FILE *errors = tmpfile();
+  CU_ASSERT_PTR_NOT_NULL_FATAL(errors);
+  int saved = dup(STDERR_FILENO);
+  CU_ASSERT_NOT_EQUAL_FATAL(saved, -1);
+  CU_ASSERT_NOT_EQUAL_FATAL(dup2(fileno(errors), STDERR_FILENO), -1);
+  int result = Archivefs(source, target, dir, status);
+  CU_ASSERT_NOT_EQUAL_FATAL(dup2(saved, STDERR_FILENO), -1);
+  close(saved);
+
+  CU_ASSERT_EQUAL(result, 0);
+  char message[512] = {0};
+  rewind(errors);
+  CU_ASSERT_PTR_NOT_NULL(fgets(message, sizeof(message), errors));
+  CU_ASSERT_PTR_NOT_NULL(strstr(message, source));
+  fclose(errors);
+  rmdir(dir);
+}
+
+/** tar can create an archive even when it fails to read the source. */
+void test_Archivefs_missing_directory()
+{
+  char dir[] = "./archive-XXXXXX";
+  char source[64];
+  char target[64];
+  struct stat status = { .st_mode = S_IFDIR };
+  CU_ASSERT_PTR_NOT_NULL_FATAL(mkdtemp(dir));
+  snprintf(source, sizeof(source), "%s/missing", dir);
+  snprintf(target, sizeof(target), "%s/output.tar", dir);
+
+  CU_ASSERT_EQUAL(Archivefs(source, target, dir, status), 0);
+  unlink(target);
+  rmdir(dir);
+}
+
 /**
  * \brief testcases for function SetEnv
  */
@@ -195,6 +240,8 @@ CU_TestInfo testcases_Utiliies[] =
 {"Utiliies:PathCheck", test_PathCheck},
 {"Utiliies:Archivefs_dir", test_Archivefs_dir},
 {"Utiliies:Archivefs_file", test_Archivefs_file},
+{"Utiliies:Archivefs_missing_file", test_Archivefs_missing_file},
+{"Utiliies:Archivefs_missing_directory", test_Archivefs_missing_directory},
   CU_TEST_INFO_NULL
 };
 
