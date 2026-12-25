@@ -830,7 +830,7 @@ int Archivefs(char *Path, char *TempFile, char *TempFileDir, struct stat Status)
   int rc_system = 0;
   int res;
 
-  res = asprintf(&cmd , "mkdir -p '%s' >/dev/null 2>&1", TempFileDir);
+  res = asprintf(&cmd , "mkdir -p '%s'", TempFileDir);
   if (res == -1)
   {
     ASPRINTF_MEM_ERROR_LOG;
@@ -838,7 +838,7 @@ int Archivefs(char *Path, char *TempFile, char *TempFileDir, struct stat Status)
   }
 
   rc_system = system(cmd);
-  if (!WIFEXITED(rc_system))
+  if (rc_system != 0)
   {
     LOG_FATAL("[%s:%d] Could not create temporary directory", __FILE__, __LINE__);
     systemError(__LINE__, rc_system, cmd)
@@ -856,7 +856,7 @@ int Archivefs(char *Path, char *TempFile, char *TempFileDir, struct stat Status)
       return 0;
     }
     rc_system = system(cmd);
-    if (!WIFEXITED(rc_system))
+    if (rc_system != 0)
     {
       systemError(__LINE__, rc_system, cmd)
       free(cmd);
@@ -867,7 +867,7 @@ int Archivefs(char *Path, char *TempFile, char *TempFileDir, struct stat Status)
   {
     /* for the wildcards upload, keep the path */
     /* copy * files to TempFileDir/temp primarily */
-    res = asprintf(&cmd, "mkdir -p '%s/temp'  > /dev/null 2>&1 && cp -r %s '%s/temp' > /dev/null 2>&1", TempFileDir, Path, TempFileDir);
+    res = asprintf(&cmd, "mkdir -p '%s/temp' && cp -r %s '%s/temp'", TempFileDir, Path, TempFileDir);
     if (res == -1)
     {
       ASPRINTF_MEM_ERROR_LOG;
@@ -897,7 +897,7 @@ int Archivefs(char *Path, char *TempFile, char *TempFileDir, struct stat Status)
     free(cmd);
   } else if(S_ISREG(Status.st_mode)) /* regular file? */
   {
-    res = asprintf(&cmd, "cp '%s' '%s' >/dev/null 2>&1", Path, TempFile);
+    res = asprintf(&cmd, "cp '%s' '%s'", Path, TempFile);
     if (res == -1)
     {
       ASPRINTF_MEM_ERROR_LOG;
