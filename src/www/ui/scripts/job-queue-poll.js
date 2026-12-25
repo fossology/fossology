@@ -33,11 +33,13 @@ function updateCheckSuccess(data) {
       return val;
     }
   });
+  scheduleNextCheck();
+}
+
+function scheduleNextCheck() {
+  clearTimeout(currentTimeoutObj);
   if (jobPollQueue.length > 0) {
-    if (currentTimeout < 10000) {
-      currentTimeout += 1000;
-    }
-    currentTimeout += 1000;
+    currentTimeout = Math.min(currentTimeout + 1000, 10000);
     currentTimeoutObj = setTimeout(updateCheck, currentTimeout);
   } else {
     currentTimeoutObj = "";
@@ -54,8 +56,12 @@ function updateCheck() {
       url: "?mod=jobinfo",
       data: {"jqIds": jqIds},
       success: updateCheckSuccess,
-      error: function () {
-        jobPollQueue = [];
+      error: function (jqXHR) {
+        if ([0, 502, 503, 504].indexOf(jqXHR.status) !== -1) {
+          scheduleNextCheck();
+        } else {
+          jobPollQueue = [];
+        }
       }
     });
   }
