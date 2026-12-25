@@ -14,6 +14,8 @@ use Fossology\Lib\Dao\UploadDao;
 use Mockery as M;
 use Mockery\MockInterface;
 
+require_once __DIR__ . '/ReportGetterTestTrait.php';
+
 include_once(dirname(dirname(__DIR__))."/common-string.php");
 
 class TestClearedGetter extends ClearedGetterCommon
@@ -90,46 +92,29 @@ class GroupingClearedGetter extends ClearedGetterCommon
 
 class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
 {
-  public $assertCountBefore;
+  use ReportGetterTestTrait;
+
   public $clearedGetterTest;
 
   /** @var UploadDao|MockInterface */
   private $uploadDao;
   /** @var TreeDao|MockInterface */
   private $treeDao;
-  /** @var mixed */
-  private $previousContainer;
-  /** @var bool */
-  private $hadContainer = false;
 
   protected function setUp() : void
   {
-    $this->hadContainer = array_key_exists('container', $GLOBALS);
-    $this->previousContainer = $this->hadContainer ? $GLOBALS['container'] : null;
-
     $this->uploadDao = M::mock(UploadDao::class);
     $this->treeDao = M::mock(TreeDao::class);
 
-    $container = M::mock('ContainerBuilder');
-    $GLOBALS['container'] = $container;
-
-    $container->shouldReceive('get')->with('dao.upload')->andReturn($this->uploadDao);
-    $container->shouldReceive('get')->with('dao.tree')->andReturn($this->treeDao);
-    $this->assertCountBefore = \Hamcrest\MatcherAssert::getCount();
+    $this->installContainer(array(
+      'dao.upload' => $this->uploadDao,
+      'dao.tree' => $this->treeDao
+    ));
   }
 
   protected function tearDown() : void
   {
-    if ($this->hadContainer) {
-      $GLOBALS['container'] = $this->previousContainer;
-    } else {
-      unset($GLOBALS['container']);
-    }
-    $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount() - $this->assertCountBefore);
-    if ($mockeryContainer = M::getContainer()) {
-      $this->addToAssertionCount($mockeryContainer->mockery_getExpectationCount());
-    }
-    M::close();
+    $this->restoreContainer();
   }
 
   private function mockTreePaths($uploadId, $uploadTreeTableName, $parentId)
@@ -190,6 +175,8 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
     $this->mockTreePaths($uploadId, "ut", 112);
 
     $statements = $this->clearedGetterTest->getCleared($uploadId, null);
+    // Without a license call, findings are merged by content, so license 213
+    // shares the "1" entry of license 371. This is the current behaviour.
     $expected = array(
       "statements" => array(
         array(
@@ -213,9 +200,9 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
     $this->assertSame($expected, $statements);
   }
 
-  public function testGetFileNamesGroupByText()
+  public function testGetFileNamesLicenseCallGroupsByTextAndContent()
   {
-    $tester = new TestClearedGetter("text");
+    $tester = new TestClearedGetter();
     $uploadId = 1;
     $this->mockTreePaths($uploadId, "ut", 112);
 
@@ -300,6 +287,21 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
     assertThat($json, containsString('"good":"\\u6f22"'));
     assertThat($json, containsString('"esc":"escape"'));
     assertThat($json, containsString('"uml":" \\u00fc "'));
+  }
+
+  public function testGroupStatementsSendsHeartbeatEvery500Rows()
+  {
+    $statements = array();
+    for ($i = 0; $i < 500; $i++) {
+      $statements[] = array("licenseId" => "1", "content" => "C$i", "text" => "T$i",
+        "comments" => "", "fileName" => "f$i", "fileHash" => "h$i");
+    }
+
+    $agent = M::mock(Agent::class);
+    $agent->shouldReceive('heartbeat')->with(0)->once();
+    $agent->shouldReceive('heartbeat')->with(500)->once();
+    $grouped = (new GroupingClearedGetter())->group($statements, "license", false, $agent);
+    $this->assertCount(500, $grouped["statements"]);
   }
 
   public function testCJsonHistStripsControlCharacters()

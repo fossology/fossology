@@ -14,14 +14,16 @@ use Fossology\Lib\Dao\UploadDao;
 use Fossology\Lib\Data\AgentRef;
 use Fossology\Lib\Data\DecisionTypes;
 use Mockery as M;
+
 use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/ReportGetterTestTrait.php';
 
 include_once(dirname(dirname(__DIR__))."/common-string.php");
 
 class XpClearedGetterTest extends TestCase
 {
-  /** @var int */
-  private $assertCountBefore;
+  use ReportGetterTestTrait;
 
   /** @var CopyrightDao|M\MockInterface */
   private $copyrightDao;
@@ -35,44 +37,25 @@ class XpClearedGetterTest extends TestCase
   /** @var AgentDao|M\MockInterface */
   private $agentDao;
 
-  /** @var mixed */
-  private $previousContainer;
-
-  /** @var bool */
-  private $hadContainer = false;
-
   protected function setUp() : void
   {
-    $this->hadContainer = array_key_exists('container', $GLOBALS);
-    $this->previousContainer = $this->hadContainer ? $GLOBALS['container'] : null;
-
     $this->copyrightDao = M::mock(CopyrightDao::class);
     $this->uploadDao = M::mock(UploadDao::class);
     $this->treeDao = M::mock(TreeDao::class);
     $this->agentDao = M::mock(AgentDao::class);
 
-    $container = M::mock('ContainerBuilder');
-    $GLOBALS['container'] = $container;
-    $container->shouldReceive('get')->with('dao.copyright')->andReturn($this->copyrightDao);
-    $container->shouldReceive('get')->with('dao.upload')->andReturn($this->uploadDao);
-    $container->shouldReceive('get')->with('dao.tree')->andReturn($this->treeDao);
-    $container->shouldReceive('get')->with('dao.agent')->andReturn($this->agentDao);
+    $this->installContainer(array(
+      'dao.copyright' => $this->copyrightDao,
+      'dao.upload' => $this->uploadDao,
+      'dao.tree' => $this->treeDao,
+      'dao.agent' => $this->agentDao
+    ));
 
-    $this->assertCountBefore = \Hamcrest\MatcherAssert::getCount();
   }
 
   protected function tearDown() : void
   {
-    if ($this->hadContainer) {
-      $GLOBALS['container'] = $this->previousContainer;
-    } else {
-      unset($GLOBALS['container']);
-    }
-    $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount() - $this->assertCountBefore);
-    if ($mockeryContainer = M::getContainer()) {
-      $this->addToAssertionCount($mockeryContainer->mockery_getExpectationCount());
-    }
-    M::close();
+    $this->restoreContainer();
   }
 
   private function mockSuccessfulAgent($agentName, $uploadId, $agentId)
@@ -226,5 +209,64 @@ class XpClearedGetterTest extends TestCase
 
     $getter = new XpClearedGetter('ipra', 'ipra');
     $this->assertSame(array('statements' => array()), $getter->getCleared($uploadId, null, 2, true, 'ipra'));
+  }
+
+  public function testRepeatedCallsDoNotStackAgentFilter()
+  {
+    $groupId = 2;
+    $tableName = 'uploadtree_a';
+    $getter = new XpClearedGetter('ecc', 'ecc');
+
+    // readmeoss reuses one getter for every additional upload.
+    foreach (array(31 => 5, 32 => 6) as $uploadId => $agentId) {
+      $this->uploadDao
+        ->shouldReceive('getUploadtreeTableName')
+        ->with($uploadId)
+        ->once()
+        ->andReturn($tableName);
+      $this->mockSuccessfulAgent('ecc', $uploadId, $agentId);
+      $this->copyrightDao
+        ->shouldReceive('getAllEntriesReport')
+        ->with('ecc', $uploadId, $tableName, 'ecc', false, DecisionTypes::IDENTIFIED,
+          " agent_fk IN ($agentId)", $groupId)
+        ->once()
+        ->andReturn(array());
+      $this->treeDao
+        ->shouldReceive('getMinimalCoveringItem')
+        ->with($uploadId, $tableName)
+        ->once()
+        ->andReturn(1);
+    }
+
+    $this->assertSame(array('statements' => array()), $getter->getCleared(31, null, $groupId, true, 'ecc'));
+    $this->assertSame(array('statements' => array()), $getter->getCleared(32, null, $groupId, true, 'ecc'));
+  }
+
+  public function testCopyrightTableReturnsEmptyWhenOnlyResoHasRun()
+  {
+    $uploadId = 33;
+    $tableName = 'uploadtree_a';
+
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn($tableName);
+    $this->agentDao
+      ->shouldReceive('arsTableExists')
+      ->with('copyright')
+      ->once()
+      ->andReturn(false);
+    $this->mockSuccessfulAgent('reso', $uploadId, 9);
+    $this->copyrightDao->shouldNotReceive('getAllEntriesReport');
+    $this->treeDao
+      ->shouldReceive('getMinimalCoveringItem')
+      ->with($uploadId, $tableName)
+      ->once()
+      ->andReturn(1);
+
+    $getter = new XpClearedGetter('copyright', 'statement');
+    $this->assertSame(array('statements' => array()),
+      $getter->getCleared($uploadId, null, 2, true, 'copyright'));
   }
 }

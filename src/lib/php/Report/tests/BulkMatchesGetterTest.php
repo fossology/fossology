@@ -15,12 +15,13 @@ use Fossology\Lib\Data\Tree\ItemTreeBounds;
 use Mockery as M;
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__ . '/ReportGetterTestTrait.php';
+
 include_once(dirname(dirname(__DIR__))."/common-string.php");
 
 class BulkMatchesGetterTest extends TestCase
 {
-  /** @var int */
-  private $assertCountBefore;
+  use ReportGetterTestTrait;
 
   /** @var ClearingDao|M\MockInterface */
   private $clearingDao;
@@ -31,42 +32,23 @@ class BulkMatchesGetterTest extends TestCase
   /** @var TreeDao|M\MockInterface */
   private $treeDao;
 
-  /** @var mixed */
-  private $previousContainer;
-
-  /** @var bool */
-  private $hadContainer = false;
-
   protected function setUp() : void
   {
-    $this->hadContainer = array_key_exists('container', $GLOBALS);
-    $this->previousContainer = $this->hadContainer ? $GLOBALS['container'] : null;
-
     $this->clearingDao = M::mock(ClearingDao::class);
     $this->uploadDao = M::mock(UploadDao::class);
     $this->treeDao = M::mock(TreeDao::class);
 
-    $container = M::mock('ContainerBuilder');
-    $GLOBALS['container'] = $container;
-    $container->shouldReceive('get')->with('dao.clearing')->andReturn($this->clearingDao);
-    $container->shouldReceive('get')->with('dao.upload')->andReturn($this->uploadDao);
-    $container->shouldReceive('get')->with('dao.tree')->andReturn($this->treeDao);
+    $this->installContainer(array(
+      'dao.clearing' => $this->clearingDao,
+      'dao.upload' => $this->uploadDao,
+      'dao.tree' => $this->treeDao
+    ));
 
-    $this->assertCountBefore = \Hamcrest\MatcherAssert::getCount();
   }
 
   protected function tearDown() : void
   {
-    if ($this->hadContainer) {
-      $GLOBALS['container'] = $this->previousContainer;
-    } else {
-      unset($GLOBALS['container']);
-    }
-    $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount() - $this->assertCountBefore);
-    if ($mockeryContainer = M::getContainer()) {
-      $this->addToAssertionCount($mockeryContainer->mockery_getExpectationCount());
-    }
-    M::close();
+    $this->restoreContainer();
   }
 
   private function mockBulkHistoryForUpload($uploadId, $groupId, $tableName, array $history)

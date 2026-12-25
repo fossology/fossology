@@ -24,14 +24,16 @@ use Fossology\Lib\Data\LicenseRef;
 use Fossology\Lib\Data\Tree\ItemTreeBounds;
 use Fossology\Lib\Db\DbManager;
 use Mockery as M;
+
 use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/ReportGetterTestTrait.php';
 
 include_once(dirname(dirname(__DIR__))."/common-string.php");
 
 class LicenseClearedGetterTest extends TestCase
 {
-  /** @var int */
-  private $assertCountBefore;
+  use ReportGetterTestTrait;
 
   /** @var ClearingDao|M\MockInterface */
   private $clearingDao;
@@ -51,17 +53,8 @@ class LicenseClearedGetterTest extends TestCase
   /** @var DbManager|M\MockInterface */
   private $dbManager;
 
-  /** @var mixed */
-  private $previousContainer;
-
-  /** @var bool */
-  private $hadContainer = false;
-
   protected function setUp() : void
   {
-    $this->hadContainer = array_key_exists('container', $GLOBALS);
-    $this->previousContainer = $this->hadContainer ? $GLOBALS['container'] : null;
-
     $this->clearingDao = M::mock(ClearingDao::class);
     $this->licenseDao = M::mock(LicenseDao::class);
     $this->agentDao = M::mock(AgentDao::class);
@@ -69,30 +62,20 @@ class LicenseClearedGetterTest extends TestCase
     $this->treeDao = M::mock(TreeDao::class);
     $this->dbManager = M::mock(DbManager::class);
 
-    $container = M::mock('ContainerBuilder');
-    $GLOBALS['container'] = $container;
-    $container->shouldReceive('get')->with('dao.clearing')->andReturn($this->clearingDao);
-    $container->shouldReceive('get')->with('dao.license')->andReturn($this->licenseDao);
-    $container->shouldReceive('get')->with('dao.agent')->andReturn($this->agentDao);
-    $container->shouldReceive('get')->with('dao.upload')->andReturn($this->uploadDao);
-    $container->shouldReceive('get')->with('dao.tree')->andReturn($this->treeDao);
-    $container->shouldReceive('get')->with('db.manager')->andReturn($this->dbManager);
+    $this->installContainer(array(
+      'dao.clearing' => $this->clearingDao,
+      'dao.license' => $this->licenseDao,
+      'dao.agent' => $this->agentDao,
+      'dao.upload' => $this->uploadDao,
+      'dao.tree' => $this->treeDao,
+      'db.manager' => $this->dbManager
+    ));
 
-    $this->assertCountBefore = \Hamcrest\MatcherAssert::getCount();
   }
 
   protected function tearDown() : void
   {
-    if ($this->hadContainer) {
-      $GLOBALS['container'] = $this->previousContainer;
-    } else {
-      unset($GLOBALS['container']);
-    }
-    $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount() - $this->assertCountBefore);
-    if ($mockeryContainer = M::getContainer()) {
-      $this->addToAssertionCount($mockeryContainer->mockery_getExpectationCount());
-    }
-    M::close();
+    $this->restoreContainer();
   }
 
   private function mockEmptyLicenseMap()
@@ -483,6 +466,85 @@ class LicenseClearedGetterTest extends TestCase
           'acknowledgement' => array(''),
           'comments' => '',
           'risk' => 2
+        )
+      )
+    ), $result);
+  }
+
+  public function testGetClearedKeepsDoNotUseAndNonFunctionalDecisions()
+  {
+    $uploadId = 20;
+    $groupId = 3;
+    $tableName = 'uploadtree_a';
+    $bounds = new ItemTreeBounds(1, $tableName, $uploadId, 1, 20);
+
+    $mitRef = new LicenseRef(10, 'MIT', 'MIT License', 'MIT');
+    $goneRef = new LicenseRef(30, 'Gone-1.0', 'Gone License', 'LicenseRef-Gone-1.0');
+
+    // Only irrelevant decisions are left out of the cleared licenses.
+    $decisions = array(
+      $this->buildDecision(1, 101, DecisionTypes::DO_NOT_USE, array(
+        new ClearingLicense($mitRef, false, ClearingEventTypes::USER, '', '', '')
+      )),
+      $this->buildDecision(2, 102, DecisionTypes::NON_FUNCTIONAL, array(
+        new ClearingLicense($goneRef, false, ClearingEventTypes::USER, '', '', '')
+      ))
+    );
+
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn($tableName);
+    $this->uploadDao
+      ->shouldReceive('getParentItemBounds')
+      ->with($uploadId, $tableName)
+      ->once()
+      ->andReturn($bounds);
+    $this->clearingDao
+      ->shouldReceive('getFileClearingsFolder')
+      ->with($bounds, $groupId)
+      ->once()
+      ->andReturn($decisions);
+    $this->mockEmptyLicenseMap();
+
+    $this->licenseDao
+      ->shouldReceive('getLicenseById')
+      ->with(10, 'any')
+      ->once()
+      ->andReturn(new License(10, 'MIT', 'MIT License', 1, 'Standard MIT text', '', 1, 'MIT'));
+    $this->licenseDao
+      ->shouldReceive('getLicenseById')
+      ->with(30, 'any')
+      ->once()
+      ->andReturn(new License(30, 'Gone-1.0', 'Gone License', 3, 'Gone text', '', 1, 'LicenseRef-Gone-1.0'));
+
+    $this->mockTwoTreeItems($uploadId, $tableName, 1);
+
+    $getter = new LicenseClearedGetter();
+    $result = $getter->getCleared($uploadId, null, $groupId, true, 'license', false);
+
+    $this->assertSame(array(
+      'statements' => array(
+        array(
+          'licenseId' => 30,
+          'content' => 'LicenseRef-Gone-1.0',
+          'text' => 'Gone text',
+          'files' => array('src/b.c'),
+          'hash' => array('2222bbbb'),
+          'acknowledgement' => array(''),
+          'comments' => '',
+          'risk' => 3
+        ),
+        array(
+          'licenseId' => 10,
+          'content' => 'MIT',
+          'text' => 'Standard MIT text',
+          'files' => array('src/a.c'),
+          'hash' => array('1111aaaa'),
+          'acknowledgement' => array(''),
+          'comments' => '',
+          'risk' => 1
         )
       )
     ), $result);

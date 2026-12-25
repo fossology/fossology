@@ -16,10 +16,11 @@ use Fossology\Lib\Db\DbManager;
 use Mockery as M;
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__ . '/ReportGetterTestTrait.php';
+
 class LicenseMainGetterTest extends TestCase
 {
-  /** @var int */
-  private $assertCountBefore;
+  use ReportGetterTestTrait;
 
   /** @var ClearingDao|M\MockInterface */
   private $clearingDao;
@@ -36,12 +37,6 @@ class LicenseMainGetterTest extends TestCase
   /** @var DbManager|M\MockInterface */
   private $dbManager;
 
-  /** @var mixed */
-  private $previousContainer;
-
-  /** @var bool */
-  private $hadContainer = false;
-
   /** @var string|false */
   private $tmpErrorLog = false;
 
@@ -50,24 +45,20 @@ class LicenseMainGetterTest extends TestCase
 
   protected function setUp() : void
   {
-    $this->hadContainer = array_key_exists('container', $GLOBALS);
-    $this->previousContainer = $this->hadContainer ? $GLOBALS['container'] : null;
-
     $this->clearingDao = M::mock(ClearingDao::class);
     $this->licenseDao = M::mock(LicenseDao::class);
     $this->uploadDao = M::mock(UploadDao::class);
     $this->treeDao = M::mock(TreeDao::class);
     $this->dbManager = M::mock(DbManager::class);
 
-    $container = M::mock('ContainerBuilder');
-    $GLOBALS['container'] = $container;
-    $container->shouldReceive('get')->with('dao.clearing')->andReturn($this->clearingDao);
-    $container->shouldReceive('get')->with('dao.license')->andReturn($this->licenseDao);
-    $container->shouldReceive('get')->with('dao.upload')->andReturn($this->uploadDao);
-    $container->shouldReceive('get')->with('dao.tree')->andReturn($this->treeDao);
-    $container->shouldReceive('get')->with('db.manager')->andReturn($this->dbManager);
+    $this->installContainer(array(
+      'dao.clearing' => $this->clearingDao,
+      'dao.license' => $this->licenseDao,
+      'dao.upload' => $this->uploadDao,
+      'dao.tree' => $this->treeDao,
+      'db.manager' => $this->dbManager
+    ));
 
-    $this->assertCountBefore = \Hamcrest\MatcherAssert::getCount();
   }
 
   protected function tearDown() : void
@@ -80,16 +71,7 @@ class LicenseMainGetterTest extends TestCase
       unlink($this->tmpErrorLog);
       $this->tmpErrorLog = false;
     }
-    if ($this->hadContainer) {
-      $GLOBALS['container'] = $this->previousContainer;
-    } else {
-      unset($GLOBALS['container']);
-    }
-    $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount() - $this->assertCountBefore);
-    if ($mockeryContainer = M::getContainer()) {
-      $this->addToAssertionCount($mockeryContainer->mockery_getExpectationCount());
-    }
-    M::close();
+    $this->restoreContainer();
   }
 
   private function mockLicenseMapQuery(array $rows)
@@ -187,6 +169,13 @@ class LicenseMainGetterTest extends TestCase
         'parent_spdx_id' => 'MIT',
         'rf_parent' => 100,
         'parent_fullname' => 'MIT License'
+      ),
+      array(
+        'rf_fk' => 200,
+        'parent_shortname' => 'ISC',
+        'parent_spdx_id' => 'ISC',
+        'rf_parent' => 200,
+        'parent_fullname' => 'ISC License'
       )
     ));
 
@@ -194,7 +183,7 @@ class LicenseMainGetterTest extends TestCase
       ->shouldReceive('getMainLicenseIds')
       ->with($uploadId, $groupId)
       ->once()
-      ->andReturn(array(999, 100));
+      ->andReturn(array(999, 100, 200));
 
     $this->licenseDao
       ->shouldReceive('getLicenseById')
@@ -206,6 +195,11 @@ class LicenseMainGetterTest extends TestCase
       ->with(100, $groupId)
       ->once()
       ->andReturn(new License(100, 'MIT', 'MIT License', 1, 'MIT license text', '', 1, 'MIT'));
+    $this->licenseDao
+      ->shouldReceive('getLicenseById')
+      ->with(200, $groupId)
+      ->once()
+      ->andReturn(new License(200, 'ISC', 'ISC License', 2, 'ISC license text', '', 1, 'ISC'));
 
     $this->tmpErrorLog = tempnam(sys_get_temp_dir(), 'fo_main_lic_test_');
     $this->prevErrorLog = ini_set('error_log', $this->tmpErrorLog);
@@ -222,6 +216,11 @@ class LicenseMainGetterTest extends TestCase
           'content' => 'MIT',
           'text' => 'MIT license text',
           'name' => 'MIT'
+        ),
+        array(
+          'content' => 'ISC',
+          'text' => 'ISC license text',
+          'name' => 'ISC'
         )
       )
     ), $result);

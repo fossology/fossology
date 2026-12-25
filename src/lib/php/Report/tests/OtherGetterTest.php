@@ -11,44 +11,26 @@ use Fossology\Lib\Dao\UploadDao;
 use Mockery as M;
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__ . '/ReportGetterTestTrait.php';
+
 class OtherGetterTest extends TestCase
 {
-  /** @var int */
-  private $assertCountBefore;
+  use ReportGetterTestTrait;
 
   /** @var UploadDao|M\MockInterface */
   private $uploadDao;
 
-  /** @var mixed */
-  private $previousContainer;
-
-  /** @var bool */
-  private $hadContainer = false;
-
   protected function setUp() : void
   {
-    $this->hadContainer = array_key_exists('container', $GLOBALS);
-    $this->previousContainer = $this->hadContainer ? $GLOBALS['container'] : null;
-
     $this->uploadDao = M::mock(UploadDao::class);
-    $container = M::mock('ContainerBuilder');
-    $GLOBALS['container'] = $container;
-    $container->shouldReceive('get')->with('dao.upload')->andReturn($this->uploadDao);
-    $this->assertCountBefore = \Hamcrest\MatcherAssert::getCount();
+    $this->installContainer(array(
+      'dao.upload' => $this->uploadDao
+    ));
   }
 
   protected function tearDown() : void
   {
-    if ($this->hadContainer) {
-      $GLOBALS['container'] = $this->previousContainer;
-    } else {
-      unset($GLOBALS['container']);
-    }
-    $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount() - $this->assertCountBefore);
-    if ($mockeryContainer = M::getContainer()) {
-      $this->addToAssertionCount($mockeryContainer->mockery_getExpectationCount());
-    }
-    M::close();
+    $this->restoreContainer();
   }
 
   public function testGetReportDataReturnsUploadReportInfo()

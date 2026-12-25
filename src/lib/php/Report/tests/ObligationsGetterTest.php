@@ -13,10 +13,11 @@ use Fossology\Lib\Data\License;
 use Mockery as M;
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__ . '/ReportGetterTestTrait.php';
+
 class ObligationsGetterTest extends TestCase
 {
-  /** @var int */
-  private $assertCountBefore;
+  use ReportGetterTestTrait;
 
   /** @var LicenseDao|M\MockInterface */
   private $licenseDao;
@@ -27,41 +28,22 @@ class ObligationsGetterTest extends TestCase
   /** @var ObligationsGetter */
   private $obligationsGetter;
 
-  /** @var mixed */
-  private $previousContainer;
-
-  /** @var bool */
-  private $hadContainer = false;
-
   protected function setUp() : void
   {
-    $this->hadContainer = array_key_exists('container', $GLOBALS);
-    $this->previousContainer = $this->hadContainer ? $GLOBALS['container'] : null;
-
     $this->licenseDao = M::mock(LicenseDao::class);
     $this->uploadDao = M::mock(UploadDao::class);
 
-    $container = M::mock('ContainerBuilder');
-    $GLOBALS['container'] = $container;
-    $container->shouldReceive('get')->with('dao.license')->andReturn($this->licenseDao);
-    $container->shouldReceive('get')->with('dao.upload')->andReturn($this->uploadDao);
+    $this->installContainer(array(
+      'dao.license' => $this->licenseDao,
+      'dao.upload' => $this->uploadDao
+    ));
 
     $this->obligationsGetter = new ObligationsGetter();
-    $this->assertCountBefore = \Hamcrest\MatcherAssert::getCount();
   }
 
   protected function tearDown() : void
   {
-    if ($this->hadContainer) {
-      $GLOBALS['container'] = $this->previousContainer;
-    } else {
-      unset($GLOBALS['container']);
-    }
-    $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount() - $this->assertCountBefore);
-    if ($mockeryContainer = M::getContainer()) {
-      $this->addToAssertionCount($mockeryContainer->mockery_getExpectationCount());
-    }
-    M::close();
+    $this->restoreContainer();
   }
 
   public function testContentOnlyExtractsLicenseIds()
@@ -221,5 +203,42 @@ class ObligationsGetterTest extends TestCase
       )
     ), $obligations);
     $this->assertSame(array('0BSD', 'ISC'), $whiteLists);
+  }
+
+  public function testGroupObligationsWithoutExcludedObligations()
+  {
+    $uploadId = 6;
+    $this->uploadDao
+      ->shouldReceive('getReportInfo')
+      ->with($uploadId)
+      ->once()
+      ->andReturn(array('ri_excluded_obligations' => '{}'));
+
+    $obligations = array(
+      array(
+        'ob_topic' => 'Attribution',
+        'ob_text' => 'Keep notices.',
+        'rf_shortname' => 'MIT',
+        'rf_spdx_id' => 'MIT'
+      ),
+      array(
+        'ob_topic' => 'Notice',
+        'ob_text' => 'Keep notices.',
+        'rf_shortname' => 'ISC',
+        'rf_spdx_id' => 'ISC'
+      )
+    );
+
+    list($grouped, $whiteList) = $this->obligationsGetter->groupObligations($obligations, $uploadId);
+
+    // Obligations are grouped by text, so the first topic is kept.
+    $this->assertSame(array(
+      'Keep notices.' => array(
+        'topic' => 'Attribution',
+        'text' => 'Keep notices.',
+        'license' => array('MIT', 'ISC')
+      )
+    ), $grouped);
+    $this->assertSame(array(), $whiteList);
   }
 }
