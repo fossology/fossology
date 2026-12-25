@@ -205,6 +205,30 @@ class Spdx3JsonFileTemplateTest extends \PHPUnit\Framework\TestCase
   /**
    * @dataProvider templates
    */
+  public function testDeclaredCustomLicenseUsesShortNameOverride($template, $filePrefix)
+  {
+    $shortName = 'LicenseRef-fossology-MIT-custom';
+    $this->licenseList['custom-mit'] = (new SpdxLicenseInfo())
+      ->setLicenseObj(new License(1, $shortName, 'Custom MIT', 0, 'Custom text', '', '', 'MIT'))
+      ->setCustomText(true);
+    $fileNodes = $this->renderFiles($template, [
+      1 => (new FileNode())->addScanner('custom-mit'),
+    ]);
+    $elements = array_column($this->renderDocument($template, $fileNodes, [], [1]), null, 'spdxId');
+
+    $customPrefix = $template === 'spdx3jsonld-file.twig' ? 'URI:' : 'http://localhost/repo/test.json#';
+    $customId = $customPrefix . $shortName;
+    $declarationId = $filePrefix . '1-hasDeclaredLicense';
+    $this->assertArrayHasKey($customId, $elements);
+    $this->assertSame('expandedlicensing_CustomLicense', $elements[$customId]['type']);
+    $this->assertArrayNotHasKey($customPrefix . 'MIT', $elements);
+    $this->assertArrayHasKey($declarationId, $elements);
+    $this->assertSame([$customId], $elements[$declarationId]['to']);
+  }
+
+  /**
+   * @dataProvider templates
+   */
   public function testDeclaredLicenseReferencesCompoundExpression($template, $filePrefix)
   {
     $expression = 'GPL-2.0-only WITH Classpath-exception-2.0';

@@ -2,7 +2,9 @@
    SPDX-License-Identifier: FSFAP
 #}
 {% macro customLicenseId(license) -%}
-  {%- if license.spdxId starts with 'LicenseRef-' or license.shortName starts with 'LicenseRef-' -%}
+  {%- if license.shortName starts with 'LicenseRef-' -%}
+    {{- license.shortName|replace({' ': '-'}) -}}
+  {%- elseif license.spdxId starts with 'LicenseRef-' -%}
     {{- license.spdxId|replace({' ': '-'}) -}}
   {%- endif -%}
 {%- endmacro %}
