@@ -21,6 +21,7 @@ CU_SuiteInfo suites[] = {
 #endif
     {"GetURL", NULL, NULL, (CU_SetUpFunc)GetURLInit, (CU_TearDownFunc)GetURLClean, testcases_GetURL},
     {"SetEnv", NULL, NULL, (CU_SetUpFunc)SetEnvInit, (CU_TearDownFunc)SetEnvClean, testcases_SetEnv},
+    {"VersionControl", NULL, NULL, NULL, NULL, testcases_VersionControl},
     {"Utiliies", NULL, NULL, NULL, NULL, testcases_Utiliies},
     {"DBLoadGold", NULL, NULL, (CU_SetUpFunc)DBLoadGoldInit, (CU_TearDownFunc)DBLoadGoldClean, testcases_DBLoadGold},
     CU_SUITE_INFO_NULL
