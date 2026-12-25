@@ -52,25 +52,37 @@ class CycloneDxImportSource implements ImportSource
       return false;
     }
 
-    if (isset($this->bomData['components']) && is_array($this->bomData['components'])) {
-      foreach ($this->bomData['components'] as $index => $component) {
-        if (!is_array($component)) {
-          continue;
-        }
-        $bomRef = $this->getComponentKey($component, $index);
-        $this->componentsByBomRef[$bomRef] = $component;
-      }
-    }
-
+    $this->indexComponents($this->bomData);
     return true;
   }
 
   /**
+   * Index an assembly and its children using their positions in the BOM.
+   * For example, the first child of component-0 gets the fallback key component-0.0.
+   */
+  private function indexComponents(array $parent, string $prefix = '')
+  {
+    if (!isset($parent['components']) || !is_array($parent['components'])) {
+      return;
+    }
+
+    foreach ($parent['components'] as $index => $component) {
+      if (!is_array($component)) {
+        continue;
+      }
+      $path = $prefix . $index;
+      $bomRef = $this->getComponentKey($component, $path);
+      $this->componentsByBomRef[$bomRef] = $component;
+      $this->indexComponents($component, $path . '.');
+    }
+  }
+
+  /**
    * Build a unique, deterministic key for a component. Prefer the bom-ref,
-   * fall back to the component index so components sharing a name do not
+   * fall back to the index path so components sharing a name do not
    * overwrite each other.
    * @param array $component
-   * @param int $index
+   * @param string $index
    * @return string
    */
   private function getComponentKey($component, $index)
