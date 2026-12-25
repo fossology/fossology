@@ -7,6 +7,8 @@
  * \file test_regex.cc
  * \brief Test for regex accuracy
  */
+#include <algorithm>
+#include <vector>
 #include <cppunit/TestFixture.h>
 #include <cppunit/extensions/HelperMacros.h>
 #include <boost/regex.hpp>
@@ -24,6 +26,8 @@ class regexTest : public CPPUNIT_NS :: TestFixture {
   CPPUNIT_TEST (regTest);
   CPPUNIT_TEST (badNameTest);
   CPPUNIT_TEST (regTestSpecialEnd);
+  CPPUNIT_TEST (regTestWhitespace);
+  CPPUNIT_TEST (dualLicenseWhitespaceTest);
 
   CPPUNIT_TEST_SUITE_END ();
 
@@ -228,6 +232,103 @@ protected:
     CPPUNIT_ASSERT(
       std::find(licensesFound.begin(), licensesFound.end(), mplLicense)
         != licensesFound.end());
+  };
+
+  /**
+   * \brief Test regex on SPDX identifiers with extra spaces or tabs
+   *
+   * \test
+   * -# Create test SPDX identifier strings with extra spaces/tabs
+   * -# Run the regex on each string
+   * -# Check that all expected license names are found
+   */
+  void regTestWhitespace (void) {
+    // REUSE-IgnoreStart
+    const std::vector<std::string> contents = {
+      "// SPDX-License-Identifier:  MIT",
+      "// SPDX-License-Identifier:\tMIT",
+      "// SPDX-License-Identifier:MIT",
+      "// SPDX-License-Identifier: MIT OR  Apache-2.0",
+      "// SPDX-License-Identifier: MIT\tAND\tGPL-2.0",
+      "// SPDX-License-Identifier: (GPL-2.0-only AND\tLGPL-2.1-or-later)"
+        " OR  MPL-1.1+ AND MIT."
+    };
+    const std::vector<std::vector<std::string>> expected = {
+      {"MIT"},
+      {"MIT"},
+      {"MIT"},
+      {"MIT", "Apache-2.0"},
+      {"MIT", "GPL-2.0"},
+      {"GPL-2.0-only", "LGPL-2.1-or-later", "MPL-1.1+", "MIT"}
+    };
+    // REUSE-IgnoreEnd
+    boost::regex listRegex(SPDX_LICENSE_LIST, boost::regex_constants::icase);
+    boost::regex nameRegex(SPDX_LICENSE_NAMES, boost::regex_constants::icase);
+
+    for (size_t i = 0; i < contents.size(); ++i)
+    {
+      boost::smatch what;
+      CPPUNIT_ASSERT(boost::regex_search(contents[i], what, listRegex));
+      string licenseList = what[1].str();
+
+      std::string::const_iterator begin = licenseList.begin();
+      std::string::const_iterator end = licenseList.end();
+      list<string> licensesFound;
+
+      while (begin != end)
+      {
+        boost::smatch res;
+        if (boost::regex_search(begin, end, res, nameRegex))
+        {
+          licensesFound.push_back(res[1].str());
+          begin = res[0].second;
+        }
+        else
+        {
+          break;
+        }
+      }
+
+      CPPUNIT_ASSERT_EQUAL(expected[i].size(), licensesFound.size());
+      for (const auto& license : expected[i])
+      {
+        CPPUNIT_ASSERT(
+          std::find(licensesFound.begin(), licensesFound.end(), license)
+            != licensesFound.end());
+      }
+    }
+  };
+
+  /**
+   * \brief Test dual-license detection with extra spaces or tabs
+   *
+   * \test
+   * -# Create license lists separated by operators with extra whitespace
+   * -# Run the dual-license regex on each string
+   * -# Check that the operator is found
+   * -# Check that whitespace without an operator is not a dual license
+   */
+  void dualLicenseWhitespaceTest (void) {
+    // REUSE-IgnoreStart
+    const std::vector<std::pair<std::string, std::string>> cases = {
+      {"MIT OR  Apache-2.0", "OR"},
+      {"MIT\tAND\tGPL-2.0", "AND"},
+      {"MIT  WITH  Classpath-exception-2.0", "WITH"}
+    };
+    // REUSE-IgnoreEnd
+    boost::regex dualRegex(
+      SPDX_DUAL_LICENSE, boost::regex_constants::icase);
+
+    for (const auto& testCase : cases)
+    {
+      boost::smatch res;
+      CPPUNIT_ASSERT(boost::regex_search(testCase.first, res, dualRegex));
+      CPPUNIT_ASSERT_EQUAL(testCase.second, res[1].str());
+    }
+
+    boost::smatch res;
+    CPPUNIT_ASSERT(
+      !boost::regex_search(std::string("MIT  Apache-2.0"), res, dualRegex));
   };
 
 };
