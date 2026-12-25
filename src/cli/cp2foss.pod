@@ -27,7 +27,9 @@ will create them as needed.
 Archives can be a file, directory or URL to the archive. If the archive
 is a URL, then it is retrieved and added. If the archive is a file, then
 it is used as the source to add. If the archive is a directory, then I<all>
-files under it are recursively added.
+files under it are recursively added. The wget agent must be able to read
+the source files and traverse their directories. If copying or archiving
+fails, check the job log for the underlying error.
 
 The archive support globbing - '*', all the matched files will be added.
 Note: have to put it in single/double quotes, e.g. '*.php'
