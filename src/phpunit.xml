@@ -44,6 +44,7 @@
       <directory suffix="Test.php">copyright/agent_tests/Functional</directory>
       <directory suffix="Test.php">decider/agent_tests</directory>
       <directory suffix="Test.php">deciderjob/agent_tests/Functional</directory>
+      <directory suffix="Test.php">decisionimporter/agent_tests</directory>
       <directory suffix="Test.php">monk/agent_tests</directory>
       <directory suffix="Test.php">ojo/agent_tests/Functional</directory>
       <directory suffix="Test.php">reuser/agent_tests/Functional</directory>
