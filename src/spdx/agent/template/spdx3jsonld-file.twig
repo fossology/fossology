@@ -3,6 +3,7 @@
 
    SPDX-License-Identifier: FSFAP
 #}
+{% import 'spdx3json-licensing.twig' as licensing %}
 {% set fileRef = "File:SPDXRef-item" ~ fileId %}{% set conclusionRef = fileRef ~ "-concludedLicense" %}
 {% set dualLicense = false %}
 {% set textPrintedList = [] %}
@@ -113,6 +114,7 @@
       "spdxId": "{{ conclusionRef }}#NoAssertionLicense",
       "creationInfo": "creationInfo:creationInfo1"
     },{% endif %}{# End license conclusion block #}
+{{ licensing.declaredLicense(fileRef, 'creationInfo:creationInfo1', 'URI:', fileData.scanners, licenseList) }}
 {#- One relationship per file states its conclusion. #}
     {
       "type": "Relationship",
