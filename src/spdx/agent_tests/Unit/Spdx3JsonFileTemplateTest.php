@@ -16,7 +16,7 @@ use Twig\Loader\FilesystemLoader;
 require_once __DIR__ . '/../../../vendor/autoload.php';
 
 /**
- * @brief Conclusions in the SPDX 3 JSON and JSON-LD file templates
+ * @brief File license relationships in SPDX 3 JSON and JSON-LD
  *
  * Every file states its conclusion with one hasConcludedLicense relationship,
  * and no conclusion shares an spdxId with the file or an annotation.
@@ -79,6 +79,14 @@ class Spdx3JsonFileTemplateTest extends \PHPUnit\Framework\TestCase
    */
   private function render($template, array $files, $licenseCommentState = false)
   {
+    $content = $this->renderFiles($template, $files, $licenseCommentState);
+    $elements = json_decode('[' . rtrim($content, " \n,") . ']', true);
+    $this->assertIsArray($elements, json_last_error_msg());
+    return $elements;
+  }
+
+  private function renderFiles($template, array $files, $licenseCommentState = false)
+  {
     $content = '';
     foreach ($files as $fileId => $fileData) {
       $content .= $this->twig->render($template, [
@@ -91,9 +99,7 @@ class Spdx3JsonFileTemplateTest extends \PHPUnit\Framework\TestCase
         'licenseCommentState' => $licenseCommentState,
       ]);
     }
-    $elements = json_decode('[' . rtrim($content, " \n,") . ']', true);
-    $this->assertIsArray($elements, json_last_error_msg());
-    return $elements;
+    return $content;
   }
 
   /**
@@ -108,7 +114,7 @@ class Spdx3JsonFileTemplateTest extends \PHPUnit\Framework\TestCase
     $this->assertCount(1, $relationships, "conclusions of $fileRef");
     $this->assertCount(1, $relationships[0]['to']);
     $targets = array_values(array_filter($elements, function ($element) use ($relationships) {
-      return $element['spdxId'] === $relationships[0]['to'][0];
+      return ($element['spdxId'] ?? null) === $relationships[0]['to'][0];
     }));
     $this->assertCount(1, $targets, "target of $fileRef");
     return $targets[0];
@@ -152,6 +158,115 @@ class Spdx3JsonFileTemplateTest extends \PHPUnit\Framework\TestCase
 
     $dual = $this->conclusion($elements, $filePrefix . 8);
     $this->assertEquals('expandedlicensing_DisjunctiveLicenseSet', $dual['type']);
+  }
+
+  /**
+   * @dataProvider templates
+   */
+  public function testDocumentUsesFileToLicenseRelationships($template, $filePrefix)
+  {
+    $fileNodes = $this->renderFiles($template, [
+      1 => $this->cleared(['GPL-3.0-or-later'], ['MIT', 'LicenseRef-fossology-Own']),
+      2 => (new FileNode())->addScanner('MIT'),
+      3 => $this->cleared(['MIT'], []),
+    ]);
+    $elements = $this->renderDocument($template, $fileNodes, [1, 3], [2]);
+    $customLicenses = array_values(array_filter($elements, function ($element) {
+      return $element['type'] === 'expandedlicensing_CustomLicense';
+    }));
+    $this->assertCount(1, $customLicenses);
+    $this->assertSame('Own License', $customLicenses[0]['name']);
+
+    $fileIds = [$filePrefix . 1, $filePrefix . 2, $filePrefix . 3];
+    $declarations = [];
+    foreach ($elements as $element) {
+      if ($element['type'] !== 'Relationship' || !in_array($element['relationshipType'],
+          ['hasDeclaredLicense', 'hasConcludedLicense'], true)) {
+        continue;
+      }
+      $this->assertContains($element['from'], $fileIds);
+      $this->assertSame([], array_intersect($fileIds, $element['to']));
+      if ($element['relationshipType'] === 'hasDeclaredLicense') {
+        $this->assertArrayNotHasKey($element['from'], $declarations);
+        $declarations[$element['from']] = $element['to'];
+      }
+    }
+
+    $this->assertSame([
+      $filePrefix . 1 => ['http://spdx.org/licenses/MIT', $customLicenses[0]['spdxId']],
+      $filePrefix . 2 => ['http://spdx.org/licenses/MIT'],
+    ], $declarations);
+    $this->assertStringEndsWith('-concludedLicense#GPL-3.0-or-later',
+      $this->conclusion($elements, $filePrefix . 1)['spdxId']);
+    $this->assertStringEndsWith('#NoAssertionLicense',
+      $this->conclusion($elements, $filePrefix . 2)['spdxId']);
+  }
+
+  /**
+   * @dataProvider templates
+   */
+  public function testDeclaredCustomLicenseUsesShortNameOverride($template, $filePrefix)
+  {
+    $shortName = 'LicenseRef-fossology-MIT-custom';
+    $this->licenseList['custom-mit'] = (new SpdxLicenseInfo())
+      ->setLicenseObj(new License(1, $shortName, 'Custom MIT', 0, 'Custom text', '', '', 'MIT'))
+      ->setCustomText(true);
+    $fileNodes = $this->renderFiles($template, [
+      1 => (new FileNode())->addScanner('custom-mit'),
+    ]);
+    $elements = array_column($this->renderDocument($template, $fileNodes, [], [1]), null, 'spdxId');
+
+    $customPrefix = $template === 'spdx3jsonld-file.twig' ? 'URI:' : 'http://localhost/repo/test.json#';
+    $customId = $customPrefix . $shortName;
+    $declarationId = $filePrefix . '1-hasDeclaredLicense';
+    $this->assertArrayHasKey($customId, $elements);
+    $this->assertSame('expandedlicensing_CustomLicense', $elements[$customId]['type']);
+    $this->assertArrayNotHasKey($customPrefix . 'MIT', $elements);
+    $this->assertArrayHasKey($declarationId, $elements);
+    $this->assertSame([$customId], $elements[$declarationId]['to']);
+  }
+
+  /**
+   * @dataProvider templates
+   */
+  public function testDeclaredLicenseReferencesCompoundExpression($template, $filePrefix)
+  {
+    $expression = 'GPL-2.0-only WITH Classpath-exception-2.0';
+    $this->licenseList['classpath'] = $this->license($expression, 'GPL with Classpath exception');
+    $elements = array_column($this->render($template, [
+      1 => (new FileNode())->addScanner('classpath'),
+    ]), null, 'spdxId');
+
+    $declarationId = $filePrefix . '1-hasDeclaredLicense';
+    $this->assertArrayHasKey($declarationId, $elements);
+    $targets = $elements[$declarationId]['to'];
+    $this->assertCount(1, $targets);
+    $this->assertArrayHasKey($targets[0], $elements);
+    $this->assertSame('simplelicensing_LicenseExpression', $elements[$targets[0]]['type']);
+    $this->assertSame($expression, $elements[$targets[0]]['simplelicensing_licenseExpression']);
+  }
+
+  /**
+   * @dataProvider templates
+   */
+  public function testDocumentWithoutFilesHasValidJson($template)
+  {
+    $this->renderDocument($template, '', [], []);
+  }
+
+  private function renderDocument($fileTemplate, $fileNodes, array $concludedIds, array $declaredIds)
+  {
+    $content = $this->twig->render(str_replace('-file', '-document', $fileTemplate), [
+      'uri' => 'http://localhost/repo/test.json', 'documentName' => 'upload.tar.gz',
+      'packageIds' => [7],
+      'packageNodes' => '{"type":"software_Package"},' . $fileNodes,
+      'concludedLicenseFileIds' => $concludedIds, 'declaredLicenseFileIds' => $declaredIds,
+      'userName' => 'User (user@example.com)', 'toolVersion' => 'fossology',
+      'organization' => '', 'dataLicense' => 'MIT', 'licenseList' => $this->licenseList,
+    ]);
+    $document = json_decode($content, true);
+    $this->assertIsArray($document, json_last_error_msg());
+    return $document['@graph'] ?? $document;
   }
 
   /**

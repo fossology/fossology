@@ -1,0 +1,48 @@
+{# SPDX-FileCopyrightText: © Fossology contributors
+   SPDX-License-Identifier: FSFAP
+#}
+{% macro customLicenseId(license) -%}
+  {%- if license.shortName starts with 'LicenseRef-' -%}
+    {{- license.shortName|replace({' ': '-'}) -}}
+  {%- elseif license.spdxId starts with 'LicenseRef-' -%}
+    {{- license.spdxId|replace({' ': '-'}) -}}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro declaredLicense(fileRef, creationInfo, customLicensePrefix, scanners, licenseList) %}
+  {% set targets = [] %}
+  {% for key in scanners %}
+    {% set license = licenseList[key].licenseObj %}
+    {% set spdxId = license.spdxId %}
+    {% set isExpression = spdxId matches '/[[:space:]()+]/' %}
+    {% if isExpression %}
+      {% set target = fileRef ~ '-declaredExpression-' ~ spdxId|url_encode %}
+    {% else %}
+      {% set customId = _self.customLicenseId(license) ~ '' %}
+      {% set target = customId is empty
+        ? 'http://spdx.org/licenses/' ~ spdxId|url_encode
+        : customLicensePrefix ~ customId|e %}
+    {% endif %}
+    {% if target not in targets %}
+      {% set targets = targets|merge([target]) %}
+      {% if isExpression %}
+        {{ {
+          type: 'simplelicensing_LicenseExpression',
+          spdxId: target,
+          creationInfo: creationInfo,
+          simplelicensing_licenseExpression: spdxId
+        }|json_encode|raw }},
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+  {% if targets is not empty %}
+    {{ {
+      type: 'Relationship',
+      spdxId: fileRef ~ '-hasDeclaredLicense',
+      creationInfo: creationInfo,
+      from: fileRef,
+      to: targets,
+      relationshipType: 'hasDeclaredLicense'
+    }|json_encode|raw }},
+  {% endif %}
+{% endmacro %}

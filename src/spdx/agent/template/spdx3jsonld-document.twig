@@ -3,6 +3,7 @@
 
    SPDX-License-Identifier: FSFAP
 #}
+{% import 'spdx3json-licensing.twig' as licensing %}
 {% set fileIds = concludedLicenseFileIds | merge(declaredLicenseFileIds) %}
 {
   "@context": "https://spdx.org/rdf/3.0.0/spdx-context.jsonld",
@@ -39,7 +40,7 @@
       "element": [
         "Tool:SPDXRef-Actor-{{ toolVersion }}",
         "Person:SPDXRef-Actor-{{ userName | replace({' (': '-', ')': ''}) }}",{{"\n"}}{% for packageId in packageIds %}
-        "Package:SPDXRef-upload{{ packageId }}",{{"\n"}}{% endfor %}{% for fileId in fileIds %}
+        "Package:SPDXRef-upload{{ packageId }}"{% if not loop.last or fileIds is not empty %},{% endif %}{{"\n"}}{% endfor %}{% for fileId in fileIds %}
         "File:SPDXRef-item{{ fileId }}"{% if not loop.last %},{% endif %}{{"\n"}}{% endfor %}
       ],
       "rootElement": [{{"\n"}}{% for packageId in packageIds %}
@@ -75,10 +76,10 @@
       "spdxId": "Organization:SPDXRef-Actor-{{ organization }}",
       "creationInfo": "creationInfo:creationInfo1",
       "name": "{{ userName | split(' ')[0] }}"
-    },{% endif %}{% for licenseData in licenseList %}{% if licenseData.licenseObj.spdxId starts with 'LicenseRef-' or licenseData.licenseObj.shortName starts with 'LicenseRef-' %}
+    },{% endif %}{% for licenseData in licenseList %}{% set customId = licensing.customLicenseId(licenseData.licenseObj) ~ '' %}{% if customId is not empty %}
     {
       "type": "expandedlicensing_CustomLicense",
-      "spdxId": "URI:{{ licenseData.licenseObj.spdxId|replace({' ': '-'})|e }}",
+      "spdxId": "URI:{{ customId|e }}",
       "creationInfo": "creationInfo:creationInfo1",
       "name": "{{ licenseData.licenseObj.fullName|e }}",{{"\n"}}{% if licenseData.licenseObj.url is not empty %}
       "expandedlicensing_seeAlso": [
@@ -86,26 +87,6 @@
       ],{{"\n"}}{% endif %}
       "simplelicensing_licenseText": "<text>{{ licenseData.licenseObj.text|replace({'<text>':'&lt;text&gt;', '</text>':'&lt;/text&gt;'})|replace({'\f':'','"':"'", '\n':''}) }}</text>"
     },{{"\n"}}{% endif %}{% endfor %}
-    {{ packageNodes }}{% if concludedLicenseFileIds is not empty %}{% for packageId in packageIds %}
-    {
-      "type": "Relationship",
-      "spdxId": "URI:SPDXRef-Relationship-{{ concludedLicenseFileIds | length }}",
-      "from": "Package:SPDXRef-upload{{ packageId }}",
-      "to": [{{"\n"}}{% for concludedLicenseFileId in concludedLicenseFileIds %}
-        "File:SPDXRef-item{{ concludedLicenseFileId }}"{% if not loop.last %},{% endif %}{{"\n"}}{% endfor %}
-      ],
-      "relationshipType": "hasConcludedLicense",
-      "creationInfo": "creationInfo:creationInfo1"
-    }{% if not loop.last %},{{"\n"}}{% else %}{% if declaredLicenseFileIds is not empty %},{% endif %}{% endif %}{% endfor %}{{"\n"}}{% endif %}{% if declaredLicenseFileIds is not empty %}{% for packageId in packageIds %}
-    {
-      "type": "Relationship",
-      "spdxId": "URI:SPDXRef-Relationship-{{ declaredLicenseFileIds | length }}",
-      "from": "Package:SPDXRef-upload{{ packageId }}",
-      "to": [{{"\n"}}{% for declaredLicenseFileId in declaredLicenseFileIds %}
-        "File:SPDXRef-item{{ declaredLicenseFileId }}"{% if not loop.last %},{% endif %}{{"\n"}}{% endfor %}
-      ],
-      "relationshipType": "hasDeclaredLicense",
-      "creationInfo": "creationInfo:creationInfo1"
-    }{% if not loop.last %},{% endif %}{{"\n"}}{% endfor %}{% endif %}
+    {{ packageNodes|trim|trim(',')|raw }}
   ]
 }
