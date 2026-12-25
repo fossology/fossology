@@ -97,7 +97,7 @@ class DbHelper
   public function getUploads($userId, $groupId, $limit, $page = 1,
     $uploadId = null, $options = null, $recursive = true, $apiVersion=ApiVersion::V1)
   {
-    $uploadProxy = new UploadBrowseProxy($groupId, 0, $this->dbManager);
+    $uploadProxy = new UploadBrowseProxy($groupId, 0, $this->dbManager, false);
     $folderId = $options["folderId"];
     if ($folderId === null) {
       $users = $this->getUsers($userId);
