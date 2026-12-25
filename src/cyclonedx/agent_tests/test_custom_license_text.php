@@ -118,6 +118,14 @@ $c6 = $method->invoke($agent, $projectedLic, 42, $customLicenseTexts, false, tru
 assert_cdx('Case 6: explicit integer key still matches when projected id differs',
   ($c6['name'] ?? '') === $expectedNameA && base64_decode($c6['textContent'] ?? '') === $customA);
 
+// Case 7: Explicit main license passed as numeric string from DB (e.g. "42")
+$c7 = $method->invoke($agent, $rawLic, '42', $customLicenseTexts, false, true);
+assert_cdx('Case 7: string DB id matches customLicenseTexts and emits LicenseRef-fossology-<short>-<md5>',
+  ($c7['name'] ?? '') === $expectedNameA && !isset($c7['id']),
+  'got name=' . ($c7['name'] ?? 'NONE') . ' id=' . ($c7['id'] ?? 'NONE'));
+assert_cdx('Case 7: string DB id includes custom reportinfo text',
+  base64_decode($c7['textContent'] ?? '') === $customA);
+
 echo "\n=== Results ===\n";
 echo "Passed: $passed | Failed: $failed\n";
 exit($failed > 0 ? 1 : 0);

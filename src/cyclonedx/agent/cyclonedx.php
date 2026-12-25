@@ -494,7 +494,7 @@ class CycloneDXAgent extends Agent
    */
   private function getLicenseDataForCycloneDX($licObj, $licenseId, $customLicenseTexts, $isCustomText = false, $includeText = true)
   {
-    $customText = (!$isCustomText && is_int($licenseId) && array_key_exists($licenseId, $customLicenseTexts))
+    $customText = (!$isCustomText && ctype_digit((string) $licenseId) && array_key_exists($licenseId, $customLicenseTexts))
       ? $customLicenseTexts[$licenseId]
       : null;
     $licText = !empty($customText) ? $customText : $licObj->getText();
