@@ -64,6 +64,17 @@
           </td>
         </tr>
         <tr>
+          <td><label for="copyrightSource">{{ "Copyright source (SPDX and CycloneDX)"|trans }}</label></td>
+          <td>
+            <select class="form-control" id="copyrightSource" name="copyrightSource">
+              <option value="fossology" {% if copyrightSource == 'fossology' %}selected{% endif %}>{{ "FOSSology"|trans }}</option>
+              <option value="scancode" {% if copyrightSource == 'scancode' %}selected{% endif %}>{{ "ScanCode"|trans }}</option>
+              <option value="both" {% if copyrightSource == 'both' %}selected{% endif %}>{{ "FOSSology and ScanCode"|trans }}</option>
+            </select>
+            <small>{{ "User-entered findings are always included. Identical findings are listed once."|trans }}</small>
+          </td>
+        </tr>
+        <tr>
           <td align="left" style="vertical-align: middle">
             {{ "Copyright Text(report footer)"|trans }}
           </td>

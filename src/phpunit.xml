@@ -9,12 +9,9 @@
   colors="true" backupGlobals="true"
   beStrictAboutTestsThatDoNotTestAnything="false"
   failOnWarning="false" stopOnFailure="false"
-  xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.0/phpunit.xsd"
+  xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.5/phpunit.xsd"
   cacheDirectory=".phpunit.cache">
   <coverage>
-    <include>
-      <directory suffix=".php">.</directory>
-    </include>
     <report>
       <clover outputFile="../clover.xml"/>
     </report>
@@ -52,4 +49,13 @@
       <directory suffix="Test.php">reportImport/agent_tests</directory>
     </testsuite>
   </testsuites>
+  <source>
+    <include>
+      <directory suffix=".php">.</directory>
+    </include>
+    <exclude>
+      <directory>vendor</directory>
+      <directory>nomos/agent_tests/testdata</directory>
+    </exclude>
+  </source>
 </phpunit>

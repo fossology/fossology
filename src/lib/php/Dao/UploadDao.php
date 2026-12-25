@@ -26,6 +26,9 @@ require_once(dirname(dirname(__FILE__)) . "/common-dir.php");
 
 class UploadDao
 {
+  /** Copyright scanners available for SPDX and CycloneDX reports. */
+  const REPORT_COPYRIGHT_SOURCES = ['fossology', 'scancode', 'both'];
+
 
   const REUSE_NONE = 0;
   const REUSE_ENHANCED = 2;
@@ -871,6 +874,20 @@ ORDER BY lft asc
   }
 
   /**
+   * Get the copyright scanner selection, preserving the legacy default.
+   * @param int $uploadId
+   * @return string One of REPORT_COPYRIGHT_SOURCES
+   */
+  public function getReportCopyrightSource($uploadId)
+  {
+    $row = $this->dbManager->getSingleRow(
+      "SELECT ri_copyright_source FROM report_info WHERE upload_fk = $1",
+      [$uploadId], __METHOD__);
+    $source = $row['ri_copyright_source'] ?? 'fossology';
+    return in_array($source, self::REPORT_COPYRIGHT_SOURCES, true) ? $source : 'fossology';
+  }
+
+  /**
    * Get user SPDX defaults for a specific upload (based on upload owner)
    * @param int $uploadId
    * @return string Comma-separated checkbox values
@@ -986,6 +1003,9 @@ ORDER BY lft asc
       $value = filter_var($value, FILTER_VALIDATE_BOOL);
     } elseif ($column === "ri_cyclonedx_selection") {
       $value = $this->mergeCyclonedxSettings($uploadId, $value);
+    } elseif ($column === "ri_copyright_source" &&
+      !in_array($value, self::REPORT_COPYRIGHT_SOURCES, true)) {
+      throw new \UnexpectedValueException("Invalid report copyright source");
     }
 
     $sql = "UPDATE report_info SET $column = $2 WHERE upload_fk = $1;";
