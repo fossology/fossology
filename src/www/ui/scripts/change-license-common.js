@@ -379,7 +379,7 @@ function submitTextModal(){
       type: "POST",
       url: ConcludeLicenseUrl,
       data: post_data,
-      success: () => doOnSuccess(textModal)
+      success: (data, textStatus, jqXHR) => doOnSuccess(textModal, jqXHR.getResponseHeader('X-Decision-Wip') === '1')
     });
   } else {
     textModal.modal('hide');
@@ -422,9 +422,11 @@ function closeAckInputModal(){
   $('#textAckInputModal').modal('hide');
 }
 
-function doOnSuccess(textModal) {
+function doOnSuccess(textModal, isWip) {
   textModal.modal('hide');
-  $('#decTypeSet').addClass('border-danger');
+  if (isWip) {
+    $('#decTypeSet').addClass('border-danger');
+  }
   oTable = $('#licenseDecisionsTable').dataTable(selectedLicensesTableConfig).makeEditable(editableConfiguration);
   oTable.fnDraw(false);
 }
