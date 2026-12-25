@@ -61,7 +61,7 @@ foreach(FO_NOM_TARGET nomos nomos_cov nomos_exec nomos_cov_exec nomossa)
         VERSION_S="${FO_VERSION}"
         COMMIT_HASH_S="${FO_COMMIT_HASH}")
     target_include_directories(${FO_NOM_TARGET}
-        PRIVATE $<TARGET_FILE_DIR:encode> ${FO_CWD})
+        PRIVATE $<TARGET_FILE_DIR:encode> ${FO_CWD} ${json-c_INCLUDE_DIRS})
     if(${FO_NOM_TARGET} MATCHES "nomossa")
         target_sources(${FO_NOM_TARGET} PRIVATE ${FO_CWD}/standalone.c)
         target_compile_definitions(${FO_NOM_TARGET} PRIVATE STANDALONE=1)
