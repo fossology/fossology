@@ -266,7 +266,8 @@ class AjaxClearingView extends FO_Plugin
     }
 
     if (!empty($forValue)) {
-      $value = convertToUTF8(substr(ltrim($forValue, " \t\n"), 0, 15)."...");
+      $text = convertToUTF8(ltrim($forValue, " \t\n"), false);
+      $value = convertToUTF8(mb_substr($text, 0, 15, "UTF-8")."...");
     }
     return "<a href=\"javascript:;\" style='$classAttr' id='clearingsForSingleFile$licenseId$what' onclick=\"openTextModel($uploadTreeId, $licenseId, $what);\" title='".convertToUTF8(htmlspecialchars($forValue, ENT_QUOTES), true)."'>$value</a>";
   }
