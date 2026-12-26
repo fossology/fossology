@@ -135,13 +135,17 @@ class ui_browse extends FO_Plugin
       }
       $V .= "<td>$displayItem</td>\n";
 
+      $linkStart = "<span class='text-nowrap'>";
+      $linkEnd = "</span>\n";
+      $V .= "<td>";
       if (!Iscontainer($Row['ufile_mode'])) {
-        $V .= menu_to_1list($MenuPfileNoCompare, $Parm, "<td>", "</td>\n", 1, $Upload);
+        $V .= menu_to_1list($MenuPfileNoCompare, $Parm, $linkStart, $linkEnd, 1, $Upload);
       } else if (!Isdir($Row['ufile_mode'])) {
-        $V .= menu_to_1list($MenuPfile, $Parm, "<td>", "</td>\n", 1, $Upload);
+        $V .= menu_to_1list($MenuPfile, $Parm, $linkStart, $linkEnd, 1, $Upload);
       } else {
-        $V .= menu_to_1list($MenuTag, $Parm, "<td>", "</td>\n", 1, $Upload);
+        $V .= menu_to_1list($MenuTag, $Parm, $linkStart, $linkEnd, 1, $Upload);
       }
+      $V .= "</td>\n";
     } /* foreach($Results as $Row) */
     $V .= "</table>\n";
     if (! $ShowSomething) {
