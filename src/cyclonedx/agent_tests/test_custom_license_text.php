@@ -36,7 +36,6 @@ use Fossology\Lib\Data\LicenseRef;
 $ref = new ReflectionClass(CycloneDXAgent::class);
 $agent = $ref->newInstanceWithoutConstructor();
 $method = $ref->getMethod('getLicenseDataForCycloneDX');
-$method->setAccessible(true);
 
 $passed = 0;
 $failed = 0;
