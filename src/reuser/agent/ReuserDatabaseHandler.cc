@@ -685,6 +685,8 @@ bool ReuserDatabaseHandler::processEnhancedUploadReuse(
   std::string targetFilter = targetNeedsFilter
     ? " AND ut.upload_fk=" + std::to_string(uploadId) : "";
 
+  std::map<int, int> decisionsByTarget;
+  std::set<int> exactTargets;
   for (int pfileFk : toImport)
   {
     int originalDecision = reusedMap.at(pfileFk);
@@ -694,7 +696,7 @@ bool ReuserDatabaseHandler::processEnhancedUploadReuse(
 
     // Find items in target upload with matching filename.
     QueryResult rr = dbManager.queryPrintf(
-      "SELECT ut.uploadtree_pk, ut.pfile_fk"
+      "SELECT DISTINCT ut.uploadtree_pk, ut.pfile_fk"
       " FROM %s ur, %s ut"
       " WHERE ur.pfile_fk=%d%s"
       "   AND ut.ufile_name=ur.ufile_name%s",
@@ -709,19 +711,30 @@ bool ReuserDatabaseHandler::processEnhancedUploadReuse(
       int newPfileFk = std::stoi(row[1]);
       if (newItemPk <= 0 || newPfileFk <= 0) continue;
 
+      if (newPfileFk == pfileFk)
+      {
+        decisionsByTarget[newItemPk] = originalDecision;
+        exactTargets.insert(newItemPk);
+        continue;
+      }
+      if (exactTargets.count(newItemPk)) continue;
+
       std::string newPath = getRepoPathOfPfile(newPfileFk);
       if (newPath.empty()) continue;
 
       int diffCount = diffLineCount(reusedPath, newPath);
       if (diffCount < 0) return false; // diff failed
       if (diffCount < 5)
-      {
-        int newDecision = createCopyOfClearingDecision(
-          uploadId, newItemPk, userId, groupId, originalDecision);
-        if (newDecision > 0)
-          fo_scheduler_heart(1);
-      }
+        decisionsByTarget[newItemPk] = originalDecision;
     }
+    fo_scheduler_heart(0);
+  }
+  for (const auto& decision : decisionsByTarget)
+  {
+    int newDecision = createCopyOfClearingDecision(
+      uploadId, decision.first, userId, groupId, decision.second);
+    if (newDecision > 0)
+      fo_scheduler_heart(1);
   }
   return true;
 }

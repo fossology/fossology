@@ -690,6 +690,45 @@ class SchedulerTest extends \PHPUnit\Framework\TestCase
     $this->rmRepo();
   }
 
+  public function testEnhancedReuseCopiesOnlyExactDecisionWhenFilenamesMatch()
+  {
+    $this->setUpTables();
+    $this->setUpRepo();
+    $repoFiles = $this->testDb->getFossSysConf() . '/repo/files/';
+    foreach ([9001 => [23, 43], 9002 => [19]] as $pfileId => $items) {
+      $content = "int number = $pfileId;\n";
+      $sha1 = sha1($content);
+      $md5 = md5($content);
+      $size = strlen($content);
+      file_put_contents("$repoFiles$sha1.$md5.$size", $content);
+      $this->dbManager->insertTableRow('pfile', [
+        'pfile_pk' => $pfileId,
+        'pfile_sha1' => strtoupper($sha1),
+        'pfile_md5' => strtoupper($md5),
+        'pfile_size' => $size
+      ]);
+      foreach ($items as $itemId) {
+        $this->dbManager->updateTableRow('uploadtree_a',
+          ['pfile_fk' => $pfileId, 'ufile_name' => 'exact-match.c'],
+          'uploadtree_pk', $itemId);
+      }
+    }
+    $this->uploadDao->addReusedUpload(3, 2, $this->groupId, $this->groupId, 2);
+    $this->clearingDao->createDecisionFromEvents(23, $this->userId, $this->groupId,
+      DecisionTypes::IRRELEVANT, DecisionScopes::ITEM, []);
+    $this->insertDecisionFromTwoEvents(DecisionScopes::ITEM, 19);
+
+    [$success, $output, $retCode] = $this->runnerCli->run(3, $this->userId, $this->groupId);
+    $this->assertTrue($success);
+    $this->assertEquals(0, $retCode, $output);
+    $decisions = $this->dbManager->getRows(
+      'SELECT decision_type FROM clearing_decision WHERE uploadtree_fk = 43 AND group_fk = $1',
+      [$this->groupId], __METHOD__);
+    $this->assertCount(1, $decisions);
+    $this->assertEquals(DecisionTypes::IRRELEVANT, $decisions[0]['decision_type']);
+    $this->rmRepo();
+  }
+
   /**
    * @brief Test multiple reuse selections validation logic
    * @test
