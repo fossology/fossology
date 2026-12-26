@@ -364,6 +364,58 @@ class LicenseDaoTest extends \PHPUnit\Framework\TestCase
     $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount()-$this->assertCountBefore);
   }
 
+  /**
+   * @test
+   * -# Querying an agent with no findings on a single-file upload whose pfile
+   *    already has findings from another agent produces an empty SQL result.
+   * -# Verify that getLicensesPerFileNameForAgentId() returns an empty array
+   *    without emitting warnings or a phantom empty-filename entry.
+   */
+  public function testGetLicensesPerFileNameForAgentIdWithEmptyResult()
+  {
+    $this->testDb->createPlainTables(array('license_file','uploadtree','agent'));
+    $this->setUpLicenseRefTable();
+    $this->testDb->insertData(array('agent'));
+    $this->testDb->createViews(array('license_file_ref'));
+    $this->testDb->insertData_license_ref($limit=1);
+    $licAll = $this->dbManager->createMap('license_ref', 'rf_pk', 'rf_shortname');
+    $rf_pk_all = array_keys($licAll);
+
+    $uploadtreeTableName = 'uploadtree';
+    $uploadtreeId = 10;
+    $uploadId = 17;
+    $pfileId = 70600;
+    $this->dbManager->insertTableRow($uploadtreeTableName, array(
+      'uploadtree_pk' => $uploadtreeId,
+      'upload_fk' => $uploadId,
+      'pfile_fk' => $pfileId,
+      'lft' => 1,
+      'rgt' => 2,
+      'ufile_mode' => 33152,
+      'ufile_name' => 'hello_mit.c'
+    ));
+
+    $otherAgentId = 5;
+    $emptyAgentId = 6;
+    $someDate = "'2016-02-08 16:08:59.333096+00'";
+    $this->dbManager->insertInto('license_file', 'fl_pk, rf_fk, agent_fk, rf_timestamp, pfile_fk, server_fk',
+      array(1, $rf_pk_all[0], $otherAgentId, $someDate, $pfileId, 1));
+
+    $licDao = new LicenseDao($this->dbManager);
+    $itemTreeBounds = new ItemTreeBounds($uploadtreeId, $uploadtreeTableName, $uploadId, 1, 2);
+    $decisions = array();
+
+    $resultWithTreeId = $licDao->getLicensesPerFileNameForAgentId(
+      $itemTreeBounds, array($emptyAgentId), true, '', false, $decisions, true);
+    assertThat($resultWithTreeId, is(equalTo(array())));
+
+    $resultWithoutTreeId = $licDao->getLicensesPerFileNameForAgentId(
+      $itemTreeBounds, array($emptyAgentId), true, '', false, $decisions, false);
+    assertThat($resultWithoutTreeId, is(equalTo(array())));
+
+    $this->addToAssertionCount(\Hamcrest\MatcherAssert::getCount()-$this->assertCountBefore);
+  }
+
   public function testIsNewLicense()
   {
     $groupId = 401;
