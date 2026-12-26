@@ -12,6 +12,26 @@ use Fossology\Lib\Util\StringOperation;
 
 class ReportImportHelper
 {
+  public static function matchesFileHashes(array $file, array $hashes, string $preferred): bool
+  {
+    if (isset($hashes[$preferred])) {
+      return isset($file[$preferred]) &&
+        strcasecmp($file[$preferred], $hashes[$preferred]) === 0;
+    }
+
+    $matched = false;
+    foreach (['sha256', 'md5'] as $algorithm) {
+      if (!isset($file[$algorithm], $hashes[$algorithm]) || $file[$algorithm] === '') {
+        continue;
+      }
+      if (strcasecmp($file[$algorithm], $hashes[$algorithm]) !== 0) {
+        return false;
+      }
+      $matched = true;
+    }
+    return $matched;
+  }
+
   /**
    * Strip the SPDX LicenseRef prefix (and the FOSSology specific variant)
    * from a license id and URL-decode the remainder.

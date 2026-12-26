@@ -9,13 +9,28 @@ namespace Fossology\ReportImport\Test;
 
 use Fossology\ReportImport\CycloneDxImportSource;
 use Fossology\ReportImport\ReportImportDataItem;
+use Fossology\ReportImport\ReportImportHelper;
 
 require_once __DIR__ . '/../../../vendor/autoload.php';
 require_once __DIR__ . '/../../agent/CycloneDxImportSource.php';
+require_once __DIR__ . '/../../agent/ReportImportHelper.php';
 
 class CycloneDxImportSourceTest extends \PHPUnit\Framework\TestCase
 {
   private $testFile;
+
+  public function testFilenameMatchCanValidateNonSha1Hashes()
+  {
+    $sha256 = hash('sha256', 'test file');
+    $md5 = md5('test file');
+    $file = ['sha256' => strtoupper($sha256), 'md5' => strtoupper($md5)];
+
+    $this->assertTrue(ReportImportHelper::matchesFileHashes($file, ['sha256' => $sha256], 'sha1'));
+    $this->assertTrue(ReportImportHelper::matchesFileHashes($file, ['md5' => $md5], 'sha1'));
+    $this->assertFalse(ReportImportHelper::matchesFileHashes(
+      $file, ['sha256' => $sha256, 'md5' => md5('other file')], 'sha1'));
+    $this->assertFalse(ReportImportHelper::matchesFileHashes($file, ['sha512' => 'abc'], 'sha1'));
+  }
 
   protected function setUp(): void
   {
