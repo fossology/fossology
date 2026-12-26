@@ -99,6 +99,50 @@ class ReportUtils
   }
 
   /**
+   * @brief Licenses to report for a file, and whether they are concluded.
+   *
+   * A file's concluded licenses are only final once the file has been
+   * cleared. While its decision is still open ("To be discussed") or only
+   * temporary (WIP), those licenses are unverified, so the scanner findings
+   * are reported instead. This is the same gate the SPDX export applies when
+   * it writes NOASSERTION for files that are not cleared.
+   *
+   * @param FileNode $fileNode the file and its clearing/scan state
+   * @return array{0: string[], 1: bool} the license ids to report, and whether they are concluded
+   */
+  public static function licensesToReport(FileNode $fileNode): array
+  {
+    if ($fileNode->isCleared() && !empty($fileNode->getConcludedLicenses())) {
+      return [$fileNode->getConcludedLicenses(), true];
+    }
+    return [$fileNode->getScanners(), false];
+  }
+
+  /**
+   * @brief Ids of the licenses that some cleared file concludes.
+   *
+   * For a package level license list a license counts as concluded when at
+   * least one cleared file concludes it, even if a file whose decision is
+   * still open also reports it. Licenses that only appear on files which are
+   * not cleared are declarations, not conclusions.
+   *
+   * @param FileNode[] $fileNodes
+   * @return array<string, true> map of license id to true
+   */
+  public static function concludedLicensesOfClearedFiles(array $fileNodes): array
+  {
+    $concluded = [];
+    foreach ($fileNodes as $fileNode) {
+      if ($fileNode->isCleared()) {
+        foreach ($fileNode->getConcludedLicenses() as $licenseId) {
+          $concluded[$licenseId] = true;
+        }
+      }
+    }
+    return $concluded;
+  }
+
+  /**
    * @brief Attach finding agents to the files and return names of scanners
    * @param FileNode[] &$filesWithLicenses
    * @param ItemTreeBounds $itemTreeBounds
