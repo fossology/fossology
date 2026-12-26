@@ -4865,15 +4865,47 @@ paths:
           description: Successfully exported
           content:
             text/csv:
+              schema:
+                type: string
             application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [text, is_active, licenses]
+                  properties:
+                    text:
+                      type: [string, integer]
+                    is_active:
+                      type: [boolean, 'null']
+                    licenses:
+                      type: array
+                      items:
+                        type: object
+                        required: [shortname, removing, comment, reportinfo, acknowledgement]
+                        properties:
+                          shortname:
+                            type: string
+                          removing:
+                            type: boolean
+                          comment:
+                            type: string
+                          reportinfo:
+                            type: string
+                          acknowledgement:
+                            type: string
         '400':
           description: Validation error in query parameters
           content:
             application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
         '403':
           description: Route is not accessible
           content:
             application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
         default:
           $ref: '#/components/responses/defaultResponse'
   /license/{shortname}:
