@@ -14,7 +14,8 @@ add_custom_target(prepare_spdx_test ALL
     COMMAND ln -sf "${CMAKE_CURRENT_BINARY_DIR}/../agent/gen/version.php" "${CMAKE_CURRENT_SOURCE_DIR}/../agent/version.php"
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
-add_test(NAME spdx_unit_test
+add_test(NAME spdx_unit_test add_test(NAME spdx_empty_clearing_export_test
+    COMMAND ${PHPUNIT} --bootstrap ${PHPUNIT_BOOTSTRAP} ${CMAKE_CURRENT_LIST_DIR}/Unit/EmptyClearingExportTest.php)
     COMMAND ${PHPUNIT} --bootstrap ${PHPUNIT_BOOTSTRAP} ${CMAKE_CURRENT_LIST_DIR}/Unit/spdxutilTest.php)
 
 add_test(NAME spdx_functional_scheduler_test
