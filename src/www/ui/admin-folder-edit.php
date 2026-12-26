@@ -5,6 +5,7 @@
  SPDX-License-Identifier: GPL-2.0-only
 */
 
+use Fossology\Lib\Auth\Auth;
 use Fossology\Lib\Dao\FolderDao;
 use Fossology\Lib\Db\DbManager;
 
@@ -75,6 +76,10 @@ class folder_properties extends FO_Plugin
    */
   public function Output()
   {
+    /* @var $folderDao FolderDao */
+    $folderDao = $GLOBALS['container']->get('dao.folder');
+    $userId = Auth::getUserId();
+
     /* If this is a POST, then process the request. */
     $FolderSelectId = GetParm('selectfolderid', PARM_INTEGER);
     if (empty($FolderSelectId)) {
@@ -84,6 +89,10 @@ class folder_properties extends FO_Plugin
     $NewName = GetParm('newname', PARM_TEXT);
     $NewDesc = GetParm('newdesc', PARM_TEXT);
     if (! empty($FolderId)) {
+      if (! $folderDao->isFolderAccessible($FolderId, $userId)) {
+        $text = _("Permission Denied");
+        return "<h2>$text</h2>";
+      }
       $FolderSelectId = $FolderId;
       $rc = $this->Edit($FolderId, $NewName, $NewDesc);
       if ($rc == 1) {
@@ -95,6 +104,10 @@ class folder_properties extends FO_Plugin
         $text1 = _("Exists");
         $this->vars["message"] = "$text " . htmlentities(trim($NewName)) . " $text1";
       }
+    } else if (! empty($FolderSelectId) &&
+      ! $folderDao->isFolderAccessible($FolderSelectId, $userId)) {
+      $text = _("Permission Denied");
+      return "<h2>$text</h2>";
     }
     /* Get the folder info */
     $sql = 'SELECT * FROM folder WHERE folder_pk = $1;';
