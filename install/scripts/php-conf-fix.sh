@@ -20,8 +20,8 @@ else
     TIMEZONE=`cat /etc/timezone`
 fi
 
-if [ -z $TIMEZONE ]; then
-    TIMEZONE="America/Denver"
+if [ -z "$TIMEZONE" ]; then
+    TIMEZONE="UTC"
 fi
 
 if [ -e $phpIni ]

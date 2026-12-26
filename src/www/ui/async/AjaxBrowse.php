@@ -215,7 +215,7 @@ class AjaxBrowse extends DefaultPlugin
       $nameColumn = '<input type="checkbox" name="uploads[]" class="browse-upload-checkbox" style="width:1.10rem;height:1.10rem;" value="'.$uploadId.'"/>'.$nameColumn;
     }
 
-    $dateCol = Convert2BrowserTime(substr($row['upload_ts'], 0, 19));
+    $dateCol = Convert2BrowserTime($row['upload_ts']);
     if (!$this->userPerm && 4 == $row['status_fk']) {
       $currentStatus = $this->statusTypes[4];
     } else {

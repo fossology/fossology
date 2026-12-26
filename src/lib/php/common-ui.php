@@ -322,7 +322,10 @@ function Convert2BrowserTime($server_time)
 
     if (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['timezone'])) {
       $tz = $_SESSION['timezone'];
-      if (in_array($tz, timezone_identifiers_list(), true)) {
+      if ($tz === 'Asia/Calcutta') {
+        $tz = 'Asia/Kolkata';
+      }
+      if (in_array($tz, timezone_identifiers_list(\DateTimeZone::ALL_WITH_BC), true)) {
         $browser_time->setTimezone(new \DateTimeZone($tz));
       } else {
         throw new \UnexpectedValueException("Invalid timezone in session: {$tz}");

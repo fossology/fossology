@@ -260,8 +260,7 @@ class ui_view_info extends FO_Plugin
       $vars['fileUploadOrigin'] = $row['upload_origin'];
 
       /* upload time */
-      $ts = $row['upload_ts'];
-      $vars['fileUploadDate'] = substr($ts, 0, strrpos($ts, '.'));
+      $vars['fileUploadDate'] = Convert2BrowserTime($row['upload_ts']);
     }
     /* display where it was uploaded from */
     /* display upload owner*/
