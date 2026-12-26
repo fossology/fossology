@@ -264,10 +264,11 @@ const char* jobsql_anyrunnable =
     " LIMIT 1;";
 
 /**
- * Get jq_pk and jq_end_bits for every queue entry of the same parent job as jq_pk.
+ * Get jq_pk, jq_end_bits, and jq_endtime for every queue entry of the same
+ * parent job as jq_pk.
  */
 const char* jobsql_jobendbits =
-    " SELECT jq2.jq_pk, jq2.jq_end_bits"
+    " SELECT jq2.jq_pk, jq2.jq_end_bits, jq2.jq_endtime"
     " FROM jobqueue jq1"
     " INNER JOIN jobqueue jq2 ON jq2.jq_job_fk = jq1.jq_job_fk"
     " WHERE jq1.jq_pk = %d;";
