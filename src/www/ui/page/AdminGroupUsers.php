@@ -61,12 +61,24 @@ class AdminGroupUsers extends DefaultPlugin
     $text = "";
     if ($gum_pk) {
       $perm = intval($request->get('perm'));
-      $atleastOneUserShouldBePart = $dbManager->getSingleRow("SELECT count(*) cnt FROM group_user_member WHERE group_fk = (SELECT group_fk FROM group_user_member WHERE group_user_member_pk = $1)",
-      array($gum_pk), $stmt = __METHOD__ . ".atleastOneUserShouldBePart");
-      if ($atleastOneUserShouldBePart['cnt'] <= 1) {
-         $text = _("Error: atleast one user should be part of a group.");
+      $gumRow = $dbManager->getSingleRow(
+        "SELECT group_user_member_pk FROM group_user_member WHERE group_user_member_pk = $1 AND group_fk = $2",
+        array($gum_pk, $group_pk),
+        __METHOD__ . ".getGUMInGroup"
+      );
+      if (empty($gumRow)) {
+        $text = _("You have no permission to manage this group.");
       } else {
-        $this->updateGUMPermission($gum_pk, $perm,$dbManager);
+        $atleastOneUserShouldBePart = $dbManager->getSingleRow(
+          "SELECT count(*) cnt FROM group_user_member WHERE group_fk = $1",
+          array($group_pk),
+          __METHOD__ . ".atleastOneUserShouldBePart"
+        );
+        if ($atleastOneUserShouldBePart['cnt'] <= 1) {
+          $text = _("Error: atleast one user should be part of a group.");
+        } else {
+          $this->updateGUMPermission($gum_pk, $perm, $dbManager);
+        }
       }
       $groupMap = $userDao->getAdminGroupMap($userId,
         $_SESSION[Auth::USER_LEVEL]);
