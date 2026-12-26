@@ -7,9 +7,14 @@
 
 namespace Fossology\Spdx\Test;
 
+use Fossology\Lib\Dao\ClearingDao;
+use Fossology\Lib\Data\ClearingDecision;
+use Fossology\Lib\Data\DecisionTypes;
 use Fossology\Lib\Data\License;
 use Fossology\Lib\Data\Report\FileNode;
 use Fossology\Lib\Data\Report\SpdxLicenseInfo;
+use Fossology\Lib\Data\Tree\ItemTreeBounds;
+use Fossology\Lib\Report\ReportUtils;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 
@@ -50,6 +55,29 @@ class Spdx3JsonFileTemplateTest extends \PHPUnit\Framework\TestCase
         'https://spdx.org/rdf/3.0.0/terms/Software/File#SPDXRef-item'],
       'json-ld' => ['spdx3jsonld-file.twig', 'File:SPDXRef-item'],
     ];
+  }
+
+  public function testEventlessIdentifiedDecisionIsRetained()
+  {
+    $bounds = new ItemTreeBounds(1, 'uploadtree_a', 1, 1, 4);
+    $decision = $this->createMock(ClearingDecision::class);
+    $decision->method('getType')->willReturn(DecisionTypes::IDENTIFIED);
+    $decision->method('getClearingEvents')->willReturn([]);
+    $decision->method('getUploadTreeId')->willReturn(2);
+    $dao = $this->createMock(ClearingDao::class);
+    $dao->method('getFileClearingsFolder')->with($bounds, 1)->willReturn([$decision]);
+    $reflection = new \ReflectionClass(ReportUtils::class);
+    $reportUtils = $reflection->newInstanceWithoutConstructor();
+    $reflection->getProperty('clearingDao')->setValue($reportUtils, $dao);
+    $reflection->getProperty('licenseMap')->setValue($reportUtils, new \stdClass());
+
+    $licenses = [];
+    $this->assertSame([], $reportUtils->getFilesWithLicensesFromClearings(
+      $bounds, 1, null, $licenses));
+    $files = $reportUtils->getFilesWithLicensesFromClearings(
+      $bounds, 1, null, $licenses, true);
+    $this->assertSame([2], array_keys($files));
+    $this->assertSame([], $files[2]->getConcludedLicenses());
   }
 
   private function license($spdxId, $fullName)
