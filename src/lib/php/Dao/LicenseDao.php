@@ -383,6 +383,10 @@ ORDER BY lft asc
     $licensesPerFileName = array();
 
     $row = $this->dbManager->fetchArray($result);
+    if ($row === false) {
+      $this->dbManager->freeResult($result);
+      return $licensesPerFileName;
+    }
     $pathStack = array($row['ufile_name']);
     $rgtStack = array($row['rgt']);
     $lastLft = $row['lft'];

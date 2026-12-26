@@ -300,6 +300,8 @@ class LicenseDaoTest extends \PHPUnit\Framework\TestCase
 
     $licDao = new LicenseDao($this->dbManager);
     $itemTreeBounds = new ItemTreeBounds($mainUploadtreeId,$uploadtreetable_name,$uploadId,1,36);
+    $singleFileBounds = new ItemTreeBounds(80911, $uploadtreetable_name, $uploadId, 15, 16);
+    $this->assertSame([], $licDao->getLicensesPerFileNameForAgentId($singleFileBounds, [$agentId]));
 
     //**************************************************************************
     // Test with minimal input
