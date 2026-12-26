@@ -54,6 +54,7 @@ namespace Fossology\UI\Api\Test\Controllers
   use Fossology\Lib\Data\Folder\Folder;
   use Fossology\UI\Api\Controllers\FolderController;
   use Fossology\UI\Api\Exceptions\HttpBadRequestException;
+  use Fossology\UI\Api\Exceptions\HttpConflictException;
   use Fossology\UI\Api\Exceptions\HttpForbiddenException;
   use Fossology\UI\Api\Exceptions\HttpNotFoundException;
   use Fossology\UI\Api\Helper\DbHelper;
@@ -815,6 +816,11 @@ namespace Fossology\UI\Api\Test\Controllers
       $this->folderDao->shouldReceive('isFolderAccessible')
         ->withArgs([$parentId,
           $this->userId])->andReturn(true);
+      $this->folderDao->shouldReceive('isContentInFolder')
+        ->withArgs([$folderId, FolderDao::MODE_FOLDER,
+          M::anyOf($parentId, "$parentId")])
+        ->once()
+        ->andReturn(false);
       $this->folderDao->shouldReceive('getFolderContentsId')
         ->withArgs(array($folderId, 1))->andReturn($folderContentPk);
       $this->folderContentPlugin->shouldReceive('copyContent')
@@ -842,6 +848,91 @@ namespace Fossology\UI\Api\Test\Controllers
         $actualResponse->getStatusCode());
       $this->assertEquals($expectedResponse->getArray(),
         $this->getResponseJson($actualResponse));
+    }
+
+    /**
+     * @test
+     * -# Test for duplicate folder copy on FolderController::copyFolder() with version 1 attributes
+     * -# Check for 409 response
+     */
+    public function testCopyFolderConflictV1()
+    {
+      $this->testFolderConflict(ApiVersion::V1, "copy");
+    }
+
+    /**
+     * @test
+     * -# Test for duplicate folder copy on FolderController::copyFolder() with version 2 attributes
+     * -# Check for 409 response
+     */
+    public function testCopyFolderConflictV2()
+    {
+      $this->testFolderConflict(ApiVersion::V2, "copy");
+    }
+
+    /**
+     * @test
+     * -# Test for duplicate folder move on FolderController::copyFolder() with version 1 attributes
+     * -# Check for 409 response
+     */
+    public function testMoveFolderConflictV1()
+    {
+      $this->testFolderConflict(ApiVersion::V1, "move");
+    }
+
+    /**
+     * @test
+     * -# Test for duplicate folder move on FolderController::copyFolder() with version 2 attributes
+     * -# Check for 409 response
+     */
+    public function testMoveFolderConflictV2()
+    {
+      $this->testFolderConflict(ApiVersion::V2, "move");
+    }
+
+    /**
+     * @param $version to test
+     * @param $action action to test
+     * @return void
+     */
+    private function testFolderConflict($version, $action)
+    {
+      $folderId = 3;
+      $parentId = 2;
+
+      $this->folderDao->shouldReceive('getFolder')
+        ->andReturnUsing([$this, 'getFolder']);
+      $this->folderDao->shouldReceive('isFolderAccessible')
+        ->withArgs(array(M::anyOf($folderId, "$parentId"),
+          $this->userId))->andReturn(true);
+      $this->folderDao->shouldReceive('isFolderAccessible')
+        ->withArgs([$parentId, $this->userId])->andReturn(true);
+      $this->folderDao->shouldReceive('isContentInFolder')
+        ->withArgs([$folderId, FolderDao::MODE_FOLDER,
+          M::anyOf($parentId, "$parentId")])
+        ->once()
+        ->andReturn(true);
+      $this->folderContentPlugin->shouldNotReceive('copyContent');
+
+      $requestHeaders = new Headers();
+      $body = $this->streamFactory->createStream();
+      $request = new Request("PUT", new Uri("HTTP", "localhost"),
+        $requestHeaders, [], [], $body);
+      if ($version == ApiVersion::V2) {
+        $request = $request->withQueryParams(
+          ['parent' => $parentId, 'action' => $action]);
+      } else {
+        $request = $request->withHeader('parent', $parentId)
+          ->withHeader('action', $action);
+      }
+      $request = $request->withAttribute(ApiVersion::ATTRIBUTE_NAME, $version);
+      $response = new ResponseHelper();
+      $this->expectException(HttpConflictException::class);
+      $this->expectExceptionMessage(
+        "Folder $folderId is already in folder $parentId");
+
+      $this->folderController->copyFolder($request, $response,
+        ["id" => $folderId]);
     }
 
     /**
@@ -882,6 +973,11 @@ namespace Fossology\UI\Api\Test\Controllers
           $this->userId))->andReturn(true);
       $this->folderDao->shouldReceive('isFolderAccessible')
         ->withArgs([$parentId, $this->userId])->andReturn(true);
+      $this->folderDao->shouldReceive('isContentInFolder')
+        ->withArgs([$folderId, FolderDao::MODE_FOLDER,
+          M::anyOf($parentId, "$parentId")])
+        ->once()
+        ->andReturn(false);
       $this->folderDao->shouldReceive('getFolderContentsId')
         ->withArgs(array($folderId, 1))->andReturn($folderContentPk);
       $this->folderContentPlugin->shouldReceive('copyContent')

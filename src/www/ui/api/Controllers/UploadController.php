@@ -388,12 +388,13 @@ class UploadController extends RestController
   }
 
   /**
-   * Move or copy a given upload to a new folder
+   * Move, copy or link a given upload to a new folder
    *
    * @param ServerRequestInterface $request
    * @param ResponseHelper $response
    * @param array $args
    * @return ResponseHelper
+   * @throws HttpErrorException
    */
   public function moveUpload($request, $response, $args)
   {
@@ -403,25 +404,27 @@ class UploadController extends RestController
     } else {
       $action = $request->getHeaderLine('action');
     }
-    if (strtolower($action) == "move") {
-      $copy = false;
-    } else {
-      $copy = true;
+    $action = strtolower($action);
+    if (!in_array($action, ["copy", "move", "link"])) {
+      throw new HttpBadRequestException(
+        "Action can be one of [copy,move,link]!");
     }
-    return $this->changeUpload($request, $response, $args, $copy);
+    $copy = ($action != "move");
+    return $this->changeUpload($request, $response, $args, $copy, $action);
   }
 
   /**
-   * Perform copy/move based on $isCopy
+   * Perform copy/move/link based on $isCopy and $action
    *
    * @param ServerRequestInterface $request
    * @param ResponseHelper $response
    * @param array $args
    * @param boolean $isCopy True to perform copy, else false
+   * @param string $action Action to perform (copy, move or link)
    * @return ResponseHelper
    * @throws HttpErrorException
    */
-  private function changeUpload($request, $response, $args, $isCopy)
+  private function changeUpload($request, $response, $args, $isCopy, $action)
   {
     $queryParams = $request->getQueryParams();
     $isApiVersionV2 = (ApiVersion::getVersion($request) == ApiVersion::V2);
@@ -433,7 +436,8 @@ class UploadController extends RestController
     }
 
     $id = intval($args['id']);
-    $returnVal = $this->restHelper->copyUpload($id, $newFolderID, $isCopy);
+    $returnVal = $this->restHelper->copyUpload($id, $newFolderID, $isCopy,
+      $action);
     return $response->withJson($returnVal->getArray(), $returnVal->getCode());
   }
 
