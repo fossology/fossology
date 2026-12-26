@@ -709,6 +709,9 @@ bool ReuserDatabaseHandler::processEnhancedUploadReuse(
       int newPfileFk = std::stoi(row[1]);
       if (newItemPk <= 0 || newPfileFk <= 0) continue;
 
+      // A filename match can have a different pfile ID from the source.
+      if (currentMap.find(newPfileFk) != currentMap.end()) continue;
+
       std::string newPath = getRepoPathOfPfile(newPfileFk);
       if (newPath.empty()) continue;
 
