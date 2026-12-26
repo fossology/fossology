@@ -206,7 +206,7 @@ class ObligationController extends RestController
     $obligationCsvExport = new ObligationCsvExport($dbManager);
     $content = $obligationCsvExport->createCsv($obPk);
     $fileName = "fossology-obligations-export-".date("YMj-Gis");
-    $newResponse = $response->withHeader('Content-type', 'text/csv, charset=UTF-8')
+    $newResponse = $response->withHeader('Content-type', 'text/csv; charset=UTF-8')
       ->withHeader('Content-Disposition', 'attachment; filename=' . $fileName . '.csv')
       ->withHeader('Pragma', 'no-cache')
       ->withHeader('Cache-Control', 'no-cache, must-revalidate, maxage=1, post-check=0, pre-check=0')
