@@ -145,7 +145,9 @@ class ReportImportAgent extends Agent
         $pfiles = array();
         foreach ($pfilesByFilename as $pfile)
         {
-          if (strtolower($pfile[$hashAlgo]) !== strtolower($hashMap[$hashAlgo]))
+          $algo = ReportImportHelper::getCommonHashAlgo($pfile, $hashMap);
+          if ($algo !== null &&
+            strtolower($pfile[$algo]) !== strtolower($hashMap[$algo]))
           {
             print "INFO: the file with fileName=[$fileName] does not match the hash of pfile_pk=[" . $pfile['pfile_pk'] . "] and uploadtree_pk=[" . $pfile['uploadtree_pk'] . "]\n";
           }
