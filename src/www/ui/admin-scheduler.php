@@ -29,7 +29,7 @@ class admin_scheduler extends FO_Plugin
     $this->DBaccess   = PLUGIN_DB_ADMIN;
     $this->operation_array = array
     (
-      "status" => array(_("Status"), _("Display job or scheduler status.")),
+      "status" => array(_("Status"), _("Display job or scheduler status. Scheduler verbosity levels are shown with their bitmasks.")),
       "database" => array(_("Check job queue"),_("Check for new jobs.")),
       "reload" => array(_("Reload"), _("Reload fossology.conf.")),
       "agents" => array(_("Agents"), _("Show a list of enabled agents.")),
@@ -226,6 +226,16 @@ class admin_scheduler extends FO_Plugin
         $status_msg .= "$operation_text $text.";
         if (! empty($response_from_scheduler)) {
           $report .= "<hr style='border-style:dashed'>"; // Add one dashed line
+          if ($operation === 'status') {
+            // The scheduler reports a bitmask, while the Verbose menu shows levels.
+            $response_from_scheduler = preg_replace_callback(
+              '/^(scheduler:\d+ [^\r\n]* port:\d+ )verbose:(1|3|7)(?=\r?\n|<br>|$)/',
+              function ($match) {
+                $mask = (int) $match[2];
+                $level = log($mask + 1, 2);
+                return $match[1] . sprintf(_("verbose:%d (mask %d)"), $level, $mask);
+              }, $response_from_scheduler);
+          }
           $report .= $response_from_scheduler;
         }
       } else {
