@@ -14,18 +14,13 @@
   {% for key in scanners %}
     {% set license = licenseList[key].licenseObj %}
     {% set spdxId = license.spdxId %}
-    {% set isExpression = spdxId matches '/[[:space:]()+]/' %}
-    {% if isExpression %}
-      {% set target = fileRef ~ '-declaredExpression-' ~ spdxId|url_encode %}
-    {% else %}
-      {% set customId = _self.customLicenseId(license) ~ '' %}
-      {% set target = customId is empty
-        ? 'http://spdx.org/licenses/' ~ spdxId|url_encode
-        : customLicensePrefix ~ customId|e %}
-    {% endif %}
+    {% set customId = spdxId matches '/[[:space:]()+]/' ? '' : _self.customLicenseId(license) ~ '' %}
+    {% set target = customId is empty
+      ? fileRef ~ '-declaredExpression-' ~ spdxId|url_encode
+      : customLicensePrefix ~ customId|e %}
     {% if target not in targets %}
       {% set targets = targets|merge([target]) %}
-      {% if isExpression %}
+      {% if customId is empty %}
         {{ {
           type: 'simplelicensing_LicenseExpression',
           spdxId: target,

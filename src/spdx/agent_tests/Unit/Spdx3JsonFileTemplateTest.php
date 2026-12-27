@@ -192,9 +192,14 @@ class Spdx3JsonFileTemplateTest extends \PHPUnit\Framework\TestCase
       }
     }
 
+    $expressions = array_column(array_filter($elements, function ($element) {
+      return $element['type'] === 'simplelicensing_LicenseExpression';
+    }), 'simplelicensing_licenseExpression', 'spdxId');
+    $this->assertSame(['MIT', 'MIT'], array_values($expressions));
+    [$firstMit, $secondMit] = array_keys($expressions);
     $this->assertSame([
-      $filePrefix . 1 => ['http://spdx.org/licenses/MIT', $customLicenses[0]['spdxId']],
-      $filePrefix . 2 => ['http://spdx.org/licenses/MIT'],
+      $filePrefix . 1 => [$firstMit, $customLicenses[0]['spdxId']],
+      $filePrefix . 2 => [$secondMit],
     ], $declarations);
     $this->assertStringEndsWith('-concludedLicense#GPL-3.0-or-later',
       $this->conclusion($elements, $filePrefix . 1)['spdxId']);
