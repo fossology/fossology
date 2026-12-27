@@ -127,8 +127,12 @@ abstract class ClearedGetterCommon
           "comments" => $item["comments"]
           );
       }
-      $uniqueArray[$contentKey]['files'] = array_merge($uniqueArray[$contentKey]['files'], $item['files']);
-      $uniqueArray[$contentKey]['hash'] = array_merge($uniqueArray[$contentKey]['hash'], $item['hash']);
+      foreach ($item['files'] as $file) {
+        $uniqueArray[$contentKey]['files'][] = $file;
+      }
+      foreach ($item['hash'] as $hash) {
+        $uniqueArray[$contentKey]['hash'][] = $hash;
+      }
     }
     return array_values($uniqueArray);
   }
@@ -137,6 +141,8 @@ abstract class ClearedGetterCommon
   {
     $statements = array();
     $findings = array();
+    $filesSeen = array();
+    $findingKeys = array();
     $countLoop = 0;
     foreach ($ungrupedStatements as $statement) {
       $licenseId = (array_key_exists('licenseId', $statement)) ? convertToUTF8($statement['licenseId'], false) : '';
@@ -179,7 +185,11 @@ abstract class ClearedGetterCommon
         $currentFiles = &$statements[$groupBy]['files'];
         $currentHash = &$statements[$groupBy]['hash'];
         $currentAcknowledgement = &$statements[$groupBy]['acknowledgement'];
-        if (!in_array($fileName, $currentFiles)) {
+        if (!isset($filesSeen[$groupBy])) {
+          $filesSeen[$groupBy] = array_flip($currentFiles);
+        }
+        if (!isset($filesSeen[$groupBy][$fileName])) {
+          $filesSeen[$groupBy][$fileName] = true;
           $currentFiles[] = $fileName;
           $currentHash[] = $fileHash;
           $currentAcknowledgement[] = $acknowledgement;
@@ -207,15 +217,19 @@ abstract class ClearedGetterCommon
       }
 
       if (!empty($statement['textfinding']) && !empty($agentCall) && $agentCall != "license") {
+        $findingContent = convertToUTF8($statement['textfinding'], false);
         $findings[] = array(
           "licenseId" => $licenseId,
-          "content" => convertToUTF8($statement['textfinding'], false),
+          "content" => $findingContent,
           "text" => convertToUTF8($text, false),
           "files" => array($fileName),
           "hash" => array($fileHash)
           );
+        if (!isset($findingKeys[$findingContent])) {
+          $findingKeys[$findingContent] = count($findings) - 1;
+        }
         if ($extended) {
-          $key = array_search($statement['textfinding'], array_column($findings, 'content'));
+          $key = $findingKeys[$findingContent];
           $findings[$key]["comments"] = convertToUTF8($comments, false);
           $findings[$key]["licenseId"] = $licenseId;
         }

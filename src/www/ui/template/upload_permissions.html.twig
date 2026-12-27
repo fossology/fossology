@@ -93,7 +93,7 @@
     };
 
     var oTable = $('#tblUsers').dataTable(dataTableConfig);
-    $('#groupsForGum').change( function() { oTable.fnFilter( $(this).val(), 1 ); } );
+    $('#groupsForGum').change( function() { oTable.fnFilter( '^' + $(this).val() + '$', 1, true, false ); } );
     $('#groupsForGum').trigger('change');
 
     function redirectWithLoader(url) {

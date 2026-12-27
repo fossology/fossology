@@ -34,6 +34,9 @@ target_link_libraries(test_wget_agent
         PRIVATE ${cunit_LIBRARIES} fodbreposysconf focunit wget_agent)
 
 add_test(wget_agent_unit_test test_wget_agent)
+# Skip instead of fail if wget failed on network (return code 4), see GetURL()
+set_tests_properties(wget_agent_unit_test PROPERTIES
+    SKIP_REGULAR_EXPRESSION "Download failed. Return code 4 from")
 
 add_test(NAME wget_agent_functional_test
     COMMAND ${PHPUNIT} --log-junit wget_agent-Xunit.xml ${CMAKE_CURRENT_LIST_DIR}/Functional/cliParamsTest4WgetAgent.php

@@ -36,7 +36,7 @@ require_once('testClasses/timer.php');
 
 global $URL;
 $start = new timer();
-$Svn = `svnversion`;
+$Svn = shell_exec('svnversion');
 $date = date('Y-m-d');
 $time = date('h:i:s-a');
 print "Starting Upload-Prep Tests on: " . $date . " at " . $time . "\n";

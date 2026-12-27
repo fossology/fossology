@@ -157,4 +157,17 @@ private:
 
   /** Return the repository file path for a pfile, or empty string on error. */
   std::string getRepoPathOfPfile(int pfileId);
+
+  /** Comma separated latest successful copyright and reso agent ids, or empty. */
+  std::string getLatestCopyrightAgentIds(int uploadId);
+
+  /** getLatestCopyrightAgentIds() results by upload, stable within one run. */
+  std::map<int, std::string> copyrightAgentIds;
+
+  /**
+   * Deactivate the copyrights of an item that becomes irrelevant, or restore
+   * them when it was irrelevant before. Must run inside a transaction.
+   */
+  bool updateCopyrightsForIrrelevant(int uploadId, int uploadTreeId,
+    int groupId, int decType, const std::string& table);
 };
