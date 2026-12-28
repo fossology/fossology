@@ -12,6 +12,9 @@
 #include <testRun.h>
 
 /* scheduler includes */
+#include <agent.h>
+#include <host.h>
+#include <job.h>
 #include <scheduler.h>
 #include <utils.h>
 
@@ -226,6 +229,126 @@ void test_email_notify()
   scheduler_destroy(scheduler);
 }
 */
+/**
+ * Scheduler with one free host and one agent type. No agent process is ever
+ * spawned: the agent type is either at its limit (max 0) or invalidated.
+ */
+static scheduler_t* queued_job_scheduler(int max, int special)
+{
+  scheduler_t* scheduler = scheduler_init(testdb, NULL);
+
+  database_init(scheduler);
+  FO_ASSERT_PTR_NOT_NULL(scheduler->db_conn);
+  add_meta_agent(scheduler->meta_agents, "queued_test", "echo", max,
+      special | SAG_NOEMAIL);
+  host_insert(host_init("test_host", "localhost", ".", 1), scheduler);
+  scheduler->s_pause = FALSE;
+
+  return scheduler;
+}
+
+static arg_int* job_params(job_t* job)
+{
+  arg_int* params = g_new0(arg_int, 1);
+  params->first = job;
+  params->second = job->id;
+  return params;
+}
+
+/**
+ * \brief A job cancelled while waiting in the queue is never started
+ * \test
+ * -# Queue a job and call job_fail_event(), as the "kill" command does
+ * -# Call scheduler_update(), the job must be gone from the queue and job list
+ */
+void test_scheduler_killed_queued_job()
+{
+  scheduler_t* scheduler = queued_job_scheduler(0, 0);
+  int jq_pk = 900001;
+  job_t* job = job_init(scheduler->job_list, scheduler->job_queue,
+      "queued_test", NULL, jq_pk, 0, 1, 1, 0, NULL);
+
+  job->message = g_strdup("Killed by user");
+  job_fail_event(scheduler, job);
+  scheduler_update(scheduler);
+
+  FO_ASSERT_EQUAL((int)g_sequence_get_length(scheduler->job_queue), 0);
+  FO_ASSERT_PTR_NULL(g_tree_lookup(scheduler->job_list, &jq_pk));
+
+  scheduler_destroy(scheduler);
+}
+
+/**
+ * \brief A job paused while waiting in the queue starts only after a restart
+ * \test
+ * -# Queue a job, pause it and call scheduler_update(), it must stay queued
+ * -# Restart it, it must be a CHECKEDOUT job again, waiting for an agent
+ * -# Make the agent type available, the job must be dispatched
+ */
+void test_scheduler_paused_queued_job()
+{
+  scheduler_t* scheduler = queued_job_scheduler(-1, 0);
+  meta_agent_t* meta = g_tree_lookup(scheduler->meta_agents, "queued_test");
+  int jq_pk = 900002;
+  job_t* job = job_init(scheduler->job_list, scheduler->job_queue,
+      "queued_test", NULL, jq_pk, 0, 1, 1, 0, NULL);
+
+  /* dispatching an invalidated agent type removes the job without a process */
+  meta->valid = FALSE;
+  job_pause_event(scheduler, job_params(job));
+  scheduler_update(scheduler);
+
+  FO_ASSERT_EQUAL((int)g_sequence_get_length(scheduler->job_queue), 1);
+  FO_ASSERT_PTR_NOT_NULL_FATAL(g_tree_lookup(scheduler->job_list, &jq_pk));
+  FO_ASSERT_EQUAL(job->status, JB_PAUSED);
+
+  meta->max_run = 0;
+  job_restart_event(scheduler, job_params(job));
+  scheduler_update(scheduler);
+  FO_ASSERT_EQUAL(job->status, JB_CHECKEDOUT);
+
+  meta->max_run = -1;
+  scheduler_update(scheduler);
+  FO_ASSERT_EQUAL((int)g_sequence_get_length(scheduler->job_queue), 0);
+  FO_ASSERT_PTR_NULL(g_tree_lookup(scheduler->job_list, &jq_pk));
+
+  scheduler_destroy(scheduler);
+}
+
+/**
+ * \brief An exclusive job held back by the scheduler can also be paused
+ * \test
+ * -# Queue an exclusive job while another job is active, so it is held
+ * -# Pause it and let the other job finish, it must return to the queue
+ */
+void test_scheduler_paused_held_job()
+{
+  scheduler_t* scheduler = queued_job_scheduler(-1, SAG_EXCLUSIVE);
+  meta_agent_t* meta = g_tree_lookup(scheduler->meta_agents, "queued_test");
+  int blocker_id = -1;
+  int jq_pk = 900003;
+  job_t* job;
+
+  /* a startup job (negative id) counts as active */
+  job_init(scheduler->job_list, scheduler->job_queue, "queued_test", NULL,
+      blocker_id, 0, 0, 0, 10, NULL);
+  job = job_init(scheduler->job_list, scheduler->job_queue, "queued_test", NULL,
+      jq_pk, 0, 1, 1, -10, NULL);
+  meta->valid = FALSE;
+  scheduler_update(scheduler);
+  /* popped from the queue and held (negative ids are never queued) */
+  FO_ASSERT_EQUAL((int)g_sequence_get_length(scheduler->job_queue), 0);
+
+  job_pause_event(scheduler, job_params(job));
+  g_tree_remove(scheduler->job_list, &blocker_id);
+  scheduler_update(scheduler);
+
+  FO_ASSERT_PTR_NOT_NULL_FATAL(g_tree_lookup(scheduler->job_list, &jq_pk));
+  FO_ASSERT_EQUAL((int)g_sequence_get_length(scheduler->job_queue), 1);
+
+  scheduler_destroy(scheduler);
+}
+
 /* ************************************************************************** */
 /* **** suite declaration *************************************************** */
 /* ************************************************************************** */
@@ -236,6 +359,9 @@ CU_TestInfo tests_scheduler[] =
     {"Test string is number",       test_string_is_num       },
 //TODO not working  {"Test scheduler_daemonize",       test_scheduler_daemonize       },
     {"Test scheduler_clear_config",       test_scheduler_clear_config       },
+    {"Test killed queued job",       test_scheduler_killed_queued_job       },
+    {"Test paused queued job",       test_scheduler_paused_queued_job       },
+    {"Test paused held exclusive job",       test_scheduler_paused_held_job       },
     CU_TEST_INFO_NULL
 };
 

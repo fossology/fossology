@@ -597,6 +597,28 @@ void scheduler_update(scheduler_t* scheduler)
 
     while((job = peek_job(scheduler->job_queue)) != NULL)
     {
+      // Cancelled while waiting in the queue: drop it, it must never start.
+      if(job->status == JB_FAILED)
+      {
+        next_job(scheduler->job_queue);
+        job_remove_agent(job, scheduler->job_list, NULL);
+        job = NULL;
+        continue;
+      }
+      // Paused while waiting in the queue: keep it until it is restarted.
+      if(job->status == JB_PAUSED)
+      {
+        next_job(scheduler->job_queue);
+        skipped_jobs = g_list_prepend(skipped_jobs, job);
+        job = NULL;
+        continue;
+      }
+      // Restarted before any agent ran: it is still a new, checked out job.
+      if(job->status == JB_RESTART)
+      {
+        job->status = JB_CHECKEDOUT;
+      }
+
       // Check the max limit of running agents
       if (isMaxLimitReached(
           g_tree_lookup(scheduler->meta_agents, job->agent_type)))
@@ -688,6 +710,24 @@ void scheduler_update(scheduler_t* scheduler)
       g_sequence_insert_sorted(scheduler->job_queue, sl->data, job_compare, NULL);
     }
     g_list_free(skipped_jobs);
+  }
+
+  // The held exclusive job can be cancelled, paused or restarted while it waits.
+  if(job != NULL && job->status == JB_FAILED)
+  {
+    job_remove_agent(job, scheduler->job_list, NULL);
+    job  = NULL;
+    host = NULL;
+  }
+  else if(job != NULL && job->status == JB_PAUSED)
+  {
+    g_sequence_insert_sorted(scheduler->job_queue, job, job_compare, NULL);
+    job  = NULL;
+    host = NULL;
+  }
+  else if(job != NULL && job->status == JB_RESTART)
+  {
+    job->status = JB_CHECKEDOUT;
   }
 
   if(job != NULL && n_agents == 0 && n_jobs == 0)
