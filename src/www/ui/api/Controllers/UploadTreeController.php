@@ -154,7 +154,8 @@ class UploadTreeController extends RestController
     /** @var \ClearingView $viewLicensePlugin */
     $viewLicensePlugin = $this->restHelper->getPlugin('view-license');
     $_GET['clearingTypes'] = $decisionType;
-    $_GET['globalDecision'] = $global ? 1 : 0;
+    // ui-clearing-view reads this as a checkbox value, only "on" means global
+    $_GET['globalDecision'] = $global ? 'on' : '';
     $viewLicensePlugin->updateLastItem($this->restHelper->getUserId(), $this->restHelper->getGroupId(), $uploadTreeId, $uploadTreeId);
     $returnVal = new Info(200, "Successfully set decision", InfoType::INFO);
     return $response->withJson($returnVal->getArray(), $returnVal->getCode());

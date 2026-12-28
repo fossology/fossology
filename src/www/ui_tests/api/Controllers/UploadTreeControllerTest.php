@@ -441,6 +441,46 @@ namespace Fossology\UI\Api\Test\Controllers {
 
     /**
      * @test
+     * -# Set a clearing decision with globalDecision true, false and absent
+     * -# Check that the view plugin receives "on" only for true, which is the
+     *    only value ClearingView::updateLastItem() treats as global
+     */
+    public function testSetClearingDecisionPassesGlobalScope()
+    {
+      $upload_pk = 1;
+      $item_pk = 200;
+      $this->decisionTypes->shouldReceive('getMap')->andReturn(range(1, 7));
+      $this->uploadDao->shouldReceive("getUploadtreeTableName")->withArgs([$upload_pk])->andReturn("uploadtree");
+      $this->uploadDao->shouldReceive('isAccessible')
+        ->withArgs([$upload_pk, $this->groupId])->andReturn(true);
+      $this->dbHelper->shouldReceive('doesIdExist')
+        ->withArgs(["upload", "upload_pk", $upload_pk])->andReturn(true);
+      $this->uploadDao->shouldReceive('getUploadEntry')
+        ->withArgs([$item_pk, "uploadtree"])
+        ->andReturn(['upload_fk' => (string) $upload_pk]);
+
+      $received = [];
+      $this->viewLicensePlugin->shouldReceive('updateLastItem')
+        ->andReturnUsing(function () use (&$received) {
+          $received[] = $_GET['globalDecision'];
+        });
+
+      $requestHeaders = new Headers();
+      $requestHeaders->setHeader('Content-Type', 'application/json');
+      foreach ([["globalDecision" => true], ["globalDecision" => false], []] as $scope) {
+        $reqBody = $this->streamFactory->createStream(json_encode(
+          ["decisionType" => 3] + $scope));
+        $request = new Request("PUT", new Uri("HTTP", "localhost"),
+          $requestHeaders, [], [], $reqBody);
+        $this->uploadTreeController->setClearingDecision($request,
+          new ResponseHelper(), ['id' => $upload_pk, 'itemId' => $item_pk]);
+      }
+
+      $this->assertSame(['on', '', ''], $received);
+    }
+
+    /**
+     * @test
      * -# Test for UploadTreeController::setClearingDecision() for setting a clearing decision
      * -# Check if response status is 400, if the given decisionType is invalid
      */
