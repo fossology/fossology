@@ -612,14 +612,27 @@ class UploadHelper
     $itemTreeBounds = $uploadDao->getParentItemBounds($uploadId,
       $uploadTreeTableName);
     $scanProx = new ScanJobProxy($agentDao, $uploadId);
-    $scanProx->createAgentStatus([$agentName]);
+    $scanProx->createAgentStatus([$agentName, 'scancode']);
     $agents = $scanProx->getLatestSuccessfulAgentIds();
     $copyrightCount = 0;
-    if (array_key_exists($agentName, $agents) && ! empty($agents[$agentName])) {
-      $copyrightCount = count(
+    $hasCopyright = array_key_exists($agentName, $agents) && ! empty($agents[$agentName]);
+    $hasScancode = array_key_exists('scancode', $agents) && ! empty($agents['scancode']);
+    if ($hasCopyright) {
+      $copyrightCount += count(
         $copyrightDao->getAllEntriesReport($agentName, $uploadId,
           $uploadTreeTableName, null, false, null, "C.agent_fk = " .
           $agents[$agentName], $groupId));
+    }
+    if ($hasScancode) {
+      $copyrightCount += count(
+        $copyrightDao->getScannerEntries('scancode_copyright',
+          $uploadTreeTableName, $uploadId, 'scancode_statement',
+          "C.agent_fk = " . $agents['scancode']));
+    }
+    if (! $hasCopyright) {
+      $copyrightCount += count(
+        $copyrightDao->getEditedEntries('copyright_decision',
+          $uploadTreeTableName, $uploadId, null));
     }
 
     $mainLicenses = $this->getMainLicenses($dbManager, $uploadId, $groupId);

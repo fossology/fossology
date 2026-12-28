@@ -218,20 +218,21 @@ class CopyrightDao
       $statementName .= "._"."enabled";
     }
 
-    $sql = "SELECT DISTINCT ON(copyright_pk, UT.uploadtree_pk)
-copyright_pk, UT.uploadtree_pk as uploadtree_pk, UT.upload_fk, UT.lft, UT.rgt,
+    $primaryKey = $tableName . '_pk';
+    $sql = "SELECT DISTINCT ON(C.$primaryKey, UT.uploadtree_pk)
+C.$primaryKey AS copyright_pk, UT.uploadtree_pk as uploadtree_pk, UT.upload_fk, UT.lft, UT.rgt,
 (CASE WHEN (CE.content IS NULL OR CE.content = '') THEN C.content ELSE CE.content END) AS content,
 (CASE WHEN (CE.hash IS NULL OR CE.hash = '') THEN C.hash ELSE CE.hash END) AS hash,
 C.agent_fk as agent_fk
   FROM $tableName C
   INNER JOIN $uploadTreeTableName UT ON C.pfile_fk = UT.pfile_fk
-  LEFT JOIN $tableNameEvent AS CE ON CE.".$tableName."_fk = C.".$tableName."_pk
+  LEFT JOIN $tableNameEvent AS CE ON CE.".$tableName."_fk = C.$primaryKey
     AND CE.upload_fk = $1 AND CE.uploadtree_fk = UT.uploadtree_pk
   WHERE C.content IS NOT NULL
     AND C.content!=''
     AND ($activatedClause)
   $extendWClause
-ORDER BY copyright_pk, UT.uploadtree_pk, content DESC";
+ORDER BY C.$primaryKey, UT.uploadtree_pk, content DESC";
     return $this->dbManager->getRows($sql, $params, $statementName);
   }
 
@@ -302,6 +303,8 @@ ORDER BY copyright_pk, UT.uploadtree_pk, content DESC";
       $scannerEntries = $this->getScannerEntries($tableName, $uploadTreeTableName, $uploadId, $type, $extrawhere);
       $editedEntries = $this->getEditedEntries($tableNameDecision, $uploadTreeTableName, $uploadId, $decisionType);
       return array_merge($scannerEntries, $editedEntries);
+    } elseif ($tableName == 'scancode_copyright') {
+      return $this->getScannerEntries($tableName, $uploadTreeTableName, $uploadId, $type, $extrawhere);
     } else {
       return $this->getEditedEntries($tableNameDecision, $uploadTreeTableName, $uploadId, $decisionType);
     }

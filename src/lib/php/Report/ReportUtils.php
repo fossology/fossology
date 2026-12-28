@@ -165,7 +165,7 @@ class ReportUtils
    */
   public function addCopyrightResults(&$filesWithLicenses, $uploadId)
   {
-    $agentName = array('copyright', 'reso');
+    $agentName = array('copyright', 'reso', 'scancode');
     /** @var CopyrightDao $copyrightDao */
     $copyrightDao = $this->container->get('dao.copyright');
     /** @var ScanJobProxy $scanJobProxy */
@@ -174,30 +174,53 @@ class ReportUtils
 
     $scanJobProxy->createAgentStatus($agentName);
     $selectedScanners = $scanJobProxy->getLatestSuccessfulAgentIds();
-    if (!array_key_exists($agentName[0], $selectedScanners)) {
+    $hasCopyright = array_key_exists('copyright', $selectedScanners);
+    $hasScancode = array_key_exists('scancode', $selectedScanners);
+    if (!$hasCopyright && !$hasScancode) {
       return;
     }
-    $latestAgentId[] = $selectedScanners[$agentName[0]];
-    if (array_key_exists($agentName[1], $selectedScanners)) {
-      $latestAgentId[] = $selectedScanners[$agentName[1]];
-    }
-    $ids = implode(',', $latestAgentId);
-    $extrawhere = ' agent_fk IN ('.$ids.')';
 
     $uploadtreeTable = $this->uploadDao->getUploadtreeTableName($uploadId);
-    $allScannerEntries = $copyrightDao->getScannerEntries('copyright', $uploadtreeTable, $uploadId, $type='statement', $extrawhere);
+    $allScannerEntries = array();
+    if ($hasCopyright) {
+      $latestAgentId = array($selectedScanners['copyright']);
+      if (array_key_exists('reso', $selectedScanners)) {
+        $latestAgentId[] = $selectedScanners['reso'];
+      }
+      $ids = implode(',', $latestAgentId);
+      $extrawhere = ' agent_fk IN ('.$ids.')';
+      $allScannerEntries = array_merge(
+        $allScannerEntries,
+        $copyrightDao->getScannerEntries('copyright', $uploadtreeTable, $uploadId, $type='statement', $extrawhere)
+      );
+    }
+    if ($hasScancode) {
+      $scancodeExtrawhere = ' agent_fk IN ('.$selectedScanners['scancode'].')';
+      $allScannerEntries = array_merge(
+        $allScannerEntries,
+        $copyrightDao->getScannerEntries('scancode_copyright', $uploadtreeTable, $uploadId, 'scancode_statement', $scancodeExtrawhere)
+      );
+    }
     $allEditedEntries = $copyrightDao->getEditedEntries('copyright_decision', $uploadtreeTable, $uploadId, $decisionType=null);
     foreach ($allScannerEntries as $finding) {
-      if (!array_key_exists($finding['uploadtree_pk'], $filesWithLicenses)) {
-        $filesWithLicenses[$finding['uploadtree_pk']] = new FileNode();
+      $uploadTreePk = $finding['uploadtree_pk'];
+      if (!array_key_exists($uploadTreePk, $filesWithLicenses)) {
+        $filesWithLicenses[$uploadTreePk] = new FileNode();
       }
-      $filesWithLicenses[$finding['uploadtree_pk']]->addCopyright(\convertToUTF8($finding['content'],false));
+      $content = \convertToUTF8($finding['content'], false);
+      if (!in_array($content, $filesWithLicenses[$uploadTreePk]->getCopyrights(), true)) {
+        $filesWithLicenses[$uploadTreePk]->addCopyright($content);
+      }
     }
     foreach ($allEditedEntries as $finding) {
-      if (!array_key_exists($finding['uploadtree_pk'], $filesWithLicenses)) {
-        $filesWithLicenses[$finding['uploadtree_pk']] = new FileNode();
+      $uploadTreePk = $finding['uploadtree_pk'];
+      if (!array_key_exists($uploadTreePk, $filesWithLicenses)) {
+        $filesWithLicenses[$uploadTreePk] = new FileNode();
       }
-      $filesWithLicenses[$finding['uploadtree_pk']]->addCopyright(\convertToUTF8($finding['textfinding'],false));
+      $content = \convertToUTF8($finding['textfinding'], false);
+      if (!in_array($content, $filesWithLicenses[$uploadTreePk]->getCopyrights(), true)) {
+        $filesWithLicenses[$uploadTreePk]->addCopyright($content);
+      }
     }
   }
 

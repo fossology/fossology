@@ -374,20 +374,13 @@ class UIExportList extends FO_Plugin
   public function getCopyrights($uploadId, $uploadtree_pk, $uploadTreeTableName,
     $NomostListNum, $exclude, $copyrightType = "all")
   {
-    $agentName = array('copyright', 'reso');
+    $agentName = array('copyright', 'reso', 'scancode');
     $scanJobProxy = new ScanJobProxy($GLOBALS['container']->get('dao.agent'),
       $uploadId);
     $scanJobProxy->createAgentStatus($agentName);
     $selectedScanners = $scanJobProxy->getLatestSuccessfulAgentIds();
-    if (!array_key_exists($agentName[0], $selectedScanners)) {
-      return array();
-    }
-    $latestAgentIds[] = $selectedScanners[$agentName[0]];
-    if (array_key_exists($agentName[1], $selectedScanners)) {
-      $latestAgentIds[] = $selectedScanners[$agentName[1]];
-    }
-    $ids = implode(',', $latestAgentIds);
-    $agentFilter = ' AND C.agent_fk IN ('.$ids.')';
+    $hasCopyright = array_key_exists('copyright', $selectedScanners);
+    $hasScancode = array_key_exists('scancode', $selectedScanners);
 
     $itemTreeBounds = $this->uploadDao->getItemTreeBounds($uploadtree_pk,
       $uploadTreeTableName);
@@ -399,10 +392,27 @@ class UIExportList extends FO_Plugin
     $lines = [];
     $uploadtreePkToFilePath = [];
 
-    $copyrights =  $this->copyrightDao->getScannerEntries($agentName[0],
-      $uploadTreeTableName, $uploadId, null, $extrawhere . $agentFilter);
-    $this->updateCopyrightList($lines, $uploadtreePkToFilePath, $copyrights,
-      $NomostListNum, $uploadTreeTableName, "content");
+    if ($hasCopyright) {
+      $latestAgentIds = [$selectedScanners['copyright']];
+      if (array_key_exists('reso', $selectedScanners)) {
+        $latestAgentIds[] = $selectedScanners['reso'];
+      }
+      $ids = implode(',', $latestAgentIds);
+      $agentFilter = ' AND C.agent_fk IN ('.$ids.')';
+      $copyrights = $this->copyrightDao->getScannerEntries('copyright',
+        $uploadTreeTableName, $uploadId, null, $extrawhere . $agentFilter);
+      $this->updateCopyrightList($lines, $uploadtreePkToFilePath, $copyrights,
+        $NomostListNum, $uploadTreeTableName, "content");
+    }
+
+    if ($hasScancode) {
+      $scancodeFilter = ' AND C.agent_fk = ' . $selectedScanners['scancode'];
+      $scancodeCopyrights = $this->copyrightDao->getScannerEntries(
+        'scancode_copyright', $uploadTreeTableName, $uploadId,
+        'scancode_statement', $extrawhere . $scancodeFilter);
+      $this->updateCopyrightList($lines, $uploadtreePkToFilePath,
+        $scancodeCopyrights, $NomostListNum, $uploadTreeTableName, "content");
+    }
 
     $copyrights = $this->copyrightDao->getEditedEntries('copyright_decision',
       $uploadTreeTableName, $uploadId, [], $extrawhere);
@@ -447,7 +457,10 @@ class UIExportList extends FO_Plugin
       $row["filePath"] = $this->treeDao->getFullPath($copyright["uploadtree_pk"],
         $uploadTreeTableName);
       $uploadtreePkToFilePath[$copyright["uploadtree_pk"]] = $row["filePath"];
-      $list[$row["filePath"]][] = $row;
+      if (!isset($list[$row["filePath"]]) ||
+          !in_array($row, $list[$row["filePath"]], true)) {
+        $list[$row["filePath"]][] = $row;
+      }
     }
   }
 
