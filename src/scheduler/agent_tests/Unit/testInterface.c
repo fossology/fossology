@@ -553,6 +553,34 @@ void test_sending_agents()
   scheduler_destroy(scheduler);
 }
 
+/**
+ * \brief Test reading and setting the scheduler's verbosity over the socket.
+ */
+void test_sending_verbose()
+{
+  char buffer[1024];
+  int soc;
+  ssize_t result;
+
+  CREATE_INTERFACE(scheduler);
+  int saved_verbose = verbose;
+
+  snprintf(buffer, sizeof(buffer), "%d", scheduler->i_port);
+  soc = socket_connect("localhost", buffer);
+  FO_ASSERT_TRUE_FATAL(soc);
+
+  SEND_RECEIVE("verbose 7", 9, "received\n");
+  SEND_RECEIVE("verbose", 18, "received\nlevel: 7\n");
+
+  SEND_RECEIVE("verbose 0", 9, "received\n");
+  SEND_RECEIVE("verbose", 18, "received\nlevel: 0\n");
+
+  close(soc);
+  interface_destroy(scheduler);
+  verbose = saved_verbose;
+  scheduler_destroy(scheduler);
+}
+
 /* ************************************************************************** */
 /* **** suite declaration *************************************************** */
 /* ************************************************************************** */
@@ -572,6 +600,7 @@ CU_TestInfo tests_interface_thread[] =
     {"Test sending \"load\"",   test_sending_load   },
     {"Test sending \"kill\"",   test_sending_kill   },
     {"Test sending \"pause\"",  test_sending_pause  },
+    {"Test sending \"verbose\"", test_sending_verbose },
     {"Test sending \"status\"", test_sending_reload },
     CU_TEST_INFO_NULL
 };
