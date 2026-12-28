@@ -7,6 +7,7 @@
 
 #include <array>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -154,6 +155,15 @@ protected:
 private:
   static std::string shellEscape(const std::string& s);
   static int         diffLineCount(const std::string& a, const std::string& b);
+
+  /**
+   * Remember the decisions which the replayed bulk phrases of job @p jqPk made,
+   * so that they do not count as reviews when clearing decisions are reused.
+   */
+  void rememberReplayedBulkDecisions(int groupId, int jqPk);
+
+  /** Decisions made by replayed bulk phrases in this run. */
+  std::set<int> replayedBulkDecisions;
 
   /** Return the repository file path for a pfile, or empty string on error. */
   std::string getRepoPathOfPfile(int pfileId);

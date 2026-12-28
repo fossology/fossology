@@ -417,6 +417,103 @@ class SchedulerTest extends \PHPUnit\Framework\TestCase
   }
 
   /**
+   * @brief Bulk phrases replayed by the reuser must not override the reused
+   * decision, but must not be overridden where a user was involved
+   * @test
+   * -# Mark a file "do not use" in the reused upload, which had a bulk scan
+   * -# Let the replayed bulk scan conclude the same file in the new upload
+   * -# Run reuser and check that the reused decision is the current one
+   */
+  public function testReuserBulkReplayKeepsReusedDecision()
+  {
+    $this->runReuseAfterBulkReplay(ClearingEventTypes::BULK,
+      DecisionTypes::DO_NOT_USE);
+  }
+
+  /**
+   * @brief A decision a user made while the replay ran is not overridden
+   */
+  public function testReuserBulkReplayKeepsUserDecision()
+  {
+    $this->runReuseAfterBulkReplay(ClearingEventTypes::USER,
+      DecisionTypes::IDENTIFIED);
+  }
+
+  /**
+   * The replayed monkbulk and deciderjob are stood in for by a trigger which
+   * concludes item 43 when the reuser queues the decider.
+   *
+   * @param int $eventType type of the event behind that conclusion
+   * @param int $expected decision type item 43 must have after the run
+   */
+  private function runReuseAfterBulkReplay($eventType, $expected)
+  {
+    $this->setUpTables();
+    $this->setUpRepo();
+    $groupId = intval($this->groupId);
+
+    $this->uploadDao->addReusedUpload($uploadId=3, $reusedUpload=2,
+      $this->groupId, $this->groupId, UploadDao::REUSE_BULK);
+    // the reuser only replays bulk scans for a member of the group
+    $this->dbManager->insertTableRow('group_user_member', array(
+      'group_user_member_pk' => 100, 'group_fk' => $this->groupId,
+      'user_fk' => $this->userId, 'group_perm' => 1));
+    $this->clearingDao->createDecisionFromEvents(23, $this->userId,
+      $this->groupId, DecisionTypes::DO_NOT_USE, DecisionScopes::ITEM, array());
+
+    $bulkId = $this->dbManager->getSingleRow("INSERT INTO license_ref_bulk
+      (user_fk, group_fk, rf_text, upload_fk, uploadtree_fk)
+      VALUES ($1, $2, 'phrase', 2, 23) RETURNING lrb_pk",
+      array($this->userId, $this->groupId), __METHOD__ . '.bulk')['lrb_pk'];
+    $jobId = $this->dbManager->getSingleRow("INSERT INTO job (job_user_fk,
+      job_group_fk, job_queued, job_name, job_upload_fk)
+      VALUES ($1, $2, now(), 'earlier bulk', 2) RETURNING job_pk",
+      array($this->userId, $this->groupId), __METHOD__ . '.job')['job_pk'];
+    $this->dbManager->getSingleRow("INSERT INTO jobqueue (jq_job_fk, jq_type,
+      jq_args, jq_end_bits) VALUES ($1, 'monkbulk', $2, 1) RETURNING jq_pk",
+      array($jobId, $bulkId), __METHOD__ . '.jobqueue');
+
+    $this->dbManager->queryOnce("CREATE FUNCTION replay_bulk() RETURNS trigger AS \$\$
+      DECLARE event integer; decision integer;
+      BEGIN
+        INSERT INTO clearing_event (uploadtree_fk, user_fk, group_fk, job_fk,
+            type_fk, rf_fk, removed)
+          VALUES (43, " . intval($this->userId) . ", $groupId, NEW.jq_job_fk,
+            $eventType, 1, false) RETURNING clearing_event_pk INTO event;
+        INSERT INTO clearing_decision (uploadtree_fk, pfile_fk, user_fk,
+            group_fk, decision_type, scope)
+          SELECT 43, pfile_fk, " . intval($this->userId) . ", $groupId, " .
+            DecisionTypes::IDENTIFIED . ", " . DecisionScopes::ITEM . "
+          FROM uploadtree_a WHERE uploadtree_pk = 43
+          RETURNING clearing_decision_pk INTO decision;
+        INSERT INTO clearing_decision_event (clearing_decision_fk,
+            clearing_event_fk) VALUES (decision, event);
+        NEW.jq_end_bits = 1;
+        RETURN NEW;
+      END \$\$ LANGUAGE plpgsql");
+    $this->dbManager->queryOnce("CREATE TRIGGER replay_bulk BEFORE INSERT ON jobqueue
+      FOR EACH ROW WHEN (NEW.jq_type = 'deciderjob')
+      EXECUTE PROCEDURE replay_bulk()");
+
+    list($success, $output, $retCode) = $this->runnerCli->run($uploadId,
+      $this->userId, $this->groupId);
+
+    $this->assertTrue($success, 'cannot run runner');
+    $this->assertEquals(0, $retCode, 'reuser failed: '.$output);
+    $replayed = $this->dbManager->getSingleRow("SELECT count(*) AS n
+      FROM clearing_event WHERE uploadtree_fk = 43 AND type_fk = $1",
+      array($eventType), __METHOD__ . '.replayed');
+    $this->assertGreaterThan(0, intval($replayed['n']), 'replay did not run');
+    $latest = $this->dbManager->getSingleRow("SELECT decision_type
+      FROM clearing_decision WHERE uploadtree_fk = 43 AND group_fk = $1
+      ORDER BY clearing_decision_pk DESC LIMIT 1",
+      array($this->groupId), __METHOD__ . '.latest');
+    $this->assertEquals($expected, intval($latest['decision_type']));
+
+    $this->rmRepo();
+  }
+
+  /**
    * @brief Reusing an irrelevant decision deactivates the copyrights
    * @test
    * -# Give the file a copyright finding in the new upload

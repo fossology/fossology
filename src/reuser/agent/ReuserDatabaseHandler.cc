@@ -239,6 +239,15 @@ std::map<int, int> ReuserDatabaseHandler::getClearingDecisionMapByPfile(
     ? " AND ut.upload_fk = " + std::to_string(uploadId)
     : "";
 
+  // Integer-only list; no user input embedded.
+  std::string replayedFilter;
+  for (int decisionPk : replayedBulkDecisions)
+    replayedFilter += (replayedFilter.empty() ? "" : ",")
+      + std::to_string(decisionPk);
+  if (!replayedFilter.empty())
+    replayedFilter =
+      " AND cd.clearing_decision_pk NOT IN (" + replayedFilter + ")";
+
   // Inner CTE: best decision per uploadtree_pk (ITEM before REPO, newest first).
   // Outer CTE: all rows kept for priority-based conflict resolution.
   QueryResult qr = dbManager.queryPrintf(
@@ -249,7 +258,7 @@ std::map<int, int> ReuserDatabaseHandler::getClearingDecisionMapByPfile(
     "   cd.decision_type AS dec_type"
     " FROM clearing_decision cd"
     " INNER JOIN %s ut ON (%s)%s"
-    " WHERE cd.decision_type != 0"
+    " WHERE cd.decision_type != 0%s"
     " ORDER BY ut.uploadtree_pk, cd.scope ASC,"
     "          cd.clearing_decision_pk DESC"
     "),"
@@ -259,7 +268,8 @@ std::map<int, int> ReuserDatabaseHandler::getClearingDecisionMapByPfile(
     " ORDER BY pfile_id, id DESC"
     ")"
     " SELECT id, pfile_id, dec_type FROM per_pfile",
-    table.c_str(), joinCond.c_str(), uploadFilter.c_str());
+    table.c_str(), joinCond.c_str(), uploadFilter.c_str(),
+    replayedFilter.c_str());
 
   std::map<int, int> resultTypes;
 
@@ -1048,12 +1058,14 @@ bool ReuserDatabaseHandler::processBulkReuser(int uploadId, int groupId, int use
 
   int minTime = 4;
   int maxTime = 60;
+  std::vector<int> replayJqPks;
 
   for (int bulkId : bulkIds) {
     int jqPk = rerunBulkAndDeciderOnUpload(uploadId, groupId, userId, bulkId);
     if (jqPk <= 0) {
       continue;
     }
+    replayJqPks.push_back(jqPk);
 
     fo_scheduler_heart(1);
 
@@ -1075,7 +1087,36 @@ bool ReuserDatabaseHandler::processBulkReuser(int uploadId, int groupId, int use
     }
   }
 
+  for (int jqPk : replayJqPks)
+    rememberReplayedBulkDecisions(groupId, jqPk);
+
   return true;
+}
+
+void ReuserDatabaseHandler::rememberReplayedBulkDecisions(int groupId, int jqPk)
+{
+  // Only decisions built purely from the replay: anything a user added or
+  // decided otherwise while the replay was running stays a review.
+  QueryResult qr = dbManager.execPrepared(
+    fo_dbManager_PrepareStamement(dbManager.getStruct_dbManager(),
+      "reuserGetReplayedBulkDecisions",
+      "SELECT DISTINCT cd.clearing_decision_pk FROM clearing_decision cd"
+      " INNER JOIN clearing_decision_event cde"
+      "   ON cde.clearing_decision_fk = cd.clearing_decision_pk"
+      " INNER JOIN clearing_event ce"
+      "   ON ce.clearing_event_pk = cde.clearing_event_fk"
+      " INNER JOIN jobqueue jq ON jq.jq_job_fk = ce.job_fk"
+      " WHERE jq.jq_pk = $1 AND cd.group_fk = $2 AND cd.decision_type = $3"
+      "   AND NOT EXISTS(SELECT 1 FROM clearing_decision_event ude"
+      "     INNER JOIN clearing_event ue"
+      "       ON ue.clearing_event_pk = ude.clearing_event_fk"
+      "     WHERE ude.clearing_decision_fk = cd.clearing_decision_pk"
+      "       AND ue.type_fk = $4)",
+      int, int, int, int),
+    jqPk, groupId, DT_IDENTIFIED, 1 /* ClearingEventTypes::USER */);
+
+  for (int i = 0; i < qr.getRowCount(); ++i)
+    replayedBulkDecisions.insert(std::stoi(qr.getRow(i)[0]));
 }
 
 int ReuserDatabaseHandler::rerunBulkAndDeciderOnUpload(int uploadId, int groupId, int userId, int bulkId)
