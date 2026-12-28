@@ -1527,6 +1527,39 @@ class UploadControllerTest extends \PHPUnit\Framework\TestCase
 
   /**
    * @test
+   * -# Test for UploadController::setUploadPermissions()
+   * -# Check if HttpForbiddenException is thrown when user lacks write permission
+   */
+  public function testSetUploadPermissions_forbiddenForReadOnlyUser()
+  {
+    $uploadId = 42;
+    $this->uploadDao->shouldReceive('isAccessible')
+      ->withArgs([$uploadId, $this->groupId])->andReturn(true);
+    $this->uploadDao->shouldReceive('isEditable')
+      ->withArgs([$uploadId, $this->groupId])->andReturn(false);
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["upload", "upload_pk", $uploadId])->andReturn(true);
+
+    $reqBody = $this->streamFactory->createStream(json_encode([
+      'folderId' => 1,
+      'groupId' => $this->groupId,
+      'newPermission' => 'admin',
+      'allUploadsPermission' => false,
+    ]));
+    $requestHeaders = new Headers();
+    $requestHeaders->setHeader('Content-Type', 'application/json');
+    $request = new Request("PUT", new Uri("HTTP", "localhost"),
+      $requestHeaders, [], [], $reqBody);
+
+    $this->expectException(HttpForbiddenException::class);
+    $this->expectExceptionMessage(
+      "You do not have write permission on this upload.");
+    $this->uploadController->setUploadPermissions(
+      $request, new ResponseHelper(), ['id' => $uploadId]);
+  }
+
+  /**
+   * @test
    * -# Test for UploadController::getClearingProgressInfo()
    * -# Check if response status is 200 and the body matches
    */

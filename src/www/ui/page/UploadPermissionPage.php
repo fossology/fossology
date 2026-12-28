@@ -122,6 +122,20 @@ class UploadPermissionPage extends DefaultPlugin
         $upload_pk = $UploadList[0]['upload_pk'];
       }
       if (!empty($perm_upload_pk)) {
+        if ($this->findUploadNameInList($upload_pk, $UploadList) === false) {
+          throw new \Exception('This upload is missing or inaccessible');
+        }
+        $permGroups = $this->uploadPermDao->getPermissionGroups($upload_pk);
+        $permBelongsToUpload = false;
+        foreach ($permGroups as $groupPerm) {
+          if ($groupPerm['perm_upload_pk'] == $perm_upload_pk) {
+            $permBelongsToUpload = true;
+            break;
+          }
+        }
+        if (!$permBelongsToUpload) {
+          throw new \Exception('This permission entry does not belong to the selected upload');
+        }
         $this->uploadPermDao->updatePermissionId($perm_upload_pk, $perm);
       } else if (!empty($newgroup) && !empty($newperm)) {
         if ($commu_status) {
@@ -129,6 +143,9 @@ class UploadPermissionPage extends DefaultPlugin
         }
         $newperm = $newgroup = 0;
       } else if ($public_perm >= 0) {
+        if ($this->findUploadNameInList($upload_pk, $UploadList) === false) {
+          throw new \Exception('This upload is missing or inaccessible');
+        }
         $this->uploadPermDao->setPublicPermission($upload_pk, $public_perm);
       }
     } else {
@@ -172,15 +189,19 @@ class UploadPermissionPage extends DefaultPlugin
     return $permNamesWithReuse;
   }
 
-  function insertPermission($groupId,$uploadId,$permission,$uploadList)
+  private function findUploadNameInList($uploadId, array $uploadList)
   {
-    $fileName = false;
     foreach ($uploadList as $uploadEntry) {
       if ($uploadEntry['upload_pk'] == $uploadId) {
-        $fileName = $uploadEntry['name'];
-        break;
+        return $uploadEntry['name'];
       }
     }
+    return false;
+  }
+
+  function insertPermission($groupId,$uploadId,$permission,$uploadList)
+  {
+    $fileName = $this->findUploadNameInList($uploadId, $uploadList);
     if (empty($fileName)) {
       throw new \Exception('This upload is missing or inaccessible');
     }
