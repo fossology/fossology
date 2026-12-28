@@ -374,7 +374,7 @@ void interface_thread(interface_connection* conn, scheduler_t* scheduler)
       arg1 = g_match_info_fetch(regex_match, 3);
       arg2 = g_match_info_fetch(regex_match, 5);
 
-      if(arg1 == NULL)
+      if(arg1 == NULL || *arg1 == '\0')
       {
         if(verbose < 8)
         {
@@ -389,10 +389,9 @@ void interface_thread(interface_connection* conn, scheduler_t* scheduler)
         }
         g_output_stream_write(conn->ostr, buffer, strlen(buffer), NULL, NULL);
       }
-      else if(arg2 == NULL)
+      else if(arg2 == NULL || *arg2 == '\0')
       {
         verbose = atoi(arg1);
-        g_free(arg1);
       }
       else
       {
@@ -408,10 +407,9 @@ void interface_thread(interface_connection* conn, scheduler_t* scheduler)
           job->verbose = atoi(arg2);
           event_signal(job_verbose_event, job);
         }
-
-        g_free(arg1);
-        g_free(arg2);
       }
+      g_free(arg1);
+      g_free(arg2);
     }
 
     /* command: "priority <job_id> <level>"
