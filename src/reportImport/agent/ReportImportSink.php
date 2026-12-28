@@ -102,10 +102,16 @@ class ReportImportSink
           continue;
         }
         $licenseId = $this->getIdForDataItemOrCreateLicense($dataItem, $this->groupId);
+        if ($licenseId <= 0)
+        {
+          echo "WARNING: Skipping unknown license '" . $dataItem->getLicenseId() . "'\n";
+          continue;
+        }
         $licensePKsInFile[] = $licenseId;
       }
 
       $licensePKsConcluded = array();
+      $isConclusionComplete = true;
       foreach ($licensesConcluded as $dataItem)
       {
         if (strcasecmp($dataItem->getLicenseId(), "noassertion") == 0)
@@ -113,10 +119,18 @@ class ReportImportSink
           continue;
         }
         $licenseId = $this->getIdForDataItemOrCreateLicense($dataItem, $this->groupId);
+        if ($licenseId <= 0)
+        {
+          echo "WARNING: Unknown concluded license '" . $dataItem->getLicenseId() .
+            "', not importing the conclusion for this file\n";
+          $isConclusionComplete = false;
+          continue;
+        }
         $licensePKsConcluded[$licenseId] = $dataItem->getCustomText();
       }
 
-      $this->insertLicenseInformationToDB($licensePKsInFile, $licensePKsConcluded, $pfiles);
+      $this->insertLicenseInformationToDB($licensePKsInFile, $licensePKsConcluded,
+        $pfiles, $isConclusionComplete);
     }
 
     if($this->configuration->isAddCopyrightInformation())
@@ -191,8 +205,10 @@ class ReportImportSink
    * @param array $licensePKsInFile
    * @param array $licensePKsConcluded
    * @param array $pfiles
+   * @param bool $isConclusionComplete false if a concluded license is unknown
    */
-  private function insertLicenseInformationToDB($licensePKsInFile, $licensePKsConcluded, $pfiles)
+  private function insertLicenseInformationToDB($licensePKsInFile, $licensePKsConcluded, $pfiles,
+    $isConclusionComplete)
   {
     if($this->configuration->isCreateLicensesInfosAsFindings())
     {
@@ -204,7 +220,9 @@ class ReportImportSink
       $this->saveAsLicenseFindingToDB(array_keys($licensePKsConcluded), $pfiles);
     }
 
-    if($this->configuration->isCreateConcludedLicensesAsConclusions())
+    // A partial conclusion would replace the existing decision with a wrong one
+    if($this->configuration->isCreateConcludedLicensesAsConclusions() &&
+       $isConclusionComplete)
     {
       $removeLicenseIds = array();
       foreach ($licensePKsInFile as $licenseId)
