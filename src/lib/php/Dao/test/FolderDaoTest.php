@@ -164,6 +164,30 @@ class FolderDaoTest extends \PHPUnit\Framework\TestCase
     $this->folderDao->moveContent($fc['foldercontents_pk'], $folderB);
   }
 
+  public function testMoveContentShouldFailIfNameExistsInTarget()
+  {
+    $this->expectException(Exception::class);
+    $this->folderDao->ensureTopLevelFolder();
+    $this->folderDao->insertFolder('A', '/A', FolderDao::TOP_LEVEL);
+    $folderB = $this->folderDao->insertFolder('B', '/B', FolderDao::TOP_LEVEL);
+    $innerA = $this->folderDao->insertFolder('A', '/B/A', $folderB);
+    $fc = $this->dbManager->getSingleRow('SELECT foldercontents_pk FROM foldercontents WHERE child_id=$1',
+            array($innerA),__METHOD__.'.needs.the.foldercontent_pk');
+    $this->folderDao->moveContent($fc['foldercontents_pk'], FolderDao::TOP_LEVEL);
+  }
+
+  public function testCopyContentShouldFailIfNameExistsInTarget()
+  {
+    $this->expectException(Exception::class);
+    $this->folderDao->ensureTopLevelFolder();
+    $this->folderDao->insertFolder('A', '/A', FolderDao::TOP_LEVEL);
+    $folderB = $this->folderDao->insertFolder('B', '/B', FolderDao::TOP_LEVEL);
+    $innerA = $this->folderDao->insertFolder('a', '/B/a', $folderB);
+    $fc = $this->dbManager->getSingleRow('SELECT foldercontents_pk FROM foldercontents WHERE child_id=$1',
+            array($innerA),__METHOD__.'.needs.the.foldercontent_pk');
+    $this->folderDao->copyContent($fc['foldercontents_pk'], FolderDao::TOP_LEVEL);
+  }
+
   public function testCopyContent()
   {
     $this->folderDao->ensureTopLevelFolder();
