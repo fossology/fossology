@@ -255,4 +255,18 @@ class AgentDaoTest extends \PHPUnit\Framework\TestCase
     $this->assertNOtNull($result);
     $this->assertEquals(2,$result);
   }
+  /**
+   * @test
+   * -# Another process registers the agent between lookup and insert
+   * -# Verify that the ID of the already registered agent is returned
+   */
+  public function testGetCurrentAgentIdRegisteredConcurrently()
+  {
+    $dbManager = M::mock(DbManager::class);
+    $dbManager->shouldReceive('getSingleRow')->times(3)
+      ->andReturn(false, false, array('agent_pk' => '7'));
+    $agentDao = new AgentDao($dbManager, $this->logger);
+
+    $this->assertSame(7, $agentDao->getCurrentAgentId("spdx2"));
+  }
 }
