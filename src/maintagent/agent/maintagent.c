@@ -93,7 +93,7 @@ int main(int argc, char **argv)
   int tokenRetentionPeriod = 30;
   int removeOldGoldExe = 0;
   int removeOldLogsExe = 0;
-  char goldOlder[11];
+  char goldOlder[11] = {};
   char oldLogsDate[11] = {};
 
   /* command line options */
