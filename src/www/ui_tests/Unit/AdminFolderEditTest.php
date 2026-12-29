@@ -74,7 +74,6 @@ class AdminFolderEditTest extends \PHPUnit\Framework\TestCase
     $this->plugin = (new \ReflectionClass('folder_properties'))
       ->newInstanceWithoutConstructor();
     $prop = new \ReflectionProperty('folder_properties', 'dbManager');
-    $prop->setAccessible(true);
     $prop->setValue($this->plugin, $this->dbManager);
   }
 
@@ -136,9 +135,9 @@ class AdminFolderEditTest extends \PHPUnit\Framework\TestCase
 
   public function testOutputAllowsAccessibleOldFolderIdAndIgnoresForeignSelectFolderId(): void
   {
+    $GLOBALS['Plugins'] = [];
     $plugin = M::mock('folder_properties[Edit,renderString]');
     $prop = new \ReflectionProperty('folder_properties', 'dbManager');
-    $prop->setAccessible(true);
     $prop->setValue($plugin, $this->dbManager);
 
     $_GET = ['selectfolderid' => '42'];
@@ -181,6 +180,8 @@ class AdminFolderEditTest extends \PHPUnit\Framework\TestCase
     $result = $plugin->Output();
 
     $this->assertSame('rendered-form', $result);
-    $this->assertSame('Folder Properties changed', $plugin->vars['message']);
+    $varsProp = new \ReflectionProperty('FO_Plugin', 'vars');
+    $vars = $varsProp->getValue($plugin);
+    $this->assertSame('Folder Properties changed', $vars['message']);
   }
 }
