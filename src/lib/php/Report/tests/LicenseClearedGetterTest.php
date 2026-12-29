@@ -680,4 +680,69 @@ class LicenseClearedGetterTest extends TestCase
       )
     ), $result);
   }
+
+  public function testOnlyAcknowledgementsHandles500RowsWithNullAgent()
+  {
+    $uploadId = 20;
+    $groupId = 3;
+    $tableName = 'uploadtree_a';
+    $bounds = new ItemTreeBounds(1, $tableName, $uploadId, 1, 10);
+    $mitRef = new LicenseRef(10, 'MIT', 'MIT License', 'MIT');
+    $clearingLicenses = array_fill(
+      0,
+      500,
+      new ClearingLicense($mitRef, false, ClearingEventTypes::USER, '', '', 'Shared Ack')
+    );
+    $decisions = array(
+      $this->buildDecision(1, 101, DecisionTypes::IDENTIFIED, $clearingLicenses)
+    );
+
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn($tableName);
+    $this->uploadDao
+      ->shouldReceive('getParentItemBounds')
+      ->with($uploadId, $tableName)
+      ->once()
+      ->andReturn($bounds);
+    $this->clearingDao
+      ->shouldReceive('getFileClearingsFolder')
+      ->with($bounds, $groupId)
+      ->once()
+      ->andReturn($decisions);
+    $this->mockEmptyLicenseMap();
+
+    $this->treeDao
+      ->shouldReceive('getMinimalCoveringItem')
+      ->with($uploadId, $tableName)
+      ->once()
+      ->andReturn(1);
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(101, $tableName, 1)
+      ->once()
+      ->andReturn('src/a.c');
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(101)
+      ->once()
+      ->andReturn(array('sha1' => '1111AAAA'));
+
+    $getter = new LicenseClearedGetter();
+    $getter->setOnlyAcknowledgements(true);
+    $result = $getter->getCleared($uploadId, null, $groupId, false, 'license', false);
+
+    $this->assertSame(array(
+      'statements' => array(
+        array(
+          'licenseId' => 10,
+          'content' => 'MIT',
+          'text' => 'Shared Ack',
+          'files' => array('src/a.c')
+        )
+      )
+    ), $result);
+  }
 }

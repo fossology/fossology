@@ -57,6 +57,27 @@ class CachedPathClearedGetter extends ClearedGetterCommon
   }
 }
 
+class RepeatedStatementsClearedGetter extends ClearedGetterCommon
+{
+  /** @var int */
+  private $count;
+
+  public function __construct($count)
+  {
+    $this->count = $count;
+    parent::__construct();
+  }
+
+  protected function getStatements($uploadId, $uploadTreeTableName, $groupId = null)
+  {
+    return array_fill(
+      0,
+      $this->count,
+      array("content" => "MIT", "text" => "MIT license", "uploadtree_pk" => 5)
+    );
+  }
+}
+
 class WeirdCharClearedGetter extends ClearedGetterCommon
 {
   public function __construct($groupBy = "content")
@@ -487,5 +508,49 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
         )
       )
     ), $result);
+  }
+
+  private function assertCJsonGroupedResult($rowCount)
+  {
+    $uploadId = 2;
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn("uploadtree_a");
+    $this->treeDao
+      ->shouldReceive('getMinimalCoveringItem')
+      ->with($uploadId, "uploadtree_a")
+      ->once()
+      ->andReturn(10);
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(5, "uploadtree_a", 10)
+      ->once()
+      ->andReturn("src/shared.c");
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(5)
+      ->once()
+      ->andReturn(array('sha1' => "ABCDEF01"));
+
+    $getter = new RepeatedStatementsClearedGetter($rowCount);
+    $decoded = json_decode($getter->cJson($uploadId), true);
+
+    $this->assertIsArray($decoded);
+    $this->assertCount(1, $decoded);
+    $this->assertSame("MIT", $decoded[0]["content"]);
+    $this->assertSame(array("src/shared.c"), $decoded[0]["files"]);
+    $this->assertSame(array("abcdef01"), $decoded[0]["hash"]);
+  }
+
+  public function testCJsonHandles500RowsWithNullAgent()
+  {
+    $this->assertCJsonGroupedResult(500);
+  }
+
+  public function testCJsonPreservesNestedFilesAndHashesBelow500Rows()
+  {
+    $this->assertCJsonGroupedResult(499);
   }
 }
