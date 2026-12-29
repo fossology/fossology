@@ -57,31 +57,44 @@ class maintagent extends FO_Plugin {
   }
 
   /**
-   * \brief Queue the job
-   * \returns string Status string
+   * \brief Build the command line arguments for the agent
+   *
+   * Every option is passed as its own argument. If they were grouped, getopt
+   * would take everything after "t", "o" or "l" as the value of that option.
+   * \param array $request Request with options, logsDate and goldDate
+   * \return string Arguments separated by space
    */
-  public function handle($request)
+  private function getAgentArguments($request)
   {
     global $SysConf;
 
     /* Find all the maintagent options specified by the user.
      * They look like _REQUEST["a"] = "a", _REQUEST["b"]="b", ...
      */
-    $options = "-";
+    $arguments = [];
     foreach ($request['options'] as $key => $value) {
       if ($key == $value) {
-        $options .= $value;
+        $argument = "-" . $value;
         if ($key === "t") {
-          $retentionPeriod = $SysConf['SYSCONFIG']['PATMaxPostExpiryRetention'];
-          $options .= $retentionPeriod;
+          $argument .= $SysConf['SYSCONFIG']['PATMaxPostExpiryRetention'];
         } elseif ($key === "l") {
-          $options .= $request['logsDate'];
+          $argument .= $request['logsDate'];
+        } elseif ($key === "o") {
+          $argument .= $request['goldDate'];
         }
-        if ($key == "o") {
-          $options .= $request['goldDate'];
-        }
+        $arguments[] = $argument;
       }
     }
+    return implode(" ", $arguments);
+  }
+
+  /**
+   * \brief Queue the job
+   * \returns string Status string
+   */
+  public function handle($request)
+  {
+    $options = $this->getAgentArguments($request);
 
     /* Create the maintenance job */
     $user_pk = Auth::getUserId();
