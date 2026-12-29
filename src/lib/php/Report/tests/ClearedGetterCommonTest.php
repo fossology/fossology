@@ -396,4 +396,96 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
         "comments" => "later")
     ), $grouped["userFindings"]);
   }
+
+  public function testGroupStatementsUnifiedReportReturnsScannerAndUserFindings()
+  {
+    $statements = array(
+      array(
+        "licenseId" => "",
+        "content" => "(c) 2026 Scanner Corp",
+        "description" => "scanner desc",
+        "textfinding" => "Copyright 2026 User Corp",
+        "comments" => "",
+        "fileName" => "src/a.c",
+        "fileHash" => "h1"
+      )
+    );
+
+    $grouped = (new GroupingClearedGetter())->group($statements, "copyright", true, null, false);
+
+    $this->assertSame(array(
+      "userFindings" => array(
+        array(
+          "licenseId" => "",
+          "content" => "Copyright 2026 User Corp",
+          "text" => "scanner desc",
+          "files" => array("src/a.c"),
+          "hash" => array("h1"),
+          "comments" => null
+        )
+      ),
+      "scannerFindings" => array(
+        "(c) 2026 Scanner Corp" => array(
+          "licenseId" => "",
+          "content" => "(c) 2026 Scanner Corp",
+          "text" => "scanner desc",
+          "files" => array("src/a.c"),
+          "hash" => array("h1"),
+          "acknowledgement" => array("")
+        )
+      )
+    ), $grouped);
+  }
+
+  public function testGroupStatementsUsesTextFindingAsContentWhenAgentCallEmptyAndHandlesNullDescription()
+  {
+    $statements = array(
+      array(
+        "licenseId" => "",
+        "content" => "(c) Raw",
+        "description" => "desc",
+        "textfinding" => "Edited Finding",
+        "comments" => "",
+        "fileName" => "src/a.c",
+        "fileHash" => "h1"
+      ),
+      array(
+        "licenseId" => "",
+        "content" => "(c) NullDesc",
+        "description" => null,
+        "textfinding" => "",
+        "comments" => "",
+        "fileName" => "src/b.c",
+        "fileHash" => "h2"
+      )
+    );
+
+    $grouped = (new GroupingClearedGetter())->group($statements, null, false, null, false);
+
+    $this->assertCount(2, $grouped["statements"]);
+    $byFile = array();
+    foreach ($grouped["statements"] as $stmt) {
+      $byFile[$stmt["files"][0]] = $stmt;
+    }
+    $this->assertSame("Edited Finding", $byFile["src/a.c"]["content"]);
+    $this->assertSame("desc", $byFile["src/a.c"]["text"]);
+    $this->assertSame("(c) NullDesc", $byFile["src/b.c"]["content"]);
+    $this->assertSame("", $byFile["src/b.c"]["text"]);
+  }
+
+  public function testGetLicenseHistogramForReportWrapsHistogramInStatementsKey()
+  {
+    $getter = new TestClearedGetter();
+    $result = $getter->getLicenseHistogramForReport(1, 2);
+
+    $this->assertSame(array(
+      "statements" => array(
+        array(
+          "scannerCount" => 2,
+          "editedCount" => 1,
+          "licenseShortname" => "MIT\f\x1b"
+        )
+      )
+    ), $result);
+  }
 }

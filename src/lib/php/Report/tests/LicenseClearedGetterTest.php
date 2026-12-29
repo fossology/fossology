@@ -549,4 +549,135 @@ class LicenseClearedGetterTest extends TestCase
       )
     ), $result);
   }
+
+  public function testGetLicenseHistogramUsesNoLicenseFoundTotalCountInsteadOfUnique()
+  {
+    $uploadId = 21;
+    $groupId = 4;
+    $bounds = new ItemTreeBounds(1, 'uploadtree_a', $uploadId, 1, 20);
+
+    $this->agentDao
+      ->shouldReceive('arsTableExists')
+      ->andReturn(false);
+
+    $this->uploadDao
+      ->shouldReceive('getParentItemBounds')
+      ->with($uploadId)
+      ->once()
+      ->andReturn($bounds);
+
+    $this->licenseDao
+      ->shouldReceive('getLicenseHistogram')
+      ->with($bounds, array())
+      ->once()
+      ->andReturn(array(
+        LicenseDao::NO_LICENSE_FOUND => array(
+          'count' => 7,
+          'unique' => 2,
+          'spdx_id' => 'No_license_found'
+        )
+      ));
+
+    $this->clearingDao
+      ->shouldReceive('getClearedLicenseIdAndMultiplicities')
+      ->with($bounds, $groupId)
+      ->once()
+      ->andReturn(array(
+        LicenseDao::NO_LICENSE_FOUND => array(
+          'count' => 3,
+          'spdx_id' => 'No_license_found'
+        )
+      ));
+
+    $getter = new LicenseClearedGetter();
+    $result = $getter->getLicenseHistogramForReport($uploadId, $groupId);
+
+    $this->assertSame(array(
+      'statements' => array(
+        array(
+          'scannerCount' => 7,
+          'editedCount' => 3,
+          'licenseShortname' => 'No_license_found'
+        )
+      )
+    ), $result);
+  }
+
+  public function testSwitchingOnlyCommentsToOnlyAcknowledgementsResetsPreviousModeAndDeduplicatesFiles()
+  {
+    $uploadId = 22;
+    $groupId = 5;
+    $tableName = 'uploadtree_a';
+    $bounds = new ItemTreeBounds(1, $tableName, $uploadId, 1, 20);
+
+    $mitRef = new LicenseRef(10, 'MIT', 'MIT License', 'MIT');
+    $decisions = array(
+      $this->buildDecision(1, 101, DecisionTypes::IDENTIFIED, array(
+        new ClearingLicense($mitRef, false, ClearingEventTypes::USER, '', 'only comment', ''),
+        new ClearingLicense($mitRef, false, ClearingEventTypes::USER, '', '', 'Shared Ack')
+      )),
+      $this->buildDecision(2, 102, DecisionTypes::IDENTIFIED, array(
+        new ClearingLicense($mitRef, false, ClearingEventTypes::USER, '', '', 'Shared Ack')
+      ))
+    );
+
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn($tableName);
+    $this->uploadDao
+      ->shouldReceive('getParentItemBounds')
+      ->with($uploadId, $tableName)
+      ->once()
+      ->andReturn($bounds);
+    $this->clearingDao
+      ->shouldReceive('getFileClearingsFolder')
+      ->with($bounds, $groupId)
+      ->once()
+      ->andReturn($decisions);
+    $this->mockEmptyLicenseMap();
+
+    $this->treeDao
+      ->shouldReceive('getMinimalCoveringItem')
+      ->with($uploadId, $tableName)
+      ->once()
+      ->andReturn(1);
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(101, $tableName, 1)
+      ->once()
+      ->andReturn('src/dup.c');
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(102, $tableName, 1)
+      ->once()
+      ->andReturn('src/dup.c');
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(101)
+      ->once()
+      ->andReturn(array('sha1' => 'aaa111'));
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(102)
+      ->once()
+      ->andReturn(array('sha1' => 'aaa111'));
+
+    $getter = new LicenseClearedGetter();
+    $getter->setOnlyComments(true);
+    $getter->setOnlyAcknowledgements(true);
+    $result = $getter->getCleared($uploadId, null, $groupId, false, 'license', false);
+
+    $this->assertSame(array(
+      'statements' => array(
+        array(
+          'licenseId' => 10,
+          'content' => 'MIT',
+          'text' => 'Shared Ack',
+          'files' => array('src/dup.c')
+        )
+      )
+    ), $result);
+  }
 }
