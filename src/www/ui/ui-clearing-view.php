@@ -214,7 +214,12 @@ class ClearingView extends FO_Plugin
       if ($lastItem == $uploadTreeId) {
         $currentUploadtreeId = $uploadTreeId;
       }
-      $this->updateLastItem($userId, $groupId, $lastItem, $currentUploadtreeId);
+      $type = GetParm("clearingTypes", PARM_INTEGER);
+      // The checkbox is sent as "on" when it is ticked
+      $scope = GetParm("globalDecision", PARM_STRING) === "on"
+        ? DecisionScopes::REPO : DecisionScopes::ITEM;
+      $this->updateLastItem($userId, $groupId, $lastItem, $currentUploadtreeId,
+        $type, $scope);
     }
 
     $uploadTreeTableName = $this->uploadDao->getUploadtreeTableName($uploadId);
@@ -382,28 +387,28 @@ class ClearingView extends FO_Plugin
    * @param int $groupId
    * @param int $lastItem
    * @param int $currentUploadtreeId
-   * @return array
+   * @param int|null $type  Decision type, see DecisionTypes
+   * @param int $scope      DecisionScopes::REPO or DecisionScopes::ITEM
+   * @return void
    */
-  public function updateLastItem($userId, $groupId, $lastItem, $currentUploadtreeId)
+  public function updateLastItem($userId, $groupId, $lastItem, $currentUploadtreeId, $type, $scope)
   {
-    $type = GetParm("clearingTypes", PARM_INTEGER);
-    $global = GetParm("globalDecision", PARM_STRING) === "on" ? 1 : 0;
     $uploadTreeTableName = $this->uploadDao->getUploadtreeTableName($lastItem);
     $itemBounds = $this->uploadDao->getItemTreeBounds($lastItem, $uploadTreeTableName);
-    if ($global) {
+    if ($scope === DecisionScopes::REPO) {
       $isDecisionWip = $this->clearingDao->isDecisionCheck($currentUploadtreeId, $groupId, DecisionTypes::WIP);
       $hasChangedClearingType = $this->clearingDao->isDecisionCheck($currentUploadtreeId, $groupId, '');
       if ($isDecisionWip) {
-        $this->clearingDecisionEventProcessor->makeDecisionFromLastEvents($itemBounds, $userId, $groupId, $type, $global);
+        $this->clearingDecisionEventProcessor->makeDecisionFromLastEvents($itemBounds, $userId, $groupId, $type, $scope);
       } else if (empty($hasChangedClearingType['scope'])
              || ($hasChangedClearingType['decision_type'] != $type)
            ) {
-        $this->clearingDecisionEventProcessor->makeDecisionFromLastEvents($itemBounds, $userId, $groupId, $type, $global);
+        $this->clearingDecisionEventProcessor->makeDecisionFromLastEvents($itemBounds, $userId, $groupId, $type, $scope);
       } else {
         return;
       }
     } else {
-      $this->clearingDecisionEventProcessor->makeDecisionFromLastEvents($itemBounds, $userId, $groupId, $type, $global);
+      $this->clearingDecisionEventProcessor->makeDecisionFromLastEvents($itemBounds, $userId, $groupId, $type, $scope);
     }
   }
 
