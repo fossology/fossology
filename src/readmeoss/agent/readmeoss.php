@@ -128,6 +128,7 @@ class ReadmeOssAgent extends Agent
       $this->licenseClearedGetter->setOnlyAcknowledgements(true);
       $moreAcknowledgements = $this->licenseClearedGetter->getCleared($addUploadId, $this, $groupId, true, "license", false);
       $licenseAcknowledgements = array_merge($licenseAcknowledgements, $moreAcknowledgements['statements']);
+      $this->licenseClearedGetter->setOnlyAcknowledgements(false);
       $this->heartbeat(count($moreAcknowledgements['statements']));
       $moreCopyrights = $this->cpClearedGetter->getCleared($addUploadId, $this, $groupId, true, "copyright", false);
       $copyrightStmts = array_merge($copyrightStmts, $moreCopyrights['statements']);
