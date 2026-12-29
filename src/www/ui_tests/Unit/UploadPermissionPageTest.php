@@ -146,7 +146,7 @@ class UploadPermissionPageTest extends \PHPUnit\Framework\TestCase
 
   private function setUpEditPermissionsPage(array $editableUploads)
   {
-    $_SESSION[Auth::USER_ID] = 2;
+    $GLOBALS['SysConf']['auth'][Auth::USER_ID] = 2;
     $GLOBALS['__test_upload_list'] = $editableUploads;
 
     $rootFolder = new class {
