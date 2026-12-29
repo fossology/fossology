@@ -133,8 +133,8 @@ class UploadTreeController extends RestController
     $this->uploadAccessible($uploadId);
 
     $body = $this->getParsedBody($request);
-    $decisionType = $body['decisionType'];
-    $global = $body['globalDecision'];
+    $decisionType = $body['decisionType'] ?? null;
+    $global = $body['globalDecision'] ?? null;
 
     // check if the given globalDecision value is a boolean
     if ($global !== null && !is_bool($global)) {
@@ -144,7 +144,8 @@ class UploadTreeController extends RestController
     $uploadTreeId = intval($args['itemId']);
 
     // check if the given key exists in the known decision types
-    if (!array_key_exists($decisionType, $this->decisionTypes->getMap())) {
+    if (filter_var($decisionType, FILTER_VALIDATE_INT) === false ||
+        !array_key_exists($decisionType, $this->decisionTypes->getMap())) {
       throw new HttpBadRequestException(
         "Decision Type should be one of the following keys: " .
         implode(", ", array_keys($this->decisionTypes->getMap())));
@@ -153,9 +154,10 @@ class UploadTreeController extends RestController
 
     /** @var \ClearingView $viewLicensePlugin */
     $viewLicensePlugin = $this->restHelper->getPlugin('view-license');
-    $_GET['clearingTypes'] = $decisionType;
-    $_GET['globalDecision'] = $global ? 1 : 0;
-    $viewLicensePlugin->updateLastItem($this->restHelper->getUserId(), $this->restHelper->getGroupId(), $uploadTreeId, $uploadTreeId);
+    $scope = $global ? DecisionScopes::REPO : DecisionScopes::ITEM;
+    $viewLicensePlugin->updateLastItem($this->restHelper->getUserId(),
+      $this->restHelper->getGroupId(), $uploadTreeId, $uploadTreeId,
+      intval($decisionType), $scope);
     $returnVal = new Info(200, "Successfully set decision", InfoType::INFO);
     return $response->withJson($returnVal->getArray(), $returnVal->getCode());
   }

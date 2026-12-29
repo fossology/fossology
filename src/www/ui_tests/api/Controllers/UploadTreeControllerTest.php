@@ -419,7 +419,8 @@ namespace Fossology\UI\Api\Test\Controllers {
         ->andReturn(['upload_fk' => (string) $upload_pk]);
 
 
-      $this->viewLicensePlugin->shouldReceive('updateLastItem')->withArgs([2, 2, $item_pk, $item_pk]);
+      $this->viewLicensePlugin->shouldReceive('updateLastItem')
+        ->withArgs([2, 2, $item_pk, $item_pk, 3, DecisionScopes::ITEM]);
 
       $info = new Info(200, "Successfully set decision", InfoType::INFO);
 
@@ -437,6 +438,93 @@ namespace Fossology\UI\Api\Test\Controllers {
         $actualResponse->getStatusCode());
       $this->assertEquals($this->getResponseJson($expectedResponse),
         $this->getResponseJson($actualResponse));
+    }
+
+    /**
+     * @return array [request body, expected decision type, expected scope]
+     */
+    public static function clearingDecisionScopeProvider(): array
+    {
+      return [
+        'global' => [["decisionType" => 5, "globalDecision" => true], 5, DecisionScopes::REPO],
+        'local' => [["decisionType" => 5, "globalDecision" => false], 5, DecisionScopes::ITEM],
+        'null scope' => [["decisionType" => 5, "globalDecision" => null], 5, DecisionScopes::ITEM],
+        'scope omitted' => [["decisionType" => 5], 5, DecisionScopes::ITEM],
+        'type as string' => [["decisionType" => "5", "globalDecision" => true], 5, DecisionScopes::REPO],
+      ];
+    }
+
+    /**
+     * @test
+     * @dataProvider clearingDecisionScopeProvider
+     * -# Check that UploadTreeController::setClearingDecision() passes the
+     *    decision type and scope to the view plugin
+     */
+    public function testSetClearingDecisionPassesScope($body, $type, $scope)
+    {
+      $this->viewLicensePlugin->shouldReceive('updateLastItem')->once()
+        ->withArgs(function (...$args) use ($type, $scope) {
+          return $args === [2, 2, 200, 200, $type, $scope];
+        });
+
+      $response = $this->sendClearingDecision($body);
+
+      $this->assertEquals(200, $response->getStatusCode());
+    }
+
+    /**
+     * @return array [request body]
+     */
+    public static function invalidClearingDecisionProvider(): array
+    {
+      return [
+        'empty body' => [null],
+        'type omitted' => [["globalDecision" => true]],
+        'type is a list' => [["decisionType" => [5]]],
+        'type is a fraction' => [["decisionType" => 5.5]],
+        'type is a boolean' => [["decisionType" => true]],
+        'scope is a string' => [["decisionType" => 5, "globalDecision" => "on"]],
+        'scope is a number' => [["decisionType" => 5, "globalDecision" => 1]],
+      ];
+    }
+
+    /**
+     * @test
+     * @dataProvider invalidClearingDecisionProvider
+     * -# Check that UploadTreeController::setClearingDecision() rejects invalid
+     *    bodies with 400 and stores nothing
+     */
+    public function testSetClearingDecisionRejectsInvalidBody($body)
+    {
+      $this->viewLicensePlugin->shouldNotReceive('updateLastItem');
+      $this->expectException(HttpBadRequestException::class);
+
+      $this->sendClearingDecision($body);
+    }
+
+    /**
+     * Send a clearing decision for item 200 of upload 1
+     */
+    private function sendClearingDecision($body)
+    {
+      $this->decisionTypes->shouldReceive('getMap')
+        ->andReturn((new DecisionTypes())->getMap());
+      $this->uploadDao->shouldReceive("getUploadtreeTableName")->withArgs([1])->andReturn("uploadtree");
+      $this->uploadDao->shouldReceive('isAccessible')
+        ->withArgs([1, $this->groupId])->andReturn(true);
+      $this->dbHelper->shouldReceive('doesIdExist')
+        ->withArgs(["upload", "upload_pk", 1])->andReturn(true);
+      $this->uploadDao->shouldReceive('getUploadEntry')
+        ->withArgs([200, "uploadtree"])->andReturn(['upload_fk' => "1"]);
+
+      $requestHeaders = new Headers();
+      $requestHeaders->setHeader('Content-Type', 'application/json');
+      $reqBody = $this->streamFactory->createStream(
+        $body === null ? "" : json_encode($body));
+      $request = new Request("PUT", new Uri("HTTP", "localhost"),
+        $requestHeaders, [], [], $reqBody);
+      return $this->uploadTreeController->setClearingDecision($request,
+        new ResponseHelper(), ['id' => 1, 'itemId' => 200]);
     }
 
     /**
@@ -467,7 +555,7 @@ namespace Fossology\UI\Api\Test\Controllers {
         ->withArgs([$item_pk, "uploadtree"])
         ->andReturn(['upload_fk' => (string) $upload_pk]);
 
-      $this->viewLicensePlugin->shouldReceive('updateLastItem')->withArgs([2, 2, $item_pk, $item_pk]);
+      $this->viewLicensePlugin->shouldNotReceive('updateLastItem');
 
       $reqBody = $this->streamFactory->createStream(json_encode(
         $rq
