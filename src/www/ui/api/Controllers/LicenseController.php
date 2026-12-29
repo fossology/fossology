@@ -785,6 +785,9 @@ class LicenseController extends RestController
     if (empty($vars)) {
       throw new HttpNotFoundException("Candidate license not found.");
     }
+    $mergeLicenseRow = $adminLicenseCandidate->getDataRow($mergeLicense->getId(), 'ONLY license_ref');
+    $vars['suggest_url'] = empty($mergeLicenseRow) ? '' : $mergeLicenseRow['rf_url'];
+    $vars['suggest_notes'] = empty($mergeLicenseRow) ? '' : $mergeLicenseRow['rf_notes'];
 
     try {
       $vars['shortname'] = $vars['rf_shortname'];
@@ -796,7 +799,7 @@ class LicenseController extends RestController
     if (!$ok) {
       throw new HttpInternalServerErrorException("Please try again later.");
     }
-    $info = new Info(200, "Successfully merged candidate ($parentName) into ($licenseShortName).", InfoType::INFO);
+    $info = new Info(200, "Successfully merged candidate ($licenseShortName) into ($parentName).", InfoType::INFO);
     return $response->withJson($info->getArray(), $info->getCode());
   }
 

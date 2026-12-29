@@ -2123,6 +2123,14 @@ class LicenseControllerTest extends \PHPUnit\Framework\TestCase
       "rf_text" => "License by OJO.",
       "shortname" => "AGPL-1.0-or-later",
     ];
+    $parentRow = [
+      "rf_url" => "https://example.com/main",
+      "rf_notes" => "main notes",
+    ];
+    $expectedVars = $vars + [
+      "suggest_url" => "https://example.com/main",
+      "suggest_notes" => "main notes",
+    ];
     $body = $this->streamFactory->createStream(json_encode([
       "parentShortname" => $parentLicense->getShortName(),
     ]));
@@ -2132,8 +2140,10 @@ class LicenseControllerTest extends \PHPUnit\Framework\TestCase
       ->withArgs([$parentLicense->getShortName(), $this->groupId])->andReturn($parentLicense);
     $this->licenseCandidatePlugin->shouldReceive("getDataRow")
       ->withArgs([$license->getId()])->andReturn($vars);
+    $this->licenseCandidatePlugin->shouldReceive("getDataRow")
+      ->withArgs([$parentLicense->getId(), 'ONLY license_ref'])->andReturn($parentRow);
     $this->licenseCandidatePlugin->shouldReceive("mergeCandidate")
-      ->withArgs([$license->getId(), $parentLicense->getId(), $vars ])->andReturn(false);
+      ->withArgs([$license->getId(), $parentLicense->getId(), $expectedVars ])->andReturn(false);
     $request = $this->getRequestWithBody("POST", $body);
 
     $this->expectException(HttpInternalServerErrorException::class);
@@ -2160,6 +2170,14 @@ class LicenseControllerTest extends \PHPUnit\Framework\TestCase
       "rf_text" => "License by OJO.",
       "shortname" => "AGPL-1.0-or-later",
     ];
+    $parentRow = [
+      "rf_url" => "https://example.com/main",
+      "rf_notes" => "main notes",
+    ];
+    $expectedVars = $vars + [
+      "suggest_url" => "https://example.com/main",
+      "suggest_notes" => "main notes",
+    ];
     $body = $this->streamFactory->createStream(json_encode([
       "parentShortname" => $parentLicense->getShortName(),
     ]));
@@ -2169,11 +2187,13 @@ class LicenseControllerTest extends \PHPUnit\Framework\TestCase
       ->withArgs([$parentLicense->getShortName(), $this->groupId])->andReturn($parentLicense);
     $this->licenseCandidatePlugin->shouldReceive("getDataRow")
       ->withArgs([$license->getId()])->andReturn($vars);
+    $this->licenseCandidatePlugin->shouldReceive("getDataRow")
+      ->withArgs([$parentLicense->getId(), 'ONLY license_ref'])->andReturn($parentRow);
     $this->licenseCandidatePlugin->shouldReceive("mergeCandidate")
-      ->withArgs([$license->getId(), $parentLicense->getId(), $vars ])->andReturn(true);
+      ->withArgs([$license->getId(), $parentLicense->getId(), $expectedVars ])->andReturn(true);
     $request = $this->getRequestWithBody("PUT", $body);
 
-    $info = new Info(200, "Successfully merged candidate (". $parentLicense->getShortName() .") into (".$license->getShortName() .").", InfoType::INFO);
+    $info = new Info(200, "Successfully merged candidate (". $license->getShortName() .") into (".$parentLicense->getShortName() .").", InfoType::INFO);
     $expectedResponse = (new ResponseHelper())->withJson($info->getArray(), $info->getCode());
 
     $actualResponse = $this->licenseController->mergeLicense($request, new ResponseHelper(), ["shortname" => $license->getShortName()]);
