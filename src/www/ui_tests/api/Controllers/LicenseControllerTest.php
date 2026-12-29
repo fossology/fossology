@@ -807,6 +807,101 @@ class LicenseControllerTest extends \PHPUnit\Framework\TestCase
 
   /**
    * @test
+   * -# Test for LicenseController::updateLicense() when the text changes
+   * -# Check if rf_md5 is updated together with rf_text
+   */
+  public function testUpdateLicenseTextUpdatesMd5()
+  {
+    $license = $this->getDaoLicense("Exotic");
+    $body = $this->streamFactory->createStream(json_encode([
+      "text" => "New license text"
+    ]));
+    $request = $this->getRequestWithBody("PATCH", $body);
+    $assocData = [
+      "rf_text" => "New license text",
+      "rf_md5" => md5("New license text")
+    ];
+
+    $this->userDao->shouldReceive('isAdvisorOrAdmin')
+      ->withArgs([$this->userId, $this->groupId])->andReturn(true);
+    $this->licenseDao->shouldReceive('getLicenseByShortName')
+      ->withArgs([$license->getShortName(), $this->groupId])
+      ->andReturn($license);
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["license_candidate", "rf_pk", $license->getId()])
+      ->andReturn(true);
+    $this->dbManager->shouldReceive('updateTableRow')->once()
+      ->withArgs(["license_candidate", $assocData, "rf_pk", $license->getId(), M::any()]);
+
+    $actualResponse = $this->licenseController->updateLicense($request,
+      new ResponseHelper(), ["shortname" => $license->getShortName()]);
+    $this->assertEquals(200, $actualResponse->getStatusCode());
+  }
+
+  /**
+   * @test
+   * -# Test for LicenseController::updateLicense() with an agent placeholder text
+   * -# Check if rf_md5 stays null, like on the UI edit page
+   */
+  public function testUpdateLicensePlaceholderTextKeepsMd5Null()
+  {
+    $license = $this->getDaoLicense("Exotic");
+    $body = $this->streamFactory->createStream(json_encode([
+      "text" => "License by Nomos."
+    ]));
+    $request = $this->getRequestWithBody("PATCH", $body);
+    $assocData = [
+      "rf_text" => "License by Nomos.",
+      "rf_md5" => null
+    ];
+
+    $this->userDao->shouldReceive('isAdvisorOrAdmin')
+      ->withArgs([$this->userId, $this->groupId])->andReturn(true);
+    $this->licenseDao->shouldReceive('getLicenseByShortName')
+      ->withArgs([$license->getShortName(), $this->groupId])
+      ->andReturn($license);
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["license_candidate", "rf_pk", $license->getId()])
+      ->andReturn(true);
+    $this->dbManager->shouldReceive('updateTableRow')->once()
+      ->withArgs(["license_candidate", $assocData, "rf_pk", $license->getId(), M::any()]);
+
+    $actualResponse = $this->licenseController->updateLicense($request,
+      new ResponseHelper(), ["shortname" => $license->getShortName()]);
+    $this->assertEquals(200, $actualResponse->getStatusCode());
+  }
+
+  /**
+   * @test
+   * -# Test for LicenseController::updateLicense() with a text another license has
+   * -# Check if HttpConflictException is thrown
+   */
+  public function testUpdateLicenseTextConflict()
+  {
+    $license = $this->getDaoLicense("Exotic");
+    $body = $this->streamFactory->createStream(json_encode([
+      "text" => "Text of another license"
+    ]));
+    $request = $this->getRequestWithBody("PATCH", $body);
+
+    $this->userDao->shouldReceive('isAdvisorOrAdmin')
+      ->withArgs([$this->userId, $this->groupId])->andReturn(true);
+    $this->licenseDao->shouldReceive('getLicenseByShortName')
+      ->withArgs([$license->getShortName(), $this->groupId])
+      ->andReturn($license);
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["license_candidate", "rf_pk", $license->getId()])
+      ->andReturn(true);
+    $this->dbManager->shouldReceive('updateTableRow')
+      ->andThrow(new \Exception("duplicate key value"));
+
+    $this->expectException(HttpConflictException::class);
+    $this->licenseController->updateLicense($request,
+      new ResponseHelper(), ["shortname" => $license->getShortName()]);
+  }
+
+  /**
+   * @test
    * -# Test for LicenseController::updateLicense() to edit a license for version 1
    * -# User is not admin/advisor of the group
    * -# Check if response is 403
