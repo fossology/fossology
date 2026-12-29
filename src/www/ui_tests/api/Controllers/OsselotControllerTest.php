@@ -11,6 +11,8 @@
 
 namespace Fossology\UI\Api\Test\Controllers;
 
+use Fossology\Lib\Dao\JobDao;
+use Fossology\Lib\Dao\UploadDao;
 use Fossology\UI\Api\Controllers\OsselotController;
 use Fossology\UI\Api\Exceptions\HttpBadRequestException;
 use Fossology\UI\Api\Helper\DbHelper;
@@ -31,6 +33,9 @@ class OsselotControllerTest extends \PHPUnit\Framework\TestCase
   /** @var DbHelper $dbHelper */
   private $dbHelper;
 
+  /** @var RestHelper $restHelper */
+  private $restHelper;
+
   /** @var OsselotController $osselotController */
   private $osselotController;
 
@@ -38,10 +43,10 @@ class OsselotControllerTest extends \PHPUnit\Framework\TestCase
   {
     $container = M::mock('ContainerBuilder');
     $this->dbHelper = M::mock(DbHelper::class);
-    $restHelper = M::mock(RestHelper::class);
-    $restHelper->shouldReceive('getDbHelper')->andReturn($this->dbHelper);
+    $this->restHelper = M::mock(RestHelper::class);
+    $this->restHelper->shouldReceive('getDbHelper')->andReturn($this->dbHelper);
     $container->shouldReceive('get')->withArgs(array(
-      'helper.restHelper'))->andReturn($restHelper);
+      'helper.restHelper'))->andReturn($this->restHelper);
     $this->osselotController = new OsselotController($container);
   }
 
@@ -102,6 +107,41 @@ class OsselotControllerTest extends \PHPUnit\Framework\TestCase
     $this->dbHelper->shouldNotReceive('doesIdExist');
     $this->assertDisabled($this->osselotController->importOsselotReport(
       $request, new ResponseHelper(), ['id' => 2]));
+  }
+
+  public function testImportOsselotReportAlreadyPending()
+  {
+    $uploadId = 2;
+    $this->prepare('true');
+    $request = new Request("POST", new Uri("HTTP", "localhost"),
+      new Headers(['Content-Type' => 'application/json']), [], [],
+      (new StreamFactory())->createStream(json_encode([
+        'package' => 'zlib',
+        'version' => '1.2.13',
+        'options' => [
+          'addLicenseInfoFromInfoInFile' => true,
+          'addLicenseInfoFromConcluded' => true,
+          'addConcludedAsDecisions' => true,
+          'addCopyrights' => true
+        ]
+      ])));
+
+    $uploadDao = M::mock(UploadDao::class);
+    $uploadDao->shouldReceive('isAccessible')->andReturn(true);
+    $jobDao = M::mock(JobDao::class);
+    $jobDao->shouldReceive('hasPendingReportImport')->once()
+      ->with($uploadId)->andReturn(true);
+    $this->dbHelper->shouldReceive('doesIdExist')->andReturn(true);
+    $this->restHelper->shouldReceive('getGroupId')->andReturn(2);
+    $this->restHelper->shouldReceive('getUploadDao')->andReturn($uploadDao);
+    $this->restHelper->shouldReceive('getJobDao')->andReturn($jobDao);
+
+    $response = $this->osselotController->importOsselotReport($request,
+      new ResponseHelper(), ['id' => $uploadId]);
+    $response->getBody()->seek(0);
+    $this->assertEquals(409, $response->getStatusCode());
+    $this->assertEquals("An import job is already in progress for this upload",
+      json_decode($response->getBody()->getContents(), true)['message']);
   }
 
   public function testGetPackageVersionsEnabled()
