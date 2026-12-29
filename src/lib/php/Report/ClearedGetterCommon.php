@@ -292,8 +292,14 @@ abstract class ClearedGetterCommon
     } else { // Called from unknown entity
       $clearedString = $groupedStatements;
     }
-    $json = json_encode($clearedString);
-    return str_replace('\u001b', '', str_replace('\\f', '', $json));
+    if (is_array($clearedString)) {
+      array_walk_recursive($clearedString, function (&$value) {
+        if (is_string($value)) {
+          $value = str_replace(array("\f", "\x1b"), '', $value);
+        }
+      });
+    }
+    return json_encode($clearedString);
   }
 
   public function cJsonHist($uploadId, $groupId=null)
