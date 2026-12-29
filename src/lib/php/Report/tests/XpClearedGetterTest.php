@@ -247,7 +247,7 @@ class XpClearedGetterTest extends TestCase
     $this->assertSame(array('statements' => array()), $getter->getCleared(32, null, $groupId, true, 'ecc'));
   }
 
-  public function testCopyrightTableReturnsEmptyWhenOnlyResoHasRun()
+  public function testCopyrightTableReturnsEditedEntriesWhenOnlyResoHasRun()
   {
     $uploadId = 33;
     $tableName = 'uploadtree_a';
@@ -270,16 +270,38 @@ class XpClearedGetterTest extends TestCase
       ->andReturn(false);
     $this->copyrightDao->shouldNotReceive('getAllEntriesReport');
     $this->copyrightDao->shouldNotReceive('getScannerEntries');
-    $this->copyrightDao->shouldNotReceive('getEditedEntries');
+    $this->copyrightDao
+      ->shouldReceive('getEditedEntries')
+      ->with('copyright_decision', $tableName, $uploadId, DecisionTypes::IDENTIFIED)
+      ->once()
+      ->andReturn(array(
+        array(
+          'uploadtree_pk' => 61,
+          'description' => 'Manual',
+          'textfinding' => 'Copyright 2026 Manual Only',
+          'comments' => ''
+        )
+      ));
     $this->treeDao
       ->shouldReceive('getMinimalCoveringItem')
       ->with($uploadId, $tableName)
       ->once()
       ->andReturn(1);
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(61, $tableName, 1)
+      ->once()
+      ->andReturn('src/manual.c');
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(61)
+      ->once()
+      ->andReturn(array('sha1' => 'deadbeef'));
 
     $getter = new XpClearedGetter('copyright', 'statement');
-    $this->assertSame(array('statements' => array()),
-      $getter->getCleared($uploadId, null, 2, true, 'copyright'));
+    $cleared = $getter->getCleared($uploadId, null, 2, true, 'copyright');
+    $contents = array_column($cleared['statements'], 'content');
+    $this->assertContains('Copyright 2026 Manual Only', $contents);
   }
 
   public function testCopyrightTableIncludesScancodeAndEditedEntriesWhenOnlyScancodeHasRun()

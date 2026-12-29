@@ -267,7 +267,7 @@ class ReportUtilsTest extends TestCase
     $this->assertTrue($licensesInDocument[$noLicKey]->isListedLicense());
   }
 
-  public function testAddCopyrightResultsReturnsEarlyWithoutCopyrightAgent()
+  public function testAddCopyrightResultsAttachesEditedEntriesWithoutScannerAgents()
   {
     $uploadId = 8;
     $filesWithLicenses = array();
@@ -275,13 +275,28 @@ class ReportUtilsTest extends TestCase
     $this->agentDao
       ->shouldReceive('arsTableExists')
       ->andReturn(false);
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn('uploadtree_a');
     $this->copyrightDao->shouldNotReceive('getScannerEntries');
-    $this->copyrightDao->shouldNotReceive('getEditedEntries');
+    $this->copyrightDao
+      ->shouldReceive('getEditedEntries')
+      ->with('copyright_decision', 'uploadtree_a', $uploadId, null)
+      ->once()
+      ->andReturn(array(
+        array('uploadtree_pk' => 151, 'textfinding' => 'Manual User Copyright 2026')
+      ));
 
     $utils = new ReportUtils();
     $utils->addCopyrightResults($filesWithLicenses, $uploadId);
 
-    $this->assertSame(array(), $filesWithLicenses);
+    $this->assertArrayHasKey(151, $filesWithLicenses);
+    $this->assertSame(
+      array('Manual User Copyright 2026'),
+      $filesWithLicenses[151]->getCopyrights()
+    );
   }
 
   public function testAddCopyrightResultsAttachesScannerAndEditedEntries()

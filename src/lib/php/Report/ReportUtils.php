@@ -176,9 +176,6 @@ class ReportUtils
     $selectedScanners = $scanJobProxy->getLatestSuccessfulAgentIds();
     $hasCopyright = array_key_exists('copyright', $selectedScanners);
     $hasScancode = array_key_exists('scancode', $selectedScanners);
-    if (!$hasCopyright && !$hasScancode) {
-      return;
-    }
 
     $uploadtreeTable = $this->uploadDao->getUploadtreeTableName($uploadId);
     $allScannerEntries = array();

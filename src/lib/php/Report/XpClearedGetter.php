@@ -50,7 +50,7 @@ class XpClearedGetter extends ClearedGetterCommon
     $selectedScanners = $scanJobProxy->getLatestSuccessfulAgentIds();
     $hasPrimary = array_key_exists($agentName, $selectedScanners);
     $hasScancode = ($agentName == "copyright") && array_key_exists('scancode', $selectedScanners);
-    if (!$hasPrimary && !$hasScancode) {
+    if ($agentName != "copyright" && !$hasPrimary) {
       return array();
     }
 
@@ -84,15 +84,16 @@ class XpClearedGetter extends ClearedGetterCommon
         $scancodeExtraWhere
       );
       $result = array_merge($result, $scancodeEntries);
-      if (!$hasPrimary) {
-        $editedEntries = $this->copyrightDao->getEditedEntries(
-          'copyright_decision',
-          $uploadTreeTableName,
-          $uploadId,
-          DecisionTypes::IDENTIFIED
-        );
-        $result = array_merge($result, $editedEntries);
-      }
+    }
+
+    if ($agentName == "copyright" && !$hasPrimary) {
+      $editedEntries = $this->copyrightDao->getEditedEntries(
+        'copyright_decision',
+        $uploadTreeTableName,
+        $uploadId,
+        DecisionTypes::IDENTIFIED
+      );
+      $result = array_merge($result, $editedEntries);
     }
 
     return $result;
