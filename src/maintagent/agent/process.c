@@ -838,7 +838,7 @@ FUNCTION void removeOldLogFiles(const char* olderThan)
   char cmd[myBUFSIZ];        ///< Command to run
   unsigned int numfiles = 0; ///< Number of files removed
   long StartTime, EndTime;
-  char ch;
+  int ch;
   FILE* tempFile;
   int retval; ///< Return value of find
 
