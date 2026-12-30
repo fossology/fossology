@@ -70,6 +70,7 @@ class RepeatedStatementsClearedGetter extends ClearedGetterCommon
     $this->statement = $statement ?: array(
       "content" => "MIT",
       "text" => "MIT license",
+      "comments" => "",
       "uploadtree_pk" => 5
     );
     parent::__construct();
@@ -584,6 +585,7 @@ class ClearedGetterCommonTest extends \PHPUnit\Framework\TestCase
     $getter = new RepeatedStatementsClearedGetter(1, array(
       "content" => 'C:\foo \f \frac{1}{2} "quoted" a/b',
       "text" => "clean\fme\x1bnow",
+      "comments" => "",
       "uploadtree_pk" => 5
     ));
     $json = $getter->cJson($uploadId);
