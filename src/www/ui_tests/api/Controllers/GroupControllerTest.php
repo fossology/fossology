@@ -1139,4 +1139,84 @@ class GroupControllerTest extends \PHPUnit\Framework\TestCase
     $this->groupController->changeUserPermission($request,
       new ResponseHelper(), ['pathParam' => $groupId, 'userPathParam' => $userId]);
   }
+
+  private function getPermRequest($bodyArray)
+  {
+    $body = $this->streamFactory->createStream(json_encode($bodyArray));
+    $requestHeaders = new Headers();
+    $requestHeaders->setHeader('Content-Type', 'application/json');
+    $request = new Request("PUT", new Uri("HTTP", "localhost"),
+    $requestHeaders, [], [], $body);
+    return $request->withAttribute(ApiVersion::ATTRIBUTE_NAME, ApiVersion::V1);
+  }
+
+  /**
+   * @test
+   * -# Test GroupController::addMember() with missing perm
+   * -# Check if HttpBadRequestException is thrown instead of perm becoming 0
+   */
+  public function testAddMemberMissingPermV1()
+  {
+    $this->expectException(HttpBadRequestException::class);
+    $this->groupController->addMember($this->getPermRequest([]),
+      new ResponseHelper(), ['pathParam' => 1, 'userPathParam' => 1]);
+  }
+
+  /**
+   * @test
+   * -# Test GroupController::addMember() with non-integer perm
+   * -# Check if HttpBadRequestException is thrown instead of perm becoming 0
+   */
+  public function testAddMemberInvalidPermV1()
+  {
+    $this->expectException(HttpBadRequestException::class);
+    $this->groupController->addMember($this->getPermRequest(["perm" => "abc"]),
+      new ResponseHelper(), ['pathParam' => 1, 'userPathParam' => 1]);
+  }
+
+  /**
+   * @test
+   * -# Test GroupController::changeUserPermission() with missing perm
+   * -# Check if HttpBadRequestException is thrown instead of perm becoming 0
+   */
+  public function testChangeUserPermissionMissingPermV1()
+  {
+    $this->expectException(HttpBadRequestException::class);
+    $this->groupController->changeUserPermission($this->getPermRequest([]),
+      new ResponseHelper(), ['pathParam' => 1, 'userPathParam' => 1]);
+  }
+
+  /**
+   * @test
+   * -# Test GroupController::changeUserPermission() with non-integer perm
+   * -# Check if HttpBadRequestException is thrown instead of perm becoming 0
+   */
+  public function testChangeUserPermissionInvalidPermV1()
+  {
+    $this->expectException(HttpBadRequestException::class);
+    $this->groupController->changeUserPermission(
+      $this->getPermRequest(["perm" => "abc"]),
+      new ResponseHelper(), ['pathParam' => 1, 'userPathParam' => 1]);
+  }
+
+  /**
+     * @test
+     * -# Test GroupController::changeUserPermission() with perm 0
+     * -# Check if 0 is saved and not treated as missing
+     */
+  public function testChangeUserPermissionZeroPermV1()
+  {
+    $_SESSION[Auth::USER_LEVEL] = Auth::PERM_ADMIN;
+    $this->dbHelper->shouldReceive('doesIdExist')->andReturn(true);
+    $this->dbManager->shouldReceive('getSingleRow')
+      ->andReturn(['group_user_member_pk' => 1]);
+    $this->restHelper->shouldReceive('getUserId')->andReturn(1);
+    $this->userDao->shouldReceive('isAdvisorOrAdmin')->andReturn(true);
+    $this->adminPlugin->shouldReceive('updateGUMPermission')
+      ->withArgs([1, 0, $this->dbManager])->once();
+    $response = $this->groupController->changeUserPermission(
+      $this->getPermRequest(["perm" => 0]),
+      new ResponseHelper(), ['pathParam' => 1, 'userPathParam' => 1]);
+    $this->assertEquals(202, $response->getStatusCode());
+  }
 }
