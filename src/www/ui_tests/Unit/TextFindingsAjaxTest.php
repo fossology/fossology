@@ -19,7 +19,7 @@ require_once(dirname(dirname(dirname(__DIR__))) . '/copyright/ui/HistogramBase.p
 
 /**
  * @class TextFindingsAjaxTest
- * @brief Test the search of the User Findings tab in the Copyright Browser
+ * @brief Test the User Findings tab in the Copyright Browser
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
  */
@@ -48,6 +48,7 @@ class TextFindingsAjaxTest extends \PHPUnit\Framework\TestCase
 
     $uploadDao = M::mock(UploadDao::class);
     $uploadDao->shouldReceive('getLeftAndRight')->andReturn([1, 10]);
+    $uploadDao->shouldReceive('isEditable')->andReturn(true);
     $container = M::mock('Container');
     $container->shouldReceive('get')->andReturnUsing(
       function ($name) use ($dbManager, $uploadDao) {
@@ -92,5 +93,26 @@ class TextFindingsAjaxTest extends \PHPUnit\Framework\TestCase
   public function testInverseSearchReturnsOtherFindings()
   {
     $this->assertEquals(['Copyright Bar Ltd'], $this->search('foo', 'true'));
+  }
+
+  public function testQueryCountDoesNotGrowWithPageSize()
+  {
+    $GLOBALS['SysConf'] = [];
+    $_SERVER['REQUEST_URI'] = '/repo/';
+    $dbManager = $this->testDb->getDbManager();
+    $queryCount = fn() => array_sum(
+      Reflectory::getObjectsProperty($dbManager, 'queryCount'));
+    $counts = [];
+
+    foreach ([1, 2] as $size) {
+      $_GET = ['item' => '2', 'sEcho' => '1', 'iDisplayStart' => '0',
+        'iDisplayLength' => (string) $size];
+      $before = $queryCount();
+      $response = $this->textFindings->doGetData('copyFindings', 1);
+      $counts[$size] = $queryCount() - $before;
+      $data = json_decode($response->getContent(), true);
+      $this->assertCount($size, $data['aaData']);
+    }
+    $this->assertSame($counts[1], $counts[2]);
   }
 }
