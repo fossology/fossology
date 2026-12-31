@@ -1,0 +1,3 @@
+# REUSE-IgnoreStart
+SPDX-License-Identifier: MIT AND BSD-3-Clause
+# REUSE-IgnoreEnd

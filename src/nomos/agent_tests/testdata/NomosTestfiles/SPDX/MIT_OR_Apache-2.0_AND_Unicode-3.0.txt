@@ -1,0 +1,3 @@
+# REUSE-IgnoreStart
+SPDX-License-Identifier: (MIT OR Apache-2.0) AND Unicode-3.0
+# REUSE-IgnoreEnd
