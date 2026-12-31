@@ -11980,11 +11980,15 @@ k
 
 %ENTRY% _SPDX_GPL_20_or_later
 %KEY% "licen[cs]e"
-%STR% "licen[cs]e(id|[- ]identifier)?[[:blank:]:\[\(]+(GPL[- ]2\.?0-or-later|=SPDXOP=GPL[- ]2\.?0-or-later)"
+%STR% "licen[cs]e(id|[- ]identifier)?[[:blank:]:\[\(]+(GPL[- ]2\.?0(\+|-or-later)|=SPDXOP=GPL[- ]2\.?0(\+|-or-later))"
 
 %ENTRY% _SPDX_GPL_30
 %KEY% "licen[cs]e"
-%STR% "licen[cs]e(id|[- ]identifier)?[[:blank:]:\[\(]+GPL[- ]3\.?0)"
+%STR% "licen[cs]e(id|[- ]identifier)?[[:blank:]:\[\(]+(GPL[- ]3\.?0|=SPDXOP=GPL[- ]3\.?0)"
+
+%ENTRY% _SPDX_GPL_30_or_later
+%KEY% "licen[cs]e"
+%STR% "licen[cs]e(id|[- ]identifier)?[[:blank:]:\[\(]+(GPL[- ]3\.?0(\+|-or-later)|=SPDXOP=GPL[- ]3\.?0(\+|-or-later))"
 
 %ENTRY% _SPDX_GPL_30plus
 %KEY% "licen[cs]e"
@@ -11994,13 +11998,25 @@ k
 %KEY% "licen[cs]e"
 %STR% "=SPDXID=(LGPL[- ]2\.?0|=SPDXOP=LGPL[- ]2\.?0)"
 
+%ENTRY% _SPDX_LGPL_20_or_later
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(LGPL[- ]2\.?0(\+|-or-later)|=SPDXOP=LGPL[- ]2\.?0(\+|-or-later))"
+
 %ENTRY% _SPDX_LGPL_21
 %KEY% "licen[cs]e"
 %STR% "=SPDXID=(LGPL[- ]2\.?1|=SPDXOP=LGPL[- ]2\.?1)"
 
+%ENTRY% _SPDX_LGPL_21_or_later
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(LGPL[- ]2\.?1(\+|-or-later)|=SPDXOP=LGPL[- ]2\.?1(\+|-or-later))"
+
 %ENTRY% _SPDX_LGPL_30
 %KEY% "licen[cs]e"
 %STR% "=SPDXID=(LGPL[- ]3\.?0|=SPDXOP=LGPL[- ]3\.?0)"
+
+%ENTRY% _SPDX_LGPL_30_or_later
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(LGPL[- ]3\.?0(\+|-or-later)|=SPDXOP=LGPL[- ]3\.?0(\+|-or-later))"
 
 %ENTRY% _SPDX_LGPL_30plus
 %KEY% "licen[cs]e"
@@ -13299,6 +13315,10 @@ k
 %ENTRY% _PHR_SPDX_DECLARATION
 %KEY% "licen[cs]e"
 %STR% "=SPDXID="
+#
+%ENTRY% _PHR_SPDX_LICENSE_ID
+%KEY% "licen[cs]e"
+%STR% "spdx-license-identifier"
 #
 %ENTRY% _SPDX_389_exception
 %KEY% "licen[cs]e"
