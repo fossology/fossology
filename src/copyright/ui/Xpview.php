@@ -128,9 +128,9 @@ class Xpview extends DefaultPlugin
     if (!empty($lastItem) && $changed =="true") {
       $lastUploadEntry = $this->uploadDao->getUploadEntry($lastItem, $uploadTreeTableName);
       $clearingType = GetParm('clearingTypes', PARM_INTEGER);
-      $description = trim(GetParm('description', PARM_STRING));
-      $textFinding = trim(GetParm('textFinding', PARM_STRING));
-      $comment = trim(GetParm('comment', PARM_STRING));
+      $description = trim(GetParm('description', PARM_RAW));
+      $textFinding = trim(GetParm('textFinding', PARM_RAW));
+      $comment = trim(GetParm('comment', PARM_RAW));
       $decision_pk = GetParm('decision_pk', PARM_INTEGER);
       if (empty($clearingType) || empty($textFinding)) {
         if (empty($clearingType)) {
