@@ -6,6 +6,7 @@
 */
 
 #include "doctorBuffer_utils.h"
+#include <ctype.h>
 #define INVISIBLE       (int) '\377'
 
 #include "nomos.h"
@@ -268,6 +269,14 @@ void removeBackslashesAndGTroffIndicators(char* buf)
       {
         x++;
       }
+      /* troff's zero-width \& must not split a word or a version number */
+      else if (*x == '&')
+      {
+        *cp = INVISIBLE;
+        *x = INVISIBLE;
+        cp = x;
+        continue;
+      }
       memset(cp, /*INVISIBLE*/' ', (size_t) (x - cp));
     }
   }
@@ -328,7 +337,9 @@ void convertWhitespaceToSpaceAndRemoveSpecialChars(char* buf, int isCR )
       break;
       /* allow + only within the regex " [Mm]\+ " */
     case '+':
-      if (*(cp + 1) == 0 || *(cp + 1) == ' ' || *(cp + 1) == '\t' || *(cp + 1) == '\n' || *(cp + 1) == '\r')
+      /* kept before the punctuation this pass removes as well: "GPLv3+." */
+      if (*(cp + 1) == 0 || *(cp + 1) == ' ' || *(cp + 1) == '\t' || *(cp + 1) == '\n' || *(cp + 1) == '\r'
+          || (!isCR && strchr(".,:;)", *(cp + 1)) != NULL))
         break;
       else if (cp > buf + 1 && (*(cp - 1) == 'M' || *(cp - 1) == 'm') && *(cp - 2) == ' ' && *(cp + 1) == ' ')
       {
@@ -572,6 +583,60 @@ void convertSpaceToInvisible(char* buf)
  * \param[in]     isPS  Buffer contains post script data
  * \param[in]     isCR
  */
+/**
+ * \brief Blank the licence list of the MySQL-style FOSS exceptions
+ *
+ * These exceptions list the licences they are compatible with under a
+ * "License Name ... Copyright Date" header. The rows are not licences of the
+ * file, so blank them up to the first empty or prose line. The header stays,
+ * and line ends and offsets do not move.
+ * \param[in,out] buf NUL-terminated text
+ */
+void blankLicenceTables(char *buf)
+{
+  char *line = buf;
+  while (*line) {
+    char *end = strchr(line, '\n');
+    size_t len = end ? (size_t) (end - line) : strlen(line);
+    char save = line[len];
+    line[len] = '\0';
+    int header = strcasestr(line, "license name") && strcasestr(line, "copyright date");
+    line[len] = save;
+    if (!header) {
+      line = end ? end + 1 : line + len;
+      continue;
+    }
+    char *row = end ? end + 1 : line + len;
+    int rows = 0;
+    while (*row) {
+      char *rowEnd = strchr(row, '\n');
+      size_t rowLen = rowEnd ? (size_t) (rowEnd - row) : strlen(row);
+      int words = 0;
+      int sentence = 0;
+      for (size_t i = 0; i < rowLen; i++) {
+        if (!isspace((unsigned char) row[i]) && (i == 0 || isspace((unsigned char) row[i - 1]))) {
+          words++;
+        }
+        if (row[i] == '.' && i + 1 < rowLen && row[i + 1] == ' ') {
+          sentence = 1;
+        }
+      }
+      /* Rows are short names; a sentence or a long line is the text after the list */
+      if ((words == 0 && rows) || sentence || words >= 14) {
+        break;
+      }
+      for (size_t i = 0; i < rowLen; i++) {
+        if (row[i] != '\r') {
+          row[i] = ' ';
+        }
+      }
+      rows++;
+      row = rowEnd ? rowEnd + 1 : row + rowLen;
+    }
+    line = row;
+  }
+}
+
 void doctorBuffer(char *buf, int isML, int isPS, int isCR)
 {
 

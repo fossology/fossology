@@ -12,6 +12,8 @@ use Mockery as M;
 
 class LicenseViewProxyTest extends \PHPUnit\Framework\TestCase
 {
+  public $almostAllColumns;
+
   private $dbManagerMock;
 
   protected function setUp() : void
@@ -34,7 +36,6 @@ class LicenseViewProxyTest extends \PHPUnit\Framework\TestCase
 
     $reflection = new \ReflectionClass(get_class($licenseViewProxy));
     $method = $reflection->getMethod('queryOnlyLicenseRef');
-    $method->setAccessible(true);
 
     $options1 = array('columns'=>array('rf_pk','rf_shortname'));
     $query1 = $method->invoke($licenseViewProxy,$options1);
@@ -52,7 +53,6 @@ class LicenseViewProxyTest extends \PHPUnit\Framework\TestCase
 
     $reflection = new \ReflectionClass(get_class($licenseViewProxy));
     $method = $reflection->getMethod('queryLicenseCandidate');
-    $method->setAccessible(true);
 
     $options1 = array('columns'=>array('rf_pk','rf_shortname'));
     $query1 = $method->invoke($licenseViewProxy,$options1);
@@ -65,7 +65,7 @@ class LicenseViewProxyTest extends \PHPUnit\Framework\TestCase
     $prefix = '#';
     $options3 = array(LicenseViewProxy::CANDIDATE_PREFIX=>$prefix,'columns'=>array('rf_shortname'));
     $query3 = $method->invoke($licenseViewProxy,$options3);
-    assertThat($query3, is("SELECT '". pg_escape_string($prefix). "'||rf_shortname AS rf_shortname FROM license_candidate WHERE group_fk=$groupId"));
+    assertThat($query3, is("SELECT '". str_replace("'", "''", $prefix). "'||rf_shortname AS rf_shortname FROM license_candidate WHERE group_fk=$groupId"));
   }
 
   public function testConstruct()

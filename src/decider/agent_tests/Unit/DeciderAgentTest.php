@@ -37,6 +37,9 @@ require_once(__DIR__ . '/../../agent/DeciderAgent.php');
  */
 class DeciderAgentTest extends \PHPUnit\Framework\TestCase
 {
+  public $agentDao;
+  public $assertCountBefore;
+
   /** @var DbManager */
   private $dbManager;
   /** @var ClearingDao */
@@ -118,7 +121,6 @@ class DeciderAgentTest extends \PHPUnit\Framework\TestCase
 
     $reflection = new \ReflectionClass($deciderAgent);
     $method = $reflection->getMethod('areNomosMatchesInsideAMonkMatch');
-    $method->setAccessible(true);
 
     $licenseMatches = array();
     assertThat( $method->invoke($deciderAgent,$licenseMatches), equalTo(false) );
@@ -136,7 +138,6 @@ class DeciderAgentTest extends \PHPUnit\Framework\TestCase
 
     $reflection = new \ReflectionClass($deciderAgent);
     $method = $reflection->getMethod('areNomosMatchesInsideAMonkMatch');
-    $method->setAccessible(true);
 
     $this->highlightDao->shouldReceive('getHighlightRegion')->andReturn(array($start=2, $end=5));
     $licenseMatches = array('nomos'=>
@@ -157,7 +158,6 @@ class DeciderAgentTest extends \PHPUnit\Framework\TestCase
 
     $reflection = new \ReflectionClass($deciderAgent);
     $method = $reflection->getMethod('areNomosMatchesInsideAMonkMatch');
-    $method->setAccessible(true);
 
     $this->highlightDao->shouldReceive('getHighlightRegion')->andReturn(array($start=2, $end=5));
     $licenseMatches = array('monk'=>
@@ -180,7 +180,6 @@ class DeciderAgentTest extends \PHPUnit\Framework\TestCase
 
     $reflection = new \ReflectionClass($deciderAgent);
     $method = $reflection->getMethod('areNomosMatchesInsideAMonkMatch');
-    $method->setAccessible(true);
     $monkId = 1;
     $nomosId = 2;
     $this->highlightDao->shouldReceive('getHighlightRegion')->with($monkId)->andReturn(array($start=2, $end=5));
@@ -203,7 +202,6 @@ class DeciderAgentTest extends \PHPUnit\Framework\TestCase
 
     $reflection = new \ReflectionClass($deciderAgent);
     $method = $reflection->getMethod('areNomosMatchesInsideAMonkMatch');
-    $method->setAccessible(true);
     $monkId = 1;
     $nomosId = 2;
     $this->highlightDao->shouldReceive('getHighlightRegion')->with($monkId)->andReturn(array($start=2, $end=5));
@@ -444,7 +442,6 @@ class DeciderAgentTest extends \PHPUnit\Framework\TestCase
         ->withArgs([$otherLicId])->andReturn("Permissive");
 
     $reflector = new \ReflectionProperty(DeciderAgent::class, "licenseType");
-    $reflector->setAccessible(true);
     $reflector->setValue($deciderAgent, "Permissive");
 
     $agree = Reflectory::invokeObjectsMethodnameWith($deciderAgent,
@@ -489,7 +486,6 @@ class DeciderAgentTest extends \PHPUnit\Framework\TestCase
         ->withArgs([$otherLicId])->andReturn("Copyleft");
 
     $reflector = new \ReflectionProperty(DeciderAgent::class, "licenseType");
-    $reflector->setAccessible(true);
     $reflector->setValue($deciderAgent, "Permissive");
 
     $agree = Reflectory::invokeObjectsMethodnameWith($deciderAgent,

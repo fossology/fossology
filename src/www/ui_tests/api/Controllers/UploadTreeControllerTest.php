@@ -73,6 +73,10 @@ namespace Fossology\UI\Api\Test\Controllers {
    */
   class UploadTreeControllerTest extends \PHPUnit\Framework\TestCase
   {
+    public $assertCountBefore;
+    public $clearingDao;
+    public $userId;
+
     /**
      * @var DbHelper $dbHelper
      * DbHelper mock
@@ -306,7 +310,7 @@ namespace Fossology\UI\Api\Test\Controllers {
       $this->assertEquals($expectedResponse->getBody()->getContents(), $actualResponse->getBody()->getContents());
     }
 
-    public function itemTableProvider(): array
+    public static function itemTableProvider(): array
     {
       $cases = [];
       foreach ([ApiVersion::V1, ApiVersion::V2] as $version) {
@@ -370,7 +374,7 @@ namespace Fossology\UI\Api\Test\Controllers {
         ['id' => $uploadId, 'itemId' => $itemId]);
     }
 
-    public function invalidItemProvider(): array
+    public static function invalidItemProvider(): array
     {
       $cases = [];
       foreach ([ApiVersion::V1, ApiVersion::V2] as $version) {

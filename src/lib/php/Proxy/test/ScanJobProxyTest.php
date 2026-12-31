@@ -13,6 +13,8 @@ use Mockery as M;
 
 class ScanJobProxyTest extends \PHPUnit\Framework\TestCase
 {
+  public $assertCountBefore;
+
   private $agentDaoMock;
   private $uploadId = 23;
   private $agentId = 601;
@@ -37,7 +39,6 @@ class ScanJobProxyTest extends \PHPUnit\Framework\TestCase
   {
     $reflection = new \ReflectionClass(get_class($this->scanJobProxy));
     $method = $reflection->getMethod('scanAgentStatus');
-    $method->setAccessible(true);
 
     return $method;
   }
@@ -159,7 +160,6 @@ class ScanJobProxyTest extends \PHPUnit\Framework\TestCase
   {
     $reflection = new \ReflectionObject($this->scanJobProxy);
     $prop = $reflection->getProperty('successfulScanners');
-    $prop->setAccessible(true);
     $prop->setValue($this->scanJobProxy, $successfulAgents);
   }
 

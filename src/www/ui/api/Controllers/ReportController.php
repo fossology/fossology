@@ -15,6 +15,7 @@ namespace Fossology\UI\Api\Controllers;
 use Fossology\CliXml\UI\CliXmlGeneratorUi;
 use Fossology\DecisionExporter\UI\FoDecisionExporter;
 use Fossology\DecisionImporter\UI\AgentDecisionImporterPlugin;
+use Fossology\Lib\Util\FileOperation;
 use Fossology\ReadmeOSS\UI\ReadMeOssPlugin;
 use Fossology\Spdx\UI\SpdxTwoGeneratorUi;
 use Fossology\Spdx\UI\SpdxThreeGeneratorUi;
@@ -29,6 +30,7 @@ use Fossology\UI\Api\Models\Info;
 use Fossology\UI\Api\Models\InfoType;
 use Fossology\UI\Api\Models\ApiVersion;
 use Fossology\UnifiedReport\UI\FoUnifiedReportGenerator;
+use Fossology\MarkdownReport\UI\FoMarkdownReportGenerator;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Psr7\Factory\StreamFactory;
 use Slim\Psr7\Request as SlimRequest;
@@ -54,6 +56,7 @@ class ReportController extends RestController
     'spdx2csv',
     'readmeoss',
     'unifiedreport',
+    'markdownreport',
     'clixml',
     'decisionexporter',
     'cyclonedx',
@@ -127,6 +130,12 @@ class ReportController extends RestController
         /** @var FoUnifiedReportGenerator $unifiedGenerator */
         $unifiedGenerator = $this->restHelper->getPlugin('agent_founifiedreport');
         list ($jobId, $jobQueueId, $error) = $unifiedGenerator->scheduleAgent(
+          $this->restHelper->getGroupId(), $upload);
+        break;
+      case 'markdownreport':
+        /** @var FoMarkdownReportGenerator $markdownGenerator */
+        $markdownGenerator = $this->restHelper->getPlugin('agent_fomarkdownreport');
+        list ($jobId, $jobQueueId, $error) = $markdownGenerator->scheduleAgent(
           $this->restHelper->getGroupId(), $upload);
         break;
       case 'clixml':
@@ -410,9 +419,7 @@ class ReportController extends RestController
     // moving the uploaded file to the ReportImport Directory
     global $SysConf;
     $fileBase = $SysConf['FOSSOLOGY']['path'] . "/ReportImport/";
-    if (!is_dir($fileBase)) {
-      mkdir($fileBase, 0755, true);
-    }
+    FileOperation::createRepositoryDir($fileBase);
     $targetFile = time() . '_' . rand() . '_' . $slimFile->getClientFilename();
     $slimFile->moveTo($fileBase . $targetFile);
 

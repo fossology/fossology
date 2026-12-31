@@ -62,9 +62,9 @@ if($rtn != 0){
   exit(1);
 }
 
-$date=`date`;
+$date=shell_exec('date');
 echo "Starting at: $date";
-$whereami = `pwd`;
+$whereami = shell_exec('pwd');
 
 foreach($list as $pkg)
 {
@@ -96,7 +96,7 @@ foreach($list as $pkg)
       print "$pkg is a dead.package, skipping\n";
       continue;
     }
-    $alist = `ls`;
+    $alist = shell_exec('ls');
     if (!(preg_match('/.*\.spec/i', $alist)))
     {
     	echo "$pkg has no spec file, skipping\n";
@@ -157,5 +157,5 @@ foreach($list as $pkg)
   chdir('..') or die("Can't chdir to ..: $php_errormsg\n");
 }  // foreach($list as ...
 
-$date=`date`;
+$date=shell_exec('date');
 print "Ending at: $date";

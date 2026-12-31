@@ -112,7 +112,7 @@ class LicenseCsvImport
     $msg = '';
     try {
       if ($fileExtension == 'csv') {
-        while (($row = fgetcsv($handle,0,$this->delimiter,$this->enclosure)) !== false) {
+        while (($row = fgetcsv($handle,0,$this->delimiter,$this->enclosure,'\\')) !== false) {
           $log = $this->handleCsv($row);
           if (!empty($log)) {
             $msg .= "$log\n";
@@ -661,7 +661,7 @@ class LicenseCsvImport
       "rf_source"        => $row['source'],
       "rf_risk"          => $row['risk'],
       "rf_external_id"   => $row['external_id'],
-      "rf_active"        => $this->dbManager->booleanToDb($row['active'] ?: true),
+      "rf_active"        => $this->dbManager->booleanToDb($row['active'] ?? true),
     );
 
     $as = "";
