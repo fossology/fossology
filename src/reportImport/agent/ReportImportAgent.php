@@ -134,7 +134,7 @@ class ReportImportAgent extends Agent
     return $this->uploadDao->getItemTreeBounds($uploadtree_pk, $uploadtreeTablename);
   }
 
-  static private function getEntries($fileId, $fileName, &$pfilePerFileName, &$hashMap=NULL, &$pfilesPerHash=NULL, $hashAlgo="sha1")
+  static private function getEntries($fileId, $fileName, &$pfilePerFileName, &$hashMap=NULL, &$pfilesPerHash=NULL)
   {
     $pfilesByFilename = self::getEntriesForFilename($fileName, $pfilePerFileName);
 
@@ -292,7 +292,7 @@ class ReportImportAgent extends Agent
 
       $pfiles = self::getEntries($fileId,
         $fileName, $pfilePerFileName,
-        $hashMap, $pfilesPerHash, 'sha1');
+        $hashMap, $pfilesPerHash);
 
       if ($pfiles === null || sizeof($pfiles) === 0) {
         print "WARN: no match for fileId=[".$fileId."] with filename=[".$fileName."]\n";
