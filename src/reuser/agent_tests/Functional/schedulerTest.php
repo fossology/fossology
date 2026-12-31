@@ -383,6 +383,157 @@ class SchedulerTest extends \PHPUnit\Framework\TestCase
   }
 
   /**
+   * @brief Reuse a decision that has no clearing events
+   * @test
+   * -# Mark a file irrelevant without any license event
+   * -# Run reuser on the new upload
+   * -# Check the decision is copied with its type and scope
+   */
+  public function testReuserRealScanWithAnEventlessClearing()
+  {
+    $this->setUpTables();
+    $this->setUpRepo();
+
+    $this->uploadDao->addReusedUpload($uploadId=3, $reusedUpload=2, $this->groupId, $this->groupId);
+    $this->clearingDao->createDecisionFromEvents(23, $this->userId, $this->groupId,
+      DecisionTypes::IRRELEVANT, DecisionScopes::ITEM, array());
+
+    list($success, $output, $retCode) = $this->runnerCli->run($uploadId, $this->userId, $this->groupId);
+
+    $this->assertTrue($success, 'cannot run runner');
+    $this->assertEquals($retCode, 0, 'reuser failed: '.$output);
+    assertThat($this->getHeartCount($output), equalTo(1));
+
+    $newUploadClearings = $this->getFilteredClearings($uploadId, $this->groupId);
+    assertThat($newUploadClearings, is(arrayWithSize(1)));
+    /** @var ClearingDecision */
+    $newClearing = $newUploadClearings[0];
+    assertThat($newClearing->getType(), equalTo(DecisionTypes::IRRELEVANT));
+    assertThat($newClearing->getScope(), equalTo(DecisionScopes::ITEM));
+    assertThat($newClearing->getClearingLicenses(), is(emptyArray()));
+    assertThat($newClearing->getUploadTreeId(), equalTo(43));
+
+    $this->rmRepo();
+  }
+
+  /**
+   * @brief Reusing an irrelevant decision deactivates the copyrights
+   * @test
+   * -# Give the file a copyright finding in the new upload
+   * -# Mark the file irrelevant in the reused upload
+   * -# Run reuser and check the finding is deactivated with scope 2
+   */
+  public function testReuserIrrelevantDecisionDeactivatesCopyrights()
+  {
+    $this->setUpTables();
+    $this->setUpRepo();
+    $this->testDb->createPlainTables(array('copyright', 'copyright_event'), false);
+    $this->testDb->createSequences(array('copyright_event_pk_seq'), false);
+    $this->testDb->alterTables(array('copyright_event'), false);
+    $this->testDb->createInheritedArsTables(array('copyright'));
+
+    $copyrightAgentId = 8;
+    $this->dbManager->insertTableRow('copyright', array('copyright_pk' => 1,
+      'agent_fk' => $copyrightAgentId, 'pfile_fk' => 4, 'content' => 'Copyright (c) RT',
+      'hash' => md5('Copyright (c) RT'), 'type' => 'statement'));
+    $this->dbManager->insertTableRow('copyright_ars', array('ars_pk' => 1,
+      'agent_fk' => $copyrightAgentId, 'upload_fk' => 3, 'ars_success' => 'true'));
+
+    $this->uploadDao->addReusedUpload($uploadId=3, $reusedUpload=2, $this->groupId, $this->groupId);
+    $this->clearingDao->createDecisionFromEvents(23, $this->userId, $this->groupId,
+      DecisionTypes::IRRELEVANT, DecisionScopes::ITEM, array());
+
+    list($success, $output, $retCode) = $this->runnerCli->run($uploadId, $this->userId, $this->groupId);
+
+    $this->assertTrue($success, 'cannot run runner');
+    $this->assertEquals($retCode, 0, 'reuser failed: '.$output);
+
+    $events = $this->dbManager->getRows("SELECT is_enabled, scope FROM copyright_event
+      WHERE upload_fk = 3 AND uploadtree_fk = 43 AND copyright_fk = 1");
+    assertThat($events, is(arrayWithSize(1)));
+    assertThat($this->dbManager->booleanFromDb($events[0]['is_enabled']), equalTo(false));
+    assertThat(intval($events[0]['scope']), equalTo(2));
+
+    $this->rmRepo();
+  }
+
+  /**
+   * @brief Reusing an irrelevant decision on an irrelevant file keeps its
+   * copyrights deactivated
+   * @test
+   * -# Change one line of the file in the new upload, so enhanced reuse
+   *    applies, and give it a copyright finding
+   * -# Mark that file irrelevant with its copyright deactivated
+   * -# Mark the file irrelevant in the reused upload
+   * -# Run enhanced reuse and check the finding stays deactivated
+   */
+  public function testReuserIrrelevantOnIrrelevantKeepsCopyrightsDeactivated()
+  {
+    $this->setUpTables();
+    $this->setUpRepo();
+    $this->testDb->createPlainTables(array('copyright', 'copyright_event'), false);
+    $this->testDb->createSequences(array('copyright_event_pk_seq'), false);
+    $this->testDb->alterTables(array('copyright_event'), false);
+    $this->testDb->createInheritedArsTables(array('copyright'));
+
+    $repoFiles = $this->testDb->getFossSysConf() . '/repo/files/';
+    $lines = explode("\n", file_get_contents($repoFiles .
+      '04621571bcbabce75c4dd1c6445b87dec0995734.59cacdfce5051cd8a1d8a1f2dcce40a5.12320'));
+    $lines[1] .= ' changed';
+    $content = implode("\n", $lines);
+    $sha1 = sha1($content);
+    $md5 = md5($content);
+    $size = strlen($content);
+    file_put_contents("$repoFiles$sha1.$md5.$size", $content);
+    $changedPfile = 9001;
+    $this->dbManager->insertTableRow('pfile', array('pfile_pk' => $changedPfile,
+      'pfile_md5' => strtoupper($md5), 'pfile_sha1' => strtoupper($sha1),
+      'pfile_size' => $size));
+    $this->dbManager->getSingleRow("UPDATE uploadtree_a SET pfile_fk = $1
+      WHERE uploadtree_pk = 43", array($changedPfile), __METHOD__ . '.changePfile');
+
+    $copyrightAgentId = 8;
+    $this->dbManager->insertTableRow('copyright', array('copyright_pk' => 1,
+      'agent_fk' => $copyrightAgentId, 'pfile_fk' => $changedPfile,
+      'content' => 'Copyright (c) RT', 'hash' => md5('Copyright (c) RT'),
+      'type' => 'statement'));
+    $this->dbManager->insertTableRow('copyright_ars', array('ars_pk' => 1,
+      'agent_fk' => $copyrightAgentId, 'upload_fk' => 3, 'ars_success' => 'true'));
+
+    $this->dbManager->insertTableRow('clearing_decision', array(
+      'uploadtree_fk' => 43, 'pfile_fk' => $changedPfile, 'user_fk' => $this->userId,
+      'group_fk' => $this->groupId, 'decision_type' => DecisionTypes::IRRELEVANT,
+      'scope' => DecisionScopes::ITEM));
+    $this->dbManager->insertTableRow('copyright_event', array('upload_fk' => 3,
+      'copyright_fk' => 1, 'uploadtree_fk' => 43, 'is_enabled' => 'false',
+      'scope' => 2));
+
+    $this->uploadDao->addReusedUpload($uploadId=3, $reusedUpload=2, $this->groupId,
+      $this->groupId, $reuseMode=2);
+    $this->clearingDao->createDecisionFromEvents(23, $this->userId, $this->groupId,
+      DecisionTypes::IRRELEVANT, DecisionScopes::ITEM, array());
+
+    list($success, $output, $retCode) = $this->runnerCli->run($uploadId, $this->userId, $this->groupId);
+
+    $this->assertTrue($success, 'cannot run runner');
+    $this->assertEquals($retCode, 0, 'reuser failed: '.$output);
+
+    $decisions = $this->dbManager->getRows("SELECT decision_type FROM clearing_decision
+      WHERE uploadtree_fk = 43 AND group_fk = $1 ORDER BY clearing_decision_pk",
+      array($this->groupId), __METHOD__ . '.decisions');
+    assertThat($decisions, is(arrayWithSize(2)));
+    assertThat(intval($decisions[1]['decision_type']), equalTo(DecisionTypes::IRRELEVANT));
+
+    $events = $this->dbManager->getRows("SELECT is_enabled, scope FROM copyright_event
+      WHERE upload_fk = 3 AND uploadtree_fk = 43 AND copyright_fk = 1");
+    assertThat($events, is(arrayWithSize(1)));
+    assertThat($this->dbManager->booleanFromDb($events[0]['is_enabled']), equalTo(false));
+    assertThat(intval($events[0]['scope']), equalTo(2));
+
+    $this->rmRepo();
+  }
+
+  /**
    * @brief Call runnerReuserScanWithARepoClearing()
    * @test
    * -# Create an upload with license clearing done

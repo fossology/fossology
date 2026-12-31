@@ -724,20 +724,31 @@ int	RunCommand	(char *Cmd, char *CmdPre, char *File, char *CmdPost,
       TaintString(TempFile,FILENAME_MAX,File,1,Out) ||
       TaintString(TempPost,FILENAME_MAX,CmdPost,0,Out))
   {
+    if (chdir(CWD) != 0) LOG_ERROR("Unable to change directory to %s", CWD);
     return(-1);
   }
   if (File[0] != '/')
   {
     TaintString(TempCwd,FILENAME_MAX,CWD,1,Out);
-    snprintf(Cmd1,sizeof(Cmd1),"%s %s '%s/%s' %s",
-        Cmd,TempPre,TempCwd,TempFile,TempPost);
-    snprintf(ResolvedPath,sizeof(ResolvedPath),"'%s/%s'",TempCwd,TempFile);
+    if (snprintf(Cmd1,sizeof(Cmd1),"%s %s '%s/%s' %s",
+          Cmd,TempPre,TempCwd,TempFile,TempPost) >= (int)sizeof(Cmd1) ||
+        snprintf(ResolvedPath,sizeof(ResolvedPath),"'%s/%s'",TempCwd,TempFile) >= (int)sizeof(ResolvedPath))
+    {
+      LOG_ERROR("Path too long to unpack: %s/%s", CWD, File);
+      if (chdir(CWD) != 0) LOG_ERROR("Unable to change directory to %s", CWD);
+      return(-1);
+    }
   }
   else
   {
-    snprintf(Cmd1,sizeof(Cmd1),"%s %s '%s' %s",
-        Cmd,TempPre,TempFile,TempPost);
-    snprintf(ResolvedPath,sizeof(ResolvedPath),"'%s'",TempFile);
+    if (snprintf(Cmd1,sizeof(Cmd1),"%s %s '%s' %s",
+          Cmd,TempPre,TempFile,TempPost) >= (int)sizeof(Cmd1) ||
+        snprintf(ResolvedPath,sizeof(ResolvedPath),"'%s'",TempFile) >= (int)sizeof(ResolvedPath))
+    {
+      LOG_ERROR("Path too long to unpack: %s", File);
+      if (chdir(CWD) != 0) LOG_ERROR("Unable to change directory to %s", CWD);
+      return(-1);
+    }
   }
 
   if (strcmp(Cmd,"pdftotext")==0)

@@ -571,8 +571,15 @@ class ui_view_info extends FO_Plugin
       $entry['url'] = Traceback_uri() .
       "?mod=license&upload=$reuseUploadFk&item=" .
       $this->uploadDao->getUploadParent($reuseUploadFk);
-      $entry['group'] = $this->userDao->getGroupNameById($reuseGroupFk) .
-      " ($reuseGroupFk)";
+      $reuseGroupName = $this->userDao->getGroupNameByIdOrNull($reuseGroupFk);
+      if ($reuseGroupName === null) {
+        $GLOBALS['container']->get('logger')->warning(
+          "Reuse history references missing group ID {groupId}",
+          array('groupId' => $reuseGroupFk));
+        $entry['group'] = "[missing group ID $reuseGroupFk]";
+      } else {
+        $entry['group'] = $reuseGroupName . " ($reuseGroupFk)";
+      }
       $entry['sha1'] = $this->uploadDao->getUploadHashes($reuseUploadFk)['sha1'];
       $entry['mode'] = implode(", ", $reuseMode) . " reuse";
 

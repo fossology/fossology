@@ -29,7 +29,6 @@ class ui_picker_Test extends \PHPUnit\Framework\TestCase
 
     $reflection = new \ReflectionClass( get_class($uiPicker) );
     $method = $reflection->getMethod('Uploadtree2PathStr');
-    $method->setAccessible(true);
     
     $result = $method->invoke($uiPicker,array(array('ufile_name'=>'path'),array('ufile_name'=>'to'),array('ufile_name'=>'nowhere')));
     assertThat($result, is('/path/to/nowhere'));

@@ -235,14 +235,18 @@ function DB_TableExists($tableName)
  *
  * \param string $tableName Table to check in
  * \param string $colName   Column to check
- * \param string $DBName    Database name, default "fossology"
+ * \param string $DBName    Database name, defaults to dbname from Db.conf
  *
  * \return 1 if column exists, 0 if not.
 **/
-function DB_ColExists($tableName, $colName, $DBName='fossology')
+function DB_ColExists($tableName, $colName, $DBName=null)
 {
   global $PG_CONN;
+  global $SysConf;
 
+  if (empty($DBName)) {
+    $DBName = $SysConf['DBCONF']['dbname'];
+  }
   $sql = "select count(*) as count from information_schema.columns where "
        . "table_catalog='$DBName' and table_name='$tableName' and column_name='$colName'";
   $result = pg_query($PG_CONN, $sql);
@@ -259,14 +263,18 @@ function DB_ColExists($tableName, $colName, $DBName='fossology')
  * \note This is postgresql specific.
  *
  * \param string $ConstraintName Constraint to check
- * \param string $DBName         Database name, default "fossology"
+ * \param string $DBName         Database name, defaults to dbname from Db.conf
  *
  * \return True if constraint exists, False if not.
 **/
-function DB_ConstraintExists($ConstraintName, $DBName='fossology')
+function DB_ConstraintExists($ConstraintName, $DBName=null)
 {
   global $PG_CONN;
+  global $SysConf;
 
+  if (empty($DBName)) {
+    $DBName = $SysConf['DBCONF']['dbname'];
+  }
   $sql = "select count(*) as count from information_schema.table_constraints "
        . "where table_catalog='$DBName' and constraint_name='$ConstraintName' limit 1";
   $result = pg_query($PG_CONN, $sql);

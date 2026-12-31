@@ -139,7 +139,7 @@ foreach ($temp_dirs as $temp_dir) {
     if (preg_match('/\/fossologytest_\d{8}_\d{6}\/?$/', $temp_dir)) {
         echo "Deleting $temp_dir\n";
         $escaped_temp_dir = escapeshellarg($temp_dir);
-        `rm -rf $escaped_temp_dir`;
+        shell_exec("rm -rf $escaped_temp_dir");
 
     }
 }

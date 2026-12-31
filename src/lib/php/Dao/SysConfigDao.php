@@ -20,7 +20,8 @@ class SysConfigDao
     '3' => "textarea",
     '4' => "password",
     '5' => "dropdown",
-    '6' => "boolean"
+    '6' => "boolean",
+    '7' => "checklist"
   );
   /** @var DbManager */
   private $dbManager;

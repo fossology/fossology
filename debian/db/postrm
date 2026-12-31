@@ -26,16 +26,29 @@ case "$1" in
        # it might be interesting to use dbconfig-common, but it might be
        # overkill
 
-       #first check that the db is running
-       su postgres -c 'echo \\q|psql' || (echo "WARNING: postgresql not running, not dropping database"; exit 0)
+       # the database name is read from Db.conf, default is fossology
+       DBNAME=""
+       if [ -r /etc/fossology/Db.conf ]; then
+         DBNAME=$(sed -n 's/^[[:space:]]*dbname[[:space:]]*=[[:space:]]*\([^;[:space:]]*\).*$/\1/p' /etc/fossology/Db.conf | head -n 1)
+       fi
+       DBNAME="${DBNAME:-fossology}"
+       case "$DBNAME" in
+         *[!A-Za-z0-9_]*)
+           echo "WARNING: invalid database name '$DBNAME' in /etc/fossology/Db.conf, not dropping database"
+           ;;
+         *)
+           #first check that the db is running
+           su postgres -c 'echo \\q|psql' || (echo "WARNING: postgresql not running, not dropping database"; exit 0)
 
-       # and next that the db exists
-       su postgres -c 'psql -l' |grep -q fossology || (echo "NOTE: database already cleaned up";exit 0)
+           # and next that the db exists
+           su postgres -c "psql --tuples-only --no-align --command \"select 1 from pg_database where datname = '$DBNAME';\"" |grep -q 1 || (echo "NOTE: database already cleaned up";exit 0)
 
-       echo "*** Removing database ***"
-       # kill anybody using the database
-       pkill -f -u postgres fossy || true
-       su postgres -c 'echo "drop database fossology"|psql' || echo "WARNING: failed to drop database, please clean up by hand"
+           echo "*** Removing database $DBNAME ***"
+           # kill anybody using the database
+           pkill -f -u postgres fossy || true
+           su postgres -c "psql --command 'drop database \"$DBNAME\";'" || echo "WARNING: failed to drop database, please clean up by hand"
+           ;;
+       esac
     ;;
 
     remove|upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
