@@ -11,7 +11,7 @@ import re
 from datetime import datetime
 
 from license_expression import (
-  get_spdx_licensing, LicenseExpression, combine_expressions
+  ExpressionError, get_spdx_licensing, LicenseExpression, combine_expressions
 )
 from spdx_tools.spdx.model import (
   Actor, ActorType, Checksum, ChecksumAlgorithm, CreationInfo, Document, File,
@@ -114,11 +114,16 @@ class SpdxReport(ReportBase):
     if lic in self._license_cache:
       return self._license_cache[lic]
     license_spdx = lic
-    if self._spdx_lic_cache.validate(lic).invalid_symbols:
-      license_spdx = re.sub(
-        r'[^\da-zA-Z.-]', '-',
-        f"LicenseRef-fossology-{lic}"
-      )
+    try:
+      is_valid_spdx = not self._spdx_lic_cache.validate(lic).invalid_symbols
+    except (ExpressionError, AttributeError):
+      is_valid_spdx = False
+    if not is_valid_spdx:
+      safe_lic = re.sub(r'[^A-Za-z0-9.-]', '-', lic)
+      license_spdx = f"LicenseRef-fossology-{safe_lic}"
+      if safe_lic != lic:
+        digest = hashlib.sha256(lic.encode('utf-8')).hexdigest()[:8]
+        license_spdx = f"{license_spdx}-{digest}"
       if license_spdx not in self.extracted_licenses:
         self.extracted_licenses[license_spdx] = ExtractedLicensingInfo(
           license_id=license_spdx,

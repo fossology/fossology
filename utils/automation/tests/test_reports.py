@@ -163,8 +163,12 @@ class ReportTest(unittest.TestCase):
           cli_options, scanner = make_scanner({}, {})
           scanner.get_scan_packages().parent_package['name'] = parent_name
           scanner.get_scan_packages().parent_package['SCANNER_RESULTS'] = [
-            ScanResultList('LICENSE', license_file,
-                           [{'license': 'Custom_License_1'}])
+            ScanResultList('LICENSE', license_file, [
+              {'license': 'Custom_License_1'},
+              {'license': 'Custom/License_1'},
+              {'license': 'Custom-\u0661'},
+              {'license': 'Public-domain'},
+            ])
           ]
           report = SpdxReport(cli_options, scanner)
           report.finalize_document()
@@ -174,15 +178,29 @@ class ReportTest(unittest.TestCase):
             document = json.load(stream)
         pkg_id = document['packages'][0]['SPDXID']
         file_id = document['files'][0]['SPDXID']
-        extracted = document['hasExtractedLicensingInfos'][0]
+        extracted = {
+          entry['name']: entry['licenseId']
+          for entry in document['hasExtractedLicensingInfos']
+        }
         self.assertNotIn('_', pkg_id)
         self.assertNotIn(' ', pkg_id)
         self.assertNotIn('_', file_id)
         self.assertNotIn(' ', file_id)
         self.assertNotIn('/', file_id)
-        self.assertEqual(extracted['licenseId'],
-                         'LicenseRef-fossology-Custom-License-1')
-        self.assertEqual(extracted['name'], 'Custom_License_1')
+        self.assertEqual(
+          set(extracted.keys()),
+          {'Custom_License_1', 'Custom/License_1', 'Custom-\u0661',
+           'Public-domain'},
+        )
+        self.assertEqual(len(set(extracted.values())), 4)
+        self.assertTrue(
+          extracted['Custom_License_1'].startswith(
+            'LicenseRef-fossology-Custom-License-1-'
+          )
+        )
+        self.assertEqual(extracted['Public-domain'],
+                         'LicenseRef-fossology-Public-domain')
+        self.assertNotIn('\u0661', extracted['Custom-\u0661'])
 
 
 if __name__ == '__main__':
