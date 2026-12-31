@@ -74,6 +74,14 @@ COPY --from=builder /fossology/dependencies-for-runtime /fossology
 
 WORKDIR /fossology
 
+# Keep the fossy IDs of earlier images, so an existing repository volume
+# needs no chown. Create the user before packages take system IDs.
+ARG FOSSY_UID=999
+ARG FOSSY_GID=999
+RUN groupadd --system --gid "$FOSSY_GID" fossy \
+ && useradd --system --uid "$FOSSY_UID" --gid fossy --comment fossology \
+      --create-home --shell /bin/bash fossy
+
 # Fix for Postgres and other packages in slim variant
 # Note: cron, python, python-psycopg2 are installed
 #       specifically for metrics reporting

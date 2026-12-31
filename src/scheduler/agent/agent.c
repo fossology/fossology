@@ -166,7 +166,7 @@ static int update(int* pid_ptr, agent_t* agent, gpointer unused)
   TEST_NULL(agent, 0);
   if (agent->owner == NULL)
   {
-    log_printf("ERROR %s.%d: Agent pid %d has no owner; killing to prevent NULL deref\n", __FILE__, __LINE__, agent->pid);
+    log_printf("ERROR %s.%d: Agent pid %d has no owner; killing\n", __FILE__, __LINE__, agent->pid);
     agent_kill(agent);
     return 0;
   }
@@ -311,18 +311,6 @@ void agent_meta_version_reset(meta_agent_t* ma)
 }
 
 /**
- * @brief Argument for agent_fail_event_pid().
- *
- * Holds the pid and agent pointer so the deferred handler can check it is the
- * same agent before failing it.
- */
-typedef struct
-{
-  pid_t    pid;    ///< pid of the agent that reported failure
-  agent_t* agent;  ///< expected agent pointer, only compared
-} fail_pid_arg;
-
-/**
  * Main function used for agent communication. This is where the communication
  * thread will spend the majority of its time.
  *
@@ -390,6 +378,21 @@ static void agent_listen(scheduler_t* scheduler, agent_t* agent)
     if (TVERB_AGENT)
       con_printf(main_log, "META_AGENT[%s.%s] version is: \"%s\"\n", agent->host->name, agent->type->name,
           agent->type->version);
+  }
+  else if (agent->type->version == NULL)
+  {
+    /* Another agent of this type failed before any version was saved. */
+    con_printf(main_log, "ERROR %s.%d: agent %s.%s type was invalidated before version check\n",
+        __FILE__, __LINE__, agent->host->name, agent->type->name);
+    agent->return_code = -1;
+    if (agent->pid > 0)
+      kill(-agent->pid, SIGKILL);
+#if GLIB_CHECK_VERSION(2, 32, 0)
+    g_mutex_unlock(&version_lock);
+#else
+    g_static_mutex_unlock(&version_lock);
+#endif
+    return;
   }
   else if (strcmp(agent->type->version, version_str) != 0)
   {
@@ -481,7 +484,7 @@ static void agent_listen(scheduler_t* scheduler, agent_t* agent)
         AGENT_CONCURRENT_PRINT("agent failed with error code %d\n", agent->return_code);
         /* Pass the pid, not the agent pointer: agent_death_event() can join this
          * thread and free the agent before the queued event runs. */
-        fail_pid_arg* fail_arg = g_new0(fail_pid_arg, 1);
+        agent_pid_arg* fail_arg = g_new0(agent_pid_arg, 1);
         fail_arg->pid = agent->pid;
         fail_arg->agent = agent;
         event_signal(agent_fail_event_pid, fail_arg);
@@ -527,7 +530,14 @@ static void agent_listen(scheduler_t* scheduler, agent_t* agent)
     if (strncmp(buffer, "OK", 2) == 0)
     {
       if (agent->status != AG_PAUSED)
-        event_signal(agent_ready_event, agent);
+      {
+        /* Pass the pid, not the agent pointer: agent_death_event() can join this
+         * thread and free the agent before the queued event runs. */
+        agent_pid_arg* ready_arg = g_new0(agent_pid_arg, 1);
+        ready_arg->pid = agent->pid;
+        ready_arg->agent = agent;
+        event_signal(agent_ready_event_pid, ready_arg);
+      }
     }
 
     /*! - \b command: "HEART"
@@ -904,7 +914,7 @@ meta_agent_t* meta_agent_init(char* name, char* cmd, int max, int spc)
   }
 
   /* confirm valid inputs */
-  if (strlen(name) > MAX_NAME || strlen(cmd) > MAX_CMD)
+  if (strlen(name) > MAX_NAME || strlen(cmd) > (MAX_CMD - strlen(" --scheduler_start")))
   {
     log_printf("ERROR failed to load %s meta agent", name);
     return NULL;
@@ -914,8 +924,7 @@ meta_agent_t* meta_agent_init(char* name, char* cmd, int max, int spc)
   ma = g_new0(meta_agent_t, 1);
 
   strcpy(ma->name, name);
-  strcpy(ma->raw_cmd, cmd);
-  strcat(ma->raw_cmd, " --scheduler_start");
+  snprintf(ma->raw_cmd, sizeof(ma->raw_cmd), "%s --scheduler_start", cmd);
   ma->max_run = max;
   ma->run_count = 0;
   ma->special = spc;
@@ -978,7 +987,9 @@ agent_t* agent_init(scheduler_t* scheduler, host_t* host, job_t* job)
   }
 
   /* allocate memory and do trivial assignments */
-  agent = g_new(agent_t, 1);
+  /* zeroed: update() reads alive and check_in before the agent's first message */
+  agent = g_new0(agent_t, 1);
+  agent->check_in = time(NULL);
   agent->type = ma;
   agent->status = AG_CREATED;
 
@@ -1060,6 +1071,10 @@ agent_t* agent_init(scheduler_t* scheduler, host_t* host, job_t* job)
     agent->accounted = TRUE;
   }
 
+  /* a config reload must not free these while this agent exists */
+  agent->type->refs++;
+  agent->host->refs++;
+
   /* spawn the listen thread */
   pass = g_new0(agent_spawn_args, 1);
   pass->scheduler = scheduler;
@@ -1099,6 +1114,16 @@ void agent_destroy(agent_t* agent)
   if (agent->read)
   {
     fclose(agent->read);
+  }
+
+  /* the meta agent and host may be retired; scheduler_release_retired() frees them at zero */
+  if (agent->type)
+  {
+    agent->type->refs--;
+  }
+  if (agent->host)
+  {
+    agent->host->refs--;
   }
 
   /* release the child process */
@@ -1156,6 +1181,7 @@ void agent_death_event(scheduler_t* scheduler, pid_t* pid)
       agent->accounted = FALSE;
     }
     g_tree_remove(scheduler->agents, &agent->pid);
+    scheduler_release_retired(scheduler);
     g_free(pid);
     return;
   }
@@ -1215,11 +1241,12 @@ void agent_death_event(scheduler_t* scheduler, pid_t* pid)
   /* Move the dying agent to finished_agents so job_remove_agent can clean up.
    * If the job is still JB_CHECKEDOUT the agent died before it got any data
    * (e.g. version-mismatch respawn), so re-queue the job for a fresh dispatch
-   * instead of completing it. */
+   * instead of completing it. A startup test (id < 0) has no data to process:
+   * it can exit before its ready event runs, so finish it instead. */
   if (agent->owner != NULL &&
       g_list_find(agent->owner->running_agents, agent) != NULL)
   {
-    if (agent->owner->status == JB_CHECKEDOUT)
+    if (agent->owner->status == JB_CHECKEDOUT && agent->owner->id >= 0)
     {
       agent->owner->running_agents = g_list_remove(
           agent->owner->running_agents, agent);
@@ -1251,6 +1278,8 @@ void agent_death_event(scheduler_t* scheduler, pid_t* pid)
   AGENT_SEQUENTIAL_PRINT("successfully remove from the system\n");
   job_remove_agent(agent->owner, scheduler->job_list, agent);
   g_tree_remove(scheduler->agents, &agent->pid);
+  /* the agent may have been the last user of a meta agent or host retired by a reload */
+  scheduler_release_retired(scheduler);
   g_free(pid);
 }
 
@@ -1465,11 +1494,11 @@ void agent_fail_event(scheduler_t* scheduler, agent_t* agent)
  * safe no-op.
  *
  * @param scheduler the scheduler the agent is attached to
- * @param arg       heap-allocated fail_pid_arg*, freed here
+ * @param arg       heap-allocated agent_pid_arg*, freed here
  */
 void agent_fail_event_pid(scheduler_t* scheduler, void* arg)
 {
-  fail_pid_arg* fa = (fail_pid_arg*) arg;
+  agent_pid_arg* fa = (agent_pid_arg*) arg;
   agent_t* agent = g_tree_lookup(scheduler->agents, &fa->pid);
 
   if (agent != NULL && agent == fa->agent && agent->status != AG_FAILED)
@@ -1478,6 +1507,29 @@ void agent_fail_event_pid(scheduler_t* scheduler, void* arg)
   }
 
   g_free(fa);
+}
+
+/**
+ * @brief Deferred agent_ready_event() that skips agents already removed.
+ *
+ * The agent thread posts this when the agent sends "OK". If the agent died and
+ * agent_death_event() freed it first, the pid is no longer in the tree and the
+ * event is dropped.
+ *
+ * @param scheduler  the scheduler
+ * @param arg        agent_pid_arg* with the pid and agent pointer, freed here
+ */
+void agent_ready_event_pid(scheduler_t* scheduler, void* arg)
+{
+  agent_pid_arg* ra = (agent_pid_arg*) arg;
+  agent_t* agent = g_tree_lookup(scheduler->agents, &ra->pid);
+
+  if (agent != NULL && agent == ra->agent)
+  {
+    agent_ready_event(scheduler, agent);
+  }
+
+  g_free(ra);
 }
 
 /**

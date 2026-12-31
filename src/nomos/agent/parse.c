@@ -14,6 +14,7 @@
 #include "util.h"
 #include "nomos_regex.h"
 #include "nomos_utils.h"
+#include "doctorBuffer_utils.h"
 #include <_autodefs.h>
 
 /* DEBUG
@@ -92,7 +93,8 @@
 #define _fNCSA          52
 #define _fTCL           53
 #define _fIJG           54
-#define _msize          _fIJG+1
+#define _fSSH           55
+#define _msize          _fSSH+1
 //@}
 
 /**
@@ -143,6 +145,8 @@ char *mplNplVersion(char *, int, int, int);
 char *pythonVersion(char *, int, int, int);
 static char *realVersion(char *, int, int, int, int);
 static char *sisslVersion(char *, int, int, int);
+static char *unicodeVersion(char *, int, int, int);
+static char *cmuVersion(char *, int, int, int);
 char *aslVersion(char *, int, int, int);
 char *cddlVersion(char *, int, int, int);
 char *ccVersion(char *, int, int, int);
@@ -190,6 +194,9 @@ static int lDiags = 0; /**< set this to non-zero for printing diagnostics */
 #define SEEN(x)         (ltsr[x] & LTSR_SMASK)      ///< Check LTSR_SMASK on lstr[x]
 #define INFILE(x)       fileHasPatt(x, PARSE_ARGS, 0) ///< Calls fileHasPatt()
 #define NOT_INFILE(x)   !( fileHasPatt(x, PARSE_ARGS, 0) && clearLastElementOfLicenceBuffer() ) ///< Calls fileHasPatt()
+/* An exception names its licence; only a real grant reports that licence too */
+#define GPL_UNLESS_GRANTED() do { if (NOT_INFILE(_PHR_GPL_ONLY_GRANT_NOTICE)) lmem[_mGPL] = 1; } while (0)
+#define LGPL_UNLESS_GRANTED() do { if (NOT_INFILE(_PHR_LGPL_GRANT_NOTICE)) lmem[_mLGPL] = 1; } while (0)
 #define RM_INFILE(x)    fileHasPatt(x, PARSE_ARGS, 1) ///< Calls fileHasPatt() with qType 1
 #define GPL_INFILE(x)   fileHasPatt(x, PARSE_ARGS, 2) ///< Calls fileHasPatt() with qType 2
 #define PERL_INFILE(x)  fileHasPatt(x, PARSE_ARGS, 3) ///< Calls fileHasPatt() with qType 3
@@ -221,6 +228,8 @@ static int lDiags = 0; /**< set this to non-zero for printing diagnostics */
 #define MPLVERS()       mplNplVersion(PARSE_ARGS)
 #define PYTHVERS()      pythonVersion(PARSE_ARGS)
 #define SISSLVERS()     sisslVersion(PARSE_ARGS)
+#define UNICODEVERS()   unicodeVersion(PARSE_ARGS)
+#define CMUVERS()       cmuVersion(PARSE_ARGS)
 #define REALVERS(x)     realVersion(PARSE_ARGS, x)
 #define PR_REGEX(x)     printf("check %d = %s\n", x, _REGEX(x));
 #define mCR_CMU()       (INFILE(_CR_CMU_1) || INFILE(_CR_CMU_2))
@@ -365,6 +374,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
 {
   static int first = 1;
   char *cp;
+  /* CPython's LICENSE mentions the GPL as history, not as a grant */
+  int cnriGplHistory = 0;
   int i;
   int j;
   int nw = 0;
@@ -383,6 +394,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     LOWINTEREST("Empty-file-no-data");
     return(licStr+1);
   }
+  blankLicenceTables(filetext);
 
   if (first) {
     if (optionIsSet(OPTS_DEBUG)) {
@@ -542,6 +554,9 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
       INTERESTING("ZPL-2.1");
       lmem[_fZPL] = 1;
     }
+    else if (INFILE(_TITLE_ZIMBRA_14)) {
+      INTERESTING("Zimbra-1.4");
+    }
     else if (INFILE(_TITLE_ZIMBRA_13)) {
       INTERESTING("Zimbra-1.3");
     }
@@ -646,8 +661,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   cleanLicenceBuffer();
   if (INFILE(_LT_GPL_3_0_APTANA_title) && INFILE(_LT_GPL_3_0_APTANA)) {
-    INTERESTING("GPL-3.0-with-Aptana-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Aptana-exception-3.0");
+    GPL_UNLESS_GRANTED();
   }
   cleanLicenceBuffer();
   if (INFILE(_LT_HDF4)) {
@@ -783,13 +798,13 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   cleanLicenceBuffer();
   if (INFILE(_LT_OPENSSL_EXCEPTION_AGPL_3_0_PLUS)) {
-    INTERESTING("AGPL-3.0-or-later-with-openssl-exception");
+    INTERESTING("OpenSSL-exception");
     lmem[_mGPL] = 1;
   }
   cleanLicenceBuffer();
   if (INFILE(_LT_ORACLE_MYSQL_FOSS_EXCEPTION_2_0)) {
-    INTERESTING("Oracle-MySQL-FOSS-exception-2.0");
-    lmem[_mGPL] = 1;
+    INTERESTING("Oracle-foss-exception");
+    GPL_UNLESS_GRANTED();
   }
   cleanLicenceBuffer();
   if (INFILE(_LT_PASSIVE_AGGRESSIVE)) {
@@ -826,7 +841,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mMIT] = 1;
   }
   cleanLicenceBuffer();
-  if (INFILE(_LT_SECRET_LABS_2011)) {
+  if (INFILE(_LT_SECRET_LABS_2011) && INFILE(_LT_SECRET_LABS_NAME)) {
     INTERESTING("Secret-Labs-2011");
     lmem[_mMIT] = 1;
   }
@@ -851,7 +866,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mMIT] = 1;
   }
   cleanLicenceBuffer();
-  if (INFILE(_LT_X11_DEC2)) {
+  if (INFILE(_LT_X11_DEC2) && INFILE(_LT_HPND_DEC_COMMITMENT)) {
     INTERESTING("HPND-DEC");
     lmem[_mMIT] = 1;
   }
@@ -906,7 +921,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     /* Exceptions modify an Apache grant rather than replacing it, so
        record them and still resolve the base Apache version below. */
     if (INFILE(_LT_APACHE_2_0_LINKING_EXCEPTION)) {
-      INTERESTING("Apache-2.0-with-Linking-Exception");
+      INTERESTING("Apache-linking-exception");
     }
     else if (INFILE(_LT_SWIFT_EXCEPTION)) {
       INTERESTING("Swift-exception");
@@ -1077,7 +1092,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   else if (INFILE(_LT_GEOFF_KUENNING_1993)) {
     INTERESTING("Geoff-Kuenning-1993");
   }
-  else if (INFILE(_LT_FAR_MANAGER_EXCEPTION)) {
+  else if (INFILE(_LT_FAR_MANAGER_EXCEPTION) && NOT_INFILE(_LT_BSD_NEW_FAR_MANAGER)) {
     INTERESTING("Far-Manager-exception");
   }
   else if (INFILE(_LT_FLEX_2_5)) {
@@ -1107,8 +1122,12 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   else if (INFILE(_LT_BSD_INTEL)) {
     INTERESTING("BSD-Intel");
   }
+  /* The footprint is plain BSD-3-Clause; the exception is its own clause */
   else if (INFILE(_LT_BSD_NEW_FAR_MANAGER)) {
-    INTERESTING("BSD-3-Clause-with-Far-Manager-exception");
+    INTERESTING("BSD-3-Clause");
+    if (INFILE(_LT_FAR_MANAGER_EXCEPTION)) {
+      INTERESTING("Far-Manager-exception");
+    }
   }
   else if (INFILE(_LT_BSD_NEW_NOMOD)) {
     INTERESTING("BSD-3-Clause-without-notice-modification");
@@ -1136,6 +1155,13 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   else if (INFILE(_LT_ALLEN_INSTITUTE_SOFTWARE_2018)) {
     INTERESTING("Allen-Institute-Software-2018");
+  }
+  /* Check the named BSD variants before the generic BSD checks */
+  else if (INFILE(_LT_FFTPACK_2004)) {
+    INTERESTING("NCL");
+  }
+  else if (INFILE(_LT_CLASSWORLDS)) {
+    INTERESTING("Plexus");
   }
   else if (INFILE(_LT_BSD_1)) {
     if (INFILE(_TITLE_PHP301)) {
@@ -1212,11 +1238,30 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
            INTERESTING("Sendmail-8.23");
         }
         else if (!lmem[_mAPACHE10] && !lmem[_mAPACHE11] && INFILE(_LT_BSD_CLAUSE_ATTRIBUTION)) {
-          INTERESTING("BSD-3-Clause-Attribution");
+          /* The CMU variant ends with the HPND disclaimer instead of "as is" */
+          if (INFILE(_LT_BSD_ATTRIBUTION_HPND_DISCLAIMER)) {
+            INTERESTING("BSD-Attribution-HPND-disclaimer");
+          }
+          else {
+            INTERESTING("BSD-3-Clause-Attribution");
+          }
         }
         else if (!lmem[_mAPACHE10] && !lmem[_mAPACHE11] && INFILE(_LT_BSD_CLAUSE_4)) {
           if (INFILE(_LT_DARPA_COUGAAR_2)) {
             INTERESTING("DARPA-Cougaar");
+          }
+          /* A field-of-use clause after the disclaimer makes it a different license */
+          else if (INFILE(_LT_BSD_NOT_FOR_NUCLEAR_WARRANTY)) {
+            INTERESTING("BSD-3-Clause-No-Nuclear-Warranty");
+          }
+          else if (INFILE(_LT_BSD_NOT_FOR_NUCLEAR)) {
+            INTERESTING(INFILE(_LT_SUN_LOST_REVENUE) ? "BSD-3-Clause-No-Nuclear-License" : "BSD-3-Clause-No-Nuclear-License-2014");
+          }
+          else if (INFILE(_LT_BSD_NOT_FOR_MILITARY)) {
+            INTERESTING("BSD-3-Clause-No-Military-License");
+          }
+          else if (INFILE(_LT_UCAR_PATENT_TERMINATION) && INFILE(_LT_UCAR_UNIDATA)) {
+            INTERESTING("UCAR");
           }
           else {
             INTERESTING("BSD-3-Clause");
@@ -1238,7 +1283,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
           INTERESTING("BSD-2-Clause-Patent");
         }
         else if (INFILE(_CR_NETBSD)) {
-          INTERESTING("BSD-2-Clause-NetBSD");
+          INTERESTING("BSD-2-Clause");
         }
         else if (INFILE(_LT_MIT_0)) {
           lmem[_mMIT] = 1;
@@ -1257,16 +1302,9 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
       else if (INFILE(_CR_BSDCAL)) {
         INTERESTING(lDebug ? "BSD(1)" : "BSD");
       }
+      /* SPDX deprecated bzip2-1.0.5: the 1.0.6 text covers every release */
       else if (HASTEXT(_TEXT_ALTERED_SOURCE, REG_EXTENDED) && HASTEXT(_TEXT_ORIGIN, 0)) {
-        if (INFILE(_PHR_BZIP2_3)) {
-          INTERESTING("bzip2-1.0.5");
-        }
-        else if (HASTEXT(_PHR_BZIP2_4, REG_EXTENDED)) {
-          INTERESTING("bzip2-1.0.6");
-        }
-        else {
-          INTERESTING("bzip2");
-        }
+        INTERESTING("bzip2-1.0.6");
       }
       else if (mCR_CMU()) {
         /* a CMU copyright over BSD clause text */
@@ -1417,13 +1455,21 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     else if (INFILE(_PHR_HISTORICAL)) {
       INTERESTING("HPND");
     }
-    else if (INFILE(_LT_CMU_7)) {
-      if (INFILE(_CR_CMU_1) || INFILE(_CR_CMU_2) || INFILE(_CR_BSDCAL)) {
-        INTERESTING("MIT-CMU");
+    /* HPND-export2-US is the same notice plus a second disclaimer */
+    else if (INFILE(_LT_HPND_EXPORT_US) && NOT_INFILE(_LT_MIT_NO_ADVERT_EXPORT_CONTROL)) {
+      if (INFILE(_LT_MIT_WITH_MODIFICATION_OBLIGATIONS)) {
+        INTERESTING("HPND-export-US-modify");
       }
       else {
-        INTERESTING("MIT-CMU-style");
+        INTERESTING("HPND-export-US");
       }
+    }
+    else if (INFILE(_TITLE_SMLNJ) || INFILE(_LT_SMLNJ_NOTICE)) {
+      INTERESTING("SMLNJ");
+    }
+    else if (INFILE(_LT_CMU_7)) {
+      cp = CMUVERS();
+      INTERESTING(cp);
       lmem[_mCMU] = 1;
     }
     else if (INFILE(_CR_BSDCAL)) {
@@ -1432,7 +1478,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     else if (INFILE(_LT_NTP)) {
       INTERESTING("NTP");
     }
-    else if (INFILE(_LT_WORDNET))
+    else if (INFILE(_LT_WORDNET) || INFILE(_LT_WORDNET_GRANT))
     {
       INTERESTING("WordNet-3.0");
       lmem[_mMIT] = 1;
@@ -1542,7 +1588,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
    */
   else if (INFILE(_LT_BSD_5)) {
     if (!lmem[_mPYTHON] && INFILE(_CR_PYTHON)) {
-      INTERESTING(lDebug ? "Python(2)" : "Python");
+      INTERESTING(lDebug ? "Python(2)" : "Python-2.0");
       lmem[_mPYTHON] = 1;
     }
     else if (INFILE(_CR_USL_EUR)) {
@@ -1583,6 +1629,10 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   else if (INFILE(_LT_BSD_8)) {
     if (INFILE(_CR_BSDCAL)) {
       INTERESTING(lDebug ? "BSD(8)" : "BSD");
+    }
+    /* The PostgreSQL license under any copyright holder */
+    else if (INFILE(_LT_POSTGRES_BODY)) {
+      INTERESTING("PostgreSQL");
     }
     else {
       INTERESTING(lDebug ? "BSD-style(8)" : "BSD-style");
@@ -1691,14 +1741,15 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   else if (INFILE(_PHR_BSD_3_CLAUSE_1) || INFILE(_PHR_BSD_3_CLAUSE_2) || INFILE(_PHR_BSD_3_CLAUSE_3) || INFILE(_PHR_BSD_3_CLAUSE_4)) {
     INTERESTING(lDebug ? "BSD(phr1/2)" : "BSD-3-Clause");
   }
+  /* SPDX deprecated BSD-2-Clause-NetBSD as identical to BSD-2-Clause */
   else if (INFILE(_LT_BSD_2_CLAUSE_NETBSD)) {
-    INTERESTING("BSD-2-Clause-NetBSD");
+    INTERESTING("BSD-2-Clause");
   }
   else if (INFILE(_SPDX_BSD_2_Clause_FreeBSD)) {
     INTERESTING("BSD-2-Clause-FreeBSD");
   }
   else if (INFILE(_SPDX_BSD_2_Clause_NetBSD)) {
-    INTERESTING("BSD-2-Clause-NetBSD");
+    INTERESTING("BSD-2-Clause");
   }
   else if (INFILE(_SPDX_BSD_2_Clause_Patent)) {
     INTERESTING("BSD-2-Clause-Patent");
@@ -2033,9 +2084,10 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   cleanLicenceBuffer();
   /* Open Font License   */
+  /* Reserved font names come from the copyright line or the font notice */
   if (INFILE(_LT_OPEN_FONT_V10) || INFILE(_LT_OPEN_FONT_V10_1))
   {
-    INTERESTING("OFL-1.0");
+    INTERESTING(INFILE(_PHR_OFL10_RFN) || INFILE(_PHR_OFL_WITH_RFN) ? "OFL-1.0-RFN" : "OFL-1.0");
     lmem[_fOFL] = 1;
   }
   else if (INFILE(_SPDX_OFL_10_no_RFN)) {
@@ -2049,12 +2101,13 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   else if (INFILE(_PHR_OPEN_FONT_V10_1) || INFILE(_PHR_OPEN_FONT_V10_2))
   {
-    INTERESTING("OFL-1.0");
+    INTERESTING(INFILE(_PHR_OFL10_RFN) || INFILE(_PHR_OFL_WITH_RFN) ? "OFL-1.0-RFN" : "OFL-1.0");
     lmem[_fOFL] = 1;
   }
   else if (INFILE(_LT_OPEN_FONT_V11) || INFILE(_LT_OPEN_FONT_V11_1))
   {
-    INTERESTING("OFL-1.1");
+    /* Reserved font names come from the copyright line */
+    INTERESTING(INFILE(_PHR_OFL_WITH_RFN) ? "OFL-1.1-RFN" : "OFL-1.1");
     lmem[_fOFL] = 1;
   }
   else if (INFILE(_SPDX_OFL_11_no_RFN)) {
@@ -2099,7 +2152,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING("Shavlik-Technologies");
   }
   else if (INFILE(_LT_OPENSSL_EXCEPTION_LGPL)) {
-    INTERESTING("LGPL-with-OpenSSL-exception");
+    INTERESTING("OpenSSL-exception");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_NPSL_EXCEPTION_0_93)) {
@@ -2113,8 +2166,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING("Nero");
   }
   else if (INFILE(_LT_MINI_XML)) {
-    INTERESTING("LGPL-2.0-with-Mini-XML-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("mxml-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_MEDIAINFO_LIB)) {
     INTERESTING("MediaInfoLib");
@@ -2128,20 +2181,24 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_LGPL_3_0_CYGWIN)) {
-    INTERESTING("LGPL-3.0-or-later-with-Cygwin-exception");
+    INTERESTING("Cygwin-linking-exception");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_GPL_3_0_OPENBD)) {
-    INTERESTING("GPL-3.0h-with-OpenBD-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("OpenBD-exception-3.0");
+    /* The project states its grant as "distributed under the GNU GPL" */
+    if (NOT_INFILE(_PHR_GPL_ONLY_GRANT_NOTICE) && NOT_INFILE(_PHR_GPL_UNVERSIONED_GRANT)) {
+      lmem[_mGPL] = 1;
+    }
   }
-  else if (INFILE(_LT_GPL_2_0_ISO_CPP)) {
-    INTERESTING("GPL-2.0-with-ISO-C-Library-exception");
-    lmem[_mGPL] = 1;
+  /* The mif exception text, after an older address */
+  else if (INFILE(_LT_GPL_2_0_ISO_CPP) && INFILE(_PHR_LIBRARY_FILE_EXCEPTION)) {
+    INTERESTING("mif-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_ICE)) {
-    INTERESTING("GPL-2.0-with-Ice-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Ice-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_DUAL_COMMERCIAL_GPL)) {
     INTERESTING("Dual-Commercial-GPL");
@@ -2182,7 +2239,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING("Adobe-InDesign-SDK");
   }
   else if (INFILE(_LT_AGPL_3_0_BACULA)) {
-    INTERESTING("AGPL-3.0-with-Bacula-exception");
+    INTERESTING("Bacula-exception");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_ALFRESCO_EXCEPTION_0_5)) {
@@ -2201,7 +2258,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   else if (INFILE(_LT_APTANA_EXCEPTION_3_0)) {
     INTERESTING("Aptana-exception-3.0");
-    lmem[_mGPL] = 1;
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_ASLP)) {
     INTERESTING("Artop-ASLP");
@@ -2215,11 +2272,11 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   else if (INFILE(_LT_AUTOCONF_SIMPLE_EXCEPTION)) {
     INTERESTING("Autoconf-exception-generic-3.0");
-    lmem[_mGPL] = 1;
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_AUTOOPTS_EXCEPTION_2_0)) {
     INTERESTING("AutoOpts-exception-2.0");
-    lmem[_mGPL] = 1;
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_AVISYNTH_C_INTERFACE_EXCEPTION)) {
     INTERESTING("Avisynth-C-Interface-Exception");
@@ -2230,8 +2287,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_BASH_EXCEPTION_GPL)) {
-    INTERESTING("GPL-with-Bash-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Bash-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_BIGDIGITS)) {
     INTERESTING("BigDigits");
@@ -2278,7 +2335,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_CLASSWORLDS)) {
-    INTERESTING("Classworlds");
+    INTERESTING("Plexus");
   }
   else if (INFILE(_LT_CLAUSE_6_EXCEPTION_LGPL_2_1)) {
     INTERESTING("polyparse-exception");
@@ -2302,9 +2359,9 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING("Collaborative-Virtual-Workspace");
   }
   else if (INFILE(_LT_CYGWIN_EXCEPTION_LGPL_3_0_PLUS)) {
-    INTERESTING("LGPL-3.0-or-later-with-Cygwin-exception");
+    INTERESTING("Cygwin-linking-exception");
     lmem[_mGPL] = 1;
-    lmem[_mLGPL] = 1;
+    LGPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_CYPRESS_LINUX_FIRMWARE)) {
     INTERESTING("Cypress-Linux-Firmware");
@@ -2398,23 +2455,25 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING("Flowplayer-GPL-3.0-only");
     lmem[_mGPL] = 1;
   }
-  else if (INFILE(_LT_FREEIMAGE)) {
+  /* This clause is copied from MPL, so the FreeImage title is required too */
+  else if (INFILE(_LT_FREEIMAGE) && INFILE(_TITLE_FREEIMAGE_PL)) {
     INTERESTING("FreeImage");
     lmem[_mGPL] = 1;
+    lmem[_mMPL] = 1;
   }
   else if (INFILE(_LT_FREEMARKER)) {
     INTERESTING("FreeMarker");
   }
   else if (INFILE(_LT_GCC_COMPILER_EXCEPTION_2_0)) {
-    INTERESTING("GPL-2.0-only-with-GCC-compiler-exception-2.0");
-    lmem[_mGPL] = 1;
+    INTERESTING("GCC-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GCC_EXCEPTION_3_0)) {
     INTERESTING("GCC-exception-3.0");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_GENODE_AGPL_3_0_EXCEPTION)) {
-    INTERESTING("AGPL-3.0-only-with-Genode-exception");
+    INTERESTING("Genode-exception");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_GEOSERVER_EXCEPTION_2_0_PLUS)) {
@@ -2435,96 +2494,100 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   /* the footprint is a plain GPL notice */
   else if (INFILE(_LT_GPL_2_0_AUTOOPTS) && INFILE(_TEXT_AUTOOPTS)) {
-    INTERESTING("GPL-2.0-or-later-with-AutoOpts-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("AutoOpts-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_BISON_2_2)) {
-    INTERESTING("GPL-2.0-or-later WITH Bison-exception-2.2");
-    lmem[_mGPL] = 1;
+    INTERESTING("Bison-exception-2.2");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_BISON)) {
     INTERESTING("gpl-2.0-bison");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_GPL_2_0_BROADCOM_LINKING)) {
-    INTERESTING("GPL-2.0-with-Broadcom-Linking-Exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Broadcom-Linking-Exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
-  else if (INFILE(_LT_GPL_2_0_CYGWIN)) {
-    INTERESTING("GPL-2.0-with-Cygwin-exception");
-    lmem[_mGPL] = 1;
+  /* The footprint is a plain GPL notice; the exception must name libcygwin */
+  else if (INFILE(_LT_GPL_2_0_CYGWIN) && INFILE(_PHR_CYGWIN_EXCEPTION_2_0)) {
+    INTERESTING("Cygwin-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_DJVU)) {
     INTERESTING("GPL-2.0-with-DjVu-Patent-Grant");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_GPL_2_0_FREERTOS)) {
-    INTERESTING("GPL-2.0-with-FreeRTOS-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("freertos-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_GCC_COMPILER_EXCEPTION)) {
-    INTERESTING("GPL-2.0-with-GCC-compiler-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("GCC-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_GLIBC)) {
-    INTERESTING("GPL-2.0-with-GLibC-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("mif-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_GUILE)) {
-    INTERESTING("GPL-2.0-with-GUILE-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("linking-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_INDEPENDENT_MODULE_LINKING)) {
     INTERESTING("gpl-2.0-independent-module-linking");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_GPL_2_0_IOLIB)) {
-    INTERESTING("GPL-2.0-with-GNU-IO-Library-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("IOLib-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_JAVASCRIPT)) {
-    INTERESTING("GPL-2.0-with-Javascript-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Javascript-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_KERNEL)) {
-    INTERESTING("GPL-2.0-with-Kernel-Exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Linux-syscall-note");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_KOTEROV)) {
     INTERESTING("GPL-2.0-with-Dmitry-Koterov-additions");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_GPL_2_0_LIBGIT2)) {
-    INTERESTING("GPL-2.0-with-libgit2-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("GCC-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_LIBRARY)) {
-    INTERESTING("GPL-2.0-with-Library-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Classpath-exception-2.0");
+    /* The project states its grant as "distributed under the GNU GPL" */
+    if (NOT_INFILE(_PHR_GPL_ONLY_GRANT_NOTICE) && NOT_INFILE(_PHR_GPL_UNVERSIONED_GRANT)) {
+      lmem[_mGPL] = 1;
+    }
   }
   else if (INFILE(_LT_GPL_2_0_LIBTOOL)) {
-    INTERESTING("GPL-2.0-with-GNU-Libtool-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Libtool-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_LMBENCH)) {
-    INTERESTING("GPL-2.0-with-LMBench-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("LMBench-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_MYSQL_CONNECTOR_ODBC)) {
-    INTERESTING("GPL-2.0-with-MySQL-Connector-ODBC-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("MySQL-Connector-ODBC-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_MYSQL_FLOSS)) {
-    INTERESTING("GPL-2.0-with-MySQL-FLOSS-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("mysql-floss-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_OPENJDK)) {
-    INTERESTING("GPL-2.0-with-OpenJDK-Classpath-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Classpath-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_ORACLE_MYSQL_FOSS)) {
-    INTERESTING("GPL-2.0-with-Oracle-MySQL-FOSS-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Oracle-foss-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_ORACLE_OPENJDK)) {
     INTERESTING("gpl-2.0-oracle-openjdk");
@@ -2539,36 +2602,41 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_GPL_2_0_PROGUARD)) {
-    INTERESTING("GPL-2.0-with-ProGuard-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("ProGuard-exception-2.0");
+    /* The project states its grant as "distributed under the GNU GPL" */
+    if (NOT_INFILE(_PHR_GPL_ONLY_GRANT_NOTICE) && NOT_INFILE(_PHR_GPL_UNVERSIONED_GRANT)) {
+      lmem[_mGPL] = 1;
+    }
   }
-  else if (INFILE(_LT_GPL_2_0_QT_QCA)) {
-    INTERESTING("GPL-2.0-with-Qt-QCA-exception");
-    lmem[_mGPL] = 1;
+  /* The footprint is a plain GPL notice; the exception must name Qt */
+  else if (INFILE(_LT_GPL_2_0_QT_QCA) && INFILE(_PHR_QT_QCA_LINK)) {
+    INTERESTING("Qt-QCA-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_REDHAT)) {
-    INTERESTING("GPL-2.0-with-Fedora-Red-Hat-Exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("389-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_RRDTOOL_FLOSS)) {
-    INTERESTING("GPL-2.0-with-RRDtool-FLOSS-Exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("RRDtool-FLOSS-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_2_0_UBOOT)) {
-    INTERESTING("GPL-2.0-with-U-Boot-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("u-boot-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_3_0_BISON)) {
-    INTERESTING("GPL-3.0-or-later-with-Bison-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Bison-exception-2.2");
+    GPL_UNLESS_GRANTED();
   }
-  else if (INFILE(_LT_GPL_3_0_CYGWIN)) {
-    INTERESTING("GPL-3.0-or-later-with-Cygwin-exception");
-    lmem[_mGPL] = 1;
+  /* The footprint is a plain GPL notice; the exception must name libcygwin */
+  else if (INFILE(_LT_GPL_3_0_CYGWIN) && INFILE(_PHR_CYGWIN_EXCEPTION_3_0)) {
+    INTERESTING("Cygwin-exception-3.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_3_0_FONT)) {
-    INTERESTING("GPL-3.0-or-later-with-font-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Font-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GPL_3_0_LINKING_SOURCE_EXCEPTION)) {
     INTERESTING("GPL-3.0-linking-source-exception");
@@ -2576,12 +2644,12 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   /* an Affero base is reported by the AGPL path */
   else if (INFILE(_LT_GPL_3_0_PLUS_OPENSSL) && NOT_INFILE(_TEXT_AFFERO)) {
-    INTERESTING("GPL-3.0-or-later-with-openssl-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("OpenSSL-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GSTREAMER_EXCEPTION_2_0)) {
-    INTERESTING("GPL-2.0-or-later-with-GStreamer-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("GStreamer-exception-2008");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_GSTREAMER_EXCEPTION_2005)) {
     INTERESTING("GStreamer-exception-2005");
@@ -2622,7 +2690,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   else if (INFILE(_LT_JAVASCRIPT_EXCEPTION_2_0)) {
     INTERESTING("Javascript-exception-2.0");
-    lmem[_mGPL] = 1;
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_JBOSS_EULA)) {
     INTERESTING("JBoss");
@@ -2662,29 +2730,29 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING("LDPM-1998");
     lmem[_mGPL] = 1;
   }
+  /* The footprint is the LGPL grant itself, so the LGPL is reported too */
   else if (INFILE(_LT_LGPL_2_0_FLTK)) {
-    INTERESTING("LGPL-2.0-with-FLTK-exception");
-    lmem[_mGPL] = 1;
-    lmem[_mLGPL] = 1;
+    INTERESTING("FLTK-exception");
   }
   else if (INFILE(_LT_LGPL_2_1_NOKIA_QT)) {
-    INTERESTING("LGPL-2.1-with-Nokia-Qt-Exception");
-    lmem[_mGPL] = 1;
-    lmem[_mLGPL] = 1;
+    INTERESTING("Nokia-Qt-exception-1.1");
+    GPL_UNLESS_GRANTED();
+    LGPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_LGPL_2_1_PLUS_LINKING)) {
     INTERESTING("LGPL-2.1-or-later-linking");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_LGPL_2_1_QT_COMPANY)) {
-    INTERESTING("LGPL-2.1-with-Qt-Company-Exception");
-    lmem[_mGPL] = 1;
-    lmem[_mLGPL] = 1;
+    INTERESTING("Qt-LGPL-exception-1.1");
+    GPL_UNLESS_GRANTED();
+    LGPL_UNLESS_GRANTED();
   }
-  else if (INFILE(_LT_LGPL_2_1_RXTX)) {
-    INTERESTING("LGPL-2.1-with-RXTX-exception");
-    lmem[_mGPL] = 1;
-    lmem[_mLGPL] = 1;
+  /* The footprint is a plain LGPL notice; the exception must name RXTX */
+  else if (INFILE(_LT_LGPL_2_1_RXTX) && INFILE(_PHR_RXTX_EXCEPTION)) {
+    INTERESTING("RXTX-exception");
+    GPL_UNLESS_GRANTED();
+    LGPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_LGPL_3_PLUS_LINKING)) {
     INTERESTING("LGPL-3.0-or-later-linking");
@@ -2692,7 +2760,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mLGPL] = 1;
   }
   else if (INFILE(_LT_LGPL_3_0_ZEROMQ)) {
-    INTERESTING("LGPL-3.0-with-ZeroMQ-exception");
+    INTERESTING("ZeroMQ-exception");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_LIBERATION_FONT_EXCEPTION)) {
@@ -2764,8 +2832,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING("MS-Windows-OS-2018");
   }
   else if (INFILE(_LT_MYSQL_FLOSS_EXCEPTION_2_0)) {
-    INTERESTING("MySQL-FLOSS-exception-2.0");
-    lmem[_mGPL] = 1;
+    INTERESTING("mysql-floss-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_NANT_EXCEPTION_2_0_PLUS)) {
     INTERESTING("nant-exception-2.0-or-later");
@@ -2801,12 +2869,12 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_OPENSC_OPENSSL_OPENPACE_EXCEPTION_GPL)) {
-    INTERESTING("GPL-with-opensc-openssl-openpace-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("opensc-openssl-openpace-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_OPENSSL_EXCEPTION_GPL_2_0_PLUS)) {
-    INTERESTING("GPL-2.0-or-later-with-openssl-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("OpenSSL-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_OPERA_WIDGET_1_0)) {
     INTERESTING("Opera-Widget-1.0");
@@ -2866,19 +2934,19 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING("Python-2.0.1");
   }
   else if (INFILE(_LT_QCAD_EXCEPTION_GPL)) {
-    INTERESTING("GPL-with-QCAD-Exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("QCAD-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_QT_COMMERCIAL_1_1)) {
     INTERESTING("Qt-Commercial-v1.1");
   }
   else if (INFILE(_LT_QT_KDE_LINKING_EXCEPTION)) {
-    INTERESTING("GPL-2.0-or-later-with-Qt-Linking-Exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Qt-KDE-linking-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_QT_QCA_EXCEPTION_2_0)) {
-    INTERESTING("GPL-2.0-only-with-Qt-QCA-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Qt-QCA-exception-2.0");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_QWT_1_0)) {
     INTERESTING("Qwt-1.0-Deprecated");
@@ -2933,8 +3001,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_SPELL_CHECKER_EXCEPTION_LGPL_2_1_PLUS)) {
-    INTERESTING("LGPL-2.1-or-later-with-spell-checker-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("Spelling-Provider-LGPL-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_ST_MCD_2_0)) {
     INTERESTING("STMicro-Liberty-v2");
@@ -2944,8 +3012,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_STRONGSWAN_EXCEPTION)) {
-    INTERESTING("GPL-with-strongSwan-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("strongSwan-exception");
+    GPL_UNLESS_GRANTED();
   }
   /* the footprint is the generic "special exception" opener */
   else if (INFILE(_LT_SUBCOMMANDER_EXCEPTION_2_0_PLUS)
@@ -3017,14 +3085,14 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_UNLIMITED_LINKING_EXCEPTION_GPL)) {
-    INTERESTING("GPL-with-Unlimited-linking-exception");
-    lmem[_mGPL] = 1;
+    INTERESTING("linking-exception");
+    GPL_UNLESS_GRANTED();
   }
   else if (INFILE(_LT_UOFU_RFPL)) {
     INTERESTING("UURF-Public");
   }
   else if (INFILE(_LT_VIEWFLOW_AGPL_3_0_EXCEPTION)) {
-    INTERESTING("AGPL-3.0-only-with-Viewflow-Library-Exception");
+    INTERESTING("Viewflow-exception");
     lmem[_mGPL] = 1;
   }
   else if (INFILE(_LT_VUFORIA_2013_07_29)) {
@@ -3079,6 +3147,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
    * QUESTION: do we need to check for the FSF copyright since we also
    * check for "GNU" or "free"?
    */
+  /* CPython's LICENSE mentions the GPL only as history */
+  cnriGplHistory = INFILE(_LT_CNRI_PYTHON_GPL_HISTORY) && NOT_INFILE(_LT_GPL_GRANT_NOTICE);
   if ((NOT_INFILE(_LT_FORMER_GNU) && (mCR_FSF() ||
       HASTEXT(_TEXT_GNUTERMS, REG_EXTENDED)))) {
     /*
@@ -3255,7 +3325,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
        */
       if (INFILE(_LT_GPL_FONT1) && INFILE(_LT_GPL_FONT2)) {
         INTERESTING(lDebug ? "GPL(fonts)" : "GPL-exception");
-        lmem[_mGPL] = 1;
+        GPL_UNLESS_GRANTED();
       }
       else if (INFILE(_LT_LGPL_ALT)) {
         cp = LGPLVERS();
@@ -3404,7 +3474,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
          */
         if (INFILE(_PHR_LATEX_GPL_INAPPROPRIATE) ||
             INFILE(_PHR_PYTHON_NOTGPL_1) ||
-            INFILE(_PHR_PYTHON_NOTGPL_2)) {
+            INFILE(_PHR_PYTHON_NOTGPL_2) ||
+            cnriGplHistory) {
           lmem[_mGPL] = 1;
         }
         else if (!HASTEXT(_TEXT_GCC, REG_EXTENDED)
@@ -3543,8 +3614,9 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
         lmem[_mLGPL] = 1;
       }
     }
+    /* texinfo.tex names the GFDL only in a layout comment */
     if (!lmem[_mGFDL] && (INFILE(_LT_GFDLref1) ||
-        INFILE(_TITLE_GFDL))) {
+        (INFILE(_TITLE_GFDL) && NOT_INFILE(_PHR_TEXINFO_GFDL_APPENDIX)))) {
       cp = GFDLVERS();
       INTERESTING(lDebug ? "GFDL(#2)" : cp);
       lmem[_mGFDL] = 1;
@@ -3658,6 +3730,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
       && NOT_INFILE(_TEXT_NOT_GPL)
       && NOT_INFILE(_TEXT_NOT_GPL2)
       && NOT_INFILE(_LT_CNRI_PYTHON_GPL)
+      && !cnriGplHistory
       && NOT_INFILE(_LT_W3Cref4)
       && NOT_INFILE(_LT_GPL_NAMED3_EXHIBIT)
       && NOT_INFILE(_LT_GPL_NAMED_COMPATIBLE)
@@ -3704,7 +3777,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   /*
    * MIT, X11, Open Group, NEC -- text is very long, search in 2 parts
    */
-  if (INFILE(_LT_JSON) && INFILE(_LT_MIT_NO_EVIL)) { // JSON license
+  /* Needs the JSON clause itself, not just "json" somewhere near "not evil" */
+  if (INFILE(_LT_JSON_GOOD_NOT_EVIL)) { // JSON license
     INTERESTING("JSON");
     lmem[_mMIT] = 1;
   }
@@ -3750,8 +3824,13 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
    */
   else if (!lmem[_mMIT] && NOT_INFILE(_TITLE_MIT_EXHIBIT) && NOT_INFILE(_TITLE_SGI) &&
         (INFILE(_LT_MIT_1) || (INFILE(_TITLE_MIT) && NOT_INFILE(_PHR_NOT_MIT_LICENSE)))) {
-    if(INFILE(_LT_MIT_NO_EVIL)) {
+    if(INFILE(_LT_JSON_GOOD_NOT_EVIL)) {
       INTERESTING(lDebug ? "MIT-style(no evil)" : "JSON");
+      lmem[_mMIT] = 1;
+    }
+    /* _LT_MIT_2 doesn't match this variant's grant, so check it here */
+    else if (INFILE(_LT_X11_DISTRIBUTE_MODIFICATIONS_VARIANT)) {
+      INTERESTING("X11-distribute-modifications-variant");
       lmem[_mMIT] = 1;
     }
     else if (INFILE(_LT_MIT_2)) {
@@ -4014,17 +4093,13 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
         INTERESTING("DRL-1.0");
         lmem[_mMIT] = 1;
       }
-      else if (INFILE(_LT_X11_DISTRIBUTE_MODIFICATIONS_VARIANT)) {
-        INTERESTING("X11-distribute-modifications-variant");
-        lmem[_mMIT] = 1;
-      }
       else if (NOT_INFILE(_LT_INTEL_7)) {
         INTERESTING(lDebug ? "MIT-style(1)" : "MIT-style");
         lmem[_mMIT] = 1;
       }
     }
     else if (INFILE(_LT_BITSTREAM_1)) {
-      INTERESTING(lDebug ? "Bitstream(1)" : "Bitstream");
+      INTERESTING(lDebug ? "Bitstream(1)" : (INFILE(_LT_BITSTREAM_VERA) ? "Bitstream-Vera" : "Bitstream-style"));
       lmem[_mMIT] = 1;
     }
     else if (mCR_X11()) {
@@ -4065,7 +4140,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
       INTERESTING(lDebug ? "MIT-style(ICU)" : "ICU");
       lmem[_mMIT] = 1;
     }
-    else if (INFILE(_LT_ICU_2) && (INFILE(_CR_IBM_1) || INFILE(_CR_IBM_1))) {
+    else if (INFILE(_LT_ICU_2) && (INFILE(_CR_IBM_1) || INFILE(_LT_ICU_GRANT))) {
       INTERESTING(lDebug ? "MIT-style(ICU)" : "ICU");
       lmem[_mMIT] = 1;
     }
@@ -4073,8 +4148,14 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
       INTERESTING(lDebug ? "JasPer(title)" : "JasPer-2.0");
       lmem[_mMIT] = 1;
     }
+    else if (INFILE(_LT_UNICODE_V3)) {
+      INTERESTING("Unicode-3.0");
+      lmem[_fUNICODE] = 1;
+      lmem[_mMIT] = 1;
+    }
     else if (INFILE(_LT_UNICODE_4)) {
-      INTERESTING(lDebug ? "MIT-style(Unicode)" : "Unicode");
+      cp = UNICODEVERS();
+      INTERESTING(lDebug ? "MIT-style(Unicode)" : cp);
       lmem[_fUNICODE] = 1;
       lmem[_mMIT] = 1;
     }
@@ -4103,13 +4184,17 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
    */
   else if (INFILE(_LT_MIT_0) && (INFILE(_LT_MIT_2) || INFILE(_LT_MIT_3) || INFILE(_LT_MIT_4) ||
         INFILE(_LT_MIT_5) || INFILE(_LT_MIT_6) || INFILE(_LT_MIT_7))) {
-    if(INFILE(_LT_MIT_NO_EVIL)) {
+    if(INFILE(_LT_JSON_GOOD_NOT_EVIL)) {
       INTERESTING(lDebug ? "MIT-style(no evil)" : "JSON");
       lmem[_mMIT] = 1;
     }
     else if (INFILE(_LT_X11_5)) {
       if (INFILE(_CR_XFREE86)) {
         INTERESTING(lDebug ? "XFree86(3)" : "XFree86");
+      }
+      /* The Open Group grant: "use, copy, modify, distribute, and sell" */
+      else if (INFILE(_LT_MIT_OPEN_GROUP) && NOT_INFILE(_LT_MIT_1)) {
+        INTERESTING("MIT-open-group");
       }
       else {
         INTERESTING(lDebug ? "X11(3)" : "X11");
@@ -4160,25 +4245,22 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
       INTERESTING(lDebug ? "CMU(2)" : "CMU-style");
       lmem[_mCMU] = 1;
     }
-    else if (!lmem[_mMIT] && mCR_MIT()) {
-      INTERESTING(lDebug ? "MIT(6)" : "MIT");
-      lmem[_mMIT] = 1;
-    }
+    /* Decide on the grant, not on an M.I.T. copyright line */
     else if (!lmem[_mMIT] && INFILE(_LT_HPND_1) && INFILE(_LT_HPND_2)) {
       INTERESTING("HPND-sell-variant");
       lmem[_mMIT] = 1;
     }
+    else if (!lmem[_mMIT] && mCR_MIT()) {
+      INTERESTING(lDebug ? "MIT(6)" : "MIT");
+      lmem[_mMIT] = 1;
+    }
     /*
      * _LT_MIT_6 is very similar to _LT_BSD_2 where MIT-CMU licenses
-     * are also detected. Following else if is the copy from there.
+     * are also detected, so both use cmuVersion().
      */
     else if (!lmem[_mMIT] && INFILE(_LT_CMU_7)) {
-      if (INFILE(_CR_CMU_1) || INFILE(_CR_CMU_2) || INFILE(_CR_BSDCAL)) {
-        INTERESTING("MIT-CMU");
-      }
-      else {
-        INTERESTING("MIT-CMU-style");
-      }
+      cp = CMUVERS();
+      INTERESTING(cp);
       lmem[_mCMU] = 1;
     }
     else if (!lmem[_mMIT]) {
@@ -4304,7 +4386,10 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     }
   }
   else if (INFILE(_LT_X11_3)) {
-    if (mCR_X11()) {
+    if (INFILE(_LT_MARKUS_KUHN_LICENSE)) {
+      INTERESTING("HPND-Markus-Kuhn");
+    }
+    else if (mCR_X11()) {
       INTERESTING(lDebug ? "X11(6)" : "X11");
     }
     /*
@@ -4408,7 +4493,10 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     lmem[_fW3C] = 1;
   }
   else if (INFILE(_LT_W3C_4) && NOT_INFILE(_LT_PNG_ZLIB_2)) {
-    if (INFILE(_CR_W3C)) {
+    if (INFILE(_LT_HTMLTIDY)) {
+      INTERESTING("HTMLTIDY");
+    }
+    else if (INFILE(_CR_W3C)) {
       INTERESTING(lDebug ? "W3C(4)" : "W3C");
     }
     else {
@@ -4425,7 +4513,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     }
     lmem[_fW3C] = 1;
   }
-  else if (INFILE(_LT_W3C_6)) {
+  /* Both DocBook licenses share this sentence */
+  else if (INFILE(_LT_W3C_6) && NOT_INFILE(_LT_DOCBOOK)) {
     if (INFILE(_CR_W3C)) {
       INTERESTING(lDebug ? "W3C(6)" : "W3C");
     }
@@ -4512,7 +4601,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     else if (mCR_MIT()) {
       INTERESTING(lDebug ? "MIT(10)" : "MIT");
     }
-    else if (HASTEXT(_TEXT_TU_BERLIN, 0) && HASTEXT(_LT_FREE_87,0)) {
+    else if ((HASTEXT(_TEXT_TU_BERLIN, 0) || INFILE(_LT_TU_BERLIN_NOTICE)) && HASTEXT(_LT_FREE_87,0)) {
       INTERESTING("TU-Berlin-2.0");
     }
     else {
@@ -4604,7 +4693,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING(lDebug ? "MIT(url)" : "MIT");
     lmem[_mMIT] = 1;
   }
-  else if (HASTEXT(_TEXT_TU_BERLIN, 0) && HASTEXT(_LT_FREE_87,0)) {
+  else if ((HASTEXT(_TEXT_TU_BERLIN, 0) || INFILE(_LT_TU_BERLIN_NOTICE)) && HASTEXT(_LT_FREE_87,0)) {
     INTERESTING("TU-Berlin-1.0");
   }
   else if (INFILE(_LT_NIST_1) && INFILE(_LT_NIST_2)) {
@@ -5114,7 +5203,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   /*
    * Xerox
    */
-  if (HASTEXT(_TEXT_XEROX, 0)) {
+  /* The Xerox license is also used under other copyright holders */
+  if (HASTEXT(_TEXT_XEROX, 0) || INFILE(_LT_XEROX_EXPORT)) {
     if (INFILE(_LT_XEROX_1) || INFILE(_LT_XEROX_2)) {
       if (INFILE(_CR_XEROX_1) || INFILE(_CR_XEROX_2)) {
         INTERESTING("Xerox");
@@ -5196,7 +5286,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING("eGenix");
   }
   else if (INFILE(_LT_PYTHON_4)) {
-        INTERESTING("Python");
+        INTERESTING("Python-2.0");
         lmem[_mPYTHON] = 1;
        }
   else if (!lmem[_mPYTHON] && lmem[_mPYTH_TEXT]) {
@@ -5617,7 +5707,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   cleanLicenceBuffer();
   if (INFILE(_LT_SUN_PRO)) {
-    INTERESTING(lDebug ? "SunPro" : "Freeware");
+    INTERESTING("SunPro");
   }
   cleanLicenceBuffer();
   /*
@@ -5836,7 +5926,13 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
    * Docbook and Open Source Metadata Framework
    */
   if (INFILE(_LT_DOCBOOK)) {
-    if (HASTEXT(_TEXT_DOCBOOK, 0)) {
+    if (INFILE(_LT_DOCBOOK_DTD)) {
+      INTERESTING("DocBook-DTD");
+    }
+    else if (INFILE(_LT_DOCBOOK_SCHEMA)) {
+      INTERESTING("DocBook-Schema");
+    }
+    else if (HASTEXT(_TEXT_DOCBOOK, 0)) {
       INTERESTING("Docbook");
     }
     else if (HASTEXT(_TEXT_METADATA, 0)) {
@@ -5963,12 +6059,9 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
    * QPL
    */
   if (INFILE(_LT_QPL) || INFILE(_LT_QPLref)) {
-    if (INFILE(_TITLE_QPL10_1) || INFILE(_TITLE_QPL10_2)) {
+    /* 1.0 is the only QPL ever published */
+    if (INFILE(_TITLE_QPL10_1) || INFILE(_TITLE_QPL10_2) || INFILE(_TITLE_QPL)) {
       INTERESTING("QPL-1.0");
-      lmem[_mQPL] = 1;
-    }
-    else if (INFILE(_TITLE_QPL)) {
-      INTERESTING("QPL");
       lmem[_mQPL] = 1;
     }
   }
@@ -6300,7 +6393,10 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
    * Princeton
    */
   else if (INFILE(_LT_PRINCETON) && NOT_INFILE(_TITLE_WORDNET)) {
-    if (INFILE(_CR_PRINCETON)) {
+    if (INFILE(_LT_WORDNET_GRANT)) {
+      INTERESTING("WordNet");
+    }
+    else if (INFILE(_CR_PRINCETON)) {
       INTERESTING("Princeton");
     }
     else {
@@ -6338,7 +6434,10 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     }
   }
   else if (INFILE(_LT_USC)) {
-    if (INFILE(_CR_USC)) {
+    if (INFILE(_LT_HPND_EXPORT_US_ACK)) {
+      INTERESTING("HPND-export-US-acknowledgement");
+    }
+    else if (INFILE(_CR_USC)) {
       INTERESTING("USC");
     }
     else {
@@ -6448,10 +6547,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   /*
    * bzip2, named with its version
    */
-  if (INFILE(_TITLE_BZIP2_105)) {
-    INTERESTING("bzip2-1.0.5");
-  }
-  else if (INFILE(_TITLE_BZIP2_106)) {
+  if (INFILE(_TITLE_BZIP2_105) || INFILE(_TITLE_BZIP2_106)) {
     INTERESTING("bzip2-1.0.6");
   }
   else if (INFILE(_LT_BOOST_LAMBDA)) {
@@ -6545,7 +6641,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
         INTERESTING("APSL-2.0");
       }
       else if (INFILE(_TITLE_Ferris)) {
-        INTERESTING(lDebug ? "Ferris-1.2" : "APSL-style");
+        INTERESTING("Ferris-1.2");
       }
       else if (INFILE(_TITLE_APSL_style)) {
         INTERESTING("APSL-style");
@@ -6763,11 +6859,12 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     /*
      * BITSTREAM
      */
+    /* "Bitstream" is a different license (the EULA), so don't report it here */
     if (INFILE(_LT_BITSTREAM_1)) {
-      INTERESTING(lDebug ? "Bitstream(2)" : "Bitstream");
+      INTERESTING(lDebug ? "Bitstream(2)" : (INFILE(_LT_BITSTREAM_VERA) ? "Bitstream-Vera" : "Bitstream-style"));
     }
     else if (INFILE(_LT_BITSTREAM_2)) {
-      INTERESTING(lDebug ? "Bitstream(3)" : "Bitstream");
+      INTERESTING(lDebug ? "Bitstream(3)" : "Bitstream-Charter");
     }
     cleanLicenceBuffer();
     /*
@@ -7037,10 +7134,12 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
    */
   if (!lmem[_fUNICODE]) {
     if (INFILE(_TITLE_UNICODE)) {
-      INTERESTING(lDebug ? "Unicode(4)" : "Unicode");
+      cp = UNICODEVERS();
+      INTERESTING(lDebug ? "Unicode(4)" : cp);
     }
     else if (INFILE(_LT_UNICODE_1) && INFILE(_CR_UNICODE)) {
-      INTERESTING(lDebug ? "Unicode(1)" : "Unicode");
+      cp = UNICODEVERS();
+      INTERESTING(lDebug ? "Unicode(1)" : cp);
     }
     else if (INFILE(_LT_UNICODE_2)) {
       INTERESTING(lDebug ? "Unicode(2)" : "Unicode");
@@ -7474,13 +7573,16 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
    * There are occasions where something is licensed under *either* AFL
    * or OSL, so don't keep AFL-refs in the if-then-else-if chain here.
    */
-  if (INFILE(_LT_AFLref1)) {
-    cp = AFLVERS();
-    INTERESTING(lDebug? "AFL(ref1)" : cp);
-  }
-  else if (INFILE(_LT_AFLref2)) {
-    cp = AFLVERS();
-    INTERESTING(lDebug? "AFL(ref2)" : cp);
+  /* "NOT licensed under the Academic Free License" is not a grant */
+  if (NOT_INFILE(_PHR_NOT_UNDER_AFL)) {
+    if (INFILE(_LT_AFLref1)) {
+      cp = AFLVERS();
+      INTERESTING(lDebug? "AFL(ref1)" : cp);
+    }
+    else if (INFILE(_LT_AFLref2)) {
+      cp = AFLVERS();
+      INTERESTING(lDebug? "AFL(ref2)" : cp);
+    }
   }
   cleanLicenceBuffer();
   /*
@@ -7488,7 +7590,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
    */
   if (INFILE(_LT_INNERNET)) {
     if (INFILE(_TITLE_INNERNET200)) {
-      INTERESTING("InnerNet-2.00");
+      INTERESTING("Inner-Net-2.0");
     }
     else if (HASTEXT(_TEXT_INNERNET, 0)) {
       INTERESTING("InnerNet");
@@ -7498,7 +7600,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     }
   }
   else if (INFILE(_LT_INNERNETref_V2)) {
-    INTERESTING(lDebug ? "InnetNet(v2ref)" : "InnerNet-2.00");
+    INTERESTING(lDebug ? "InnetNet(v2ref)" : "Inner-Net-2.0");
   }
   cleanLicenceBuffer();
   /*
@@ -8398,7 +8500,10 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   /*
    * Zimbra
    */
-  if (INFILE(_TITLE_ZIMBRA_13)) {
+  if (INFILE(_TITLE_ZIMBRA_14)) {
+    INTERESTING("Zimbra-1.4");
+  }
+  else if (INFILE(_TITLE_ZIMBRA_13)) {
      INTERESTING("Zimbra-1.3");
   }
   else if (INFILE(_TITLE_ZIMBRA_12)) {
@@ -8663,13 +8768,14 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   /*
    * SSH
    */
-  if (INFILE(_LT_FREE_72) && HASTEXT(_LT_SSH, REG_EXTENDED)) {
+  if (INFILE(_LT_FREE_72) && INFILE(_LT_SSH)) {
     if (INFILE(_LT_SSH_OpenSSH)) {
       INTERESTING("SSH-OpenSSH");
     }
     else {
       INTERESTING("SSH-short");
     }
+    lmem[_fSSH] = 1;
   }
   cleanLicenceBuffer();
 
@@ -8808,6 +8914,13 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   }
   else if (INFILE(_LT_DUAL_LICENSE_23)) {
     MEDINTEREST(lDebug ? "Dual-license(23)" : "Dual-license");
+    /* Report the GPL half of an "LGPL or GPL" notice */
+    if (INFILE(_PHR_GPL3_ALTERNATIVE_OR_LATER)) {
+      INTERESTING("GPL-3.0-or-later");
+    }
+    if (INFILE(_PHR_GPL2_ALTERNATIVE_OR_LATER)) {
+      INTERESTING("GPL-2.0-or-later");
+    }
   }
   else if (INFILE(_LT_DUAL_LICENSE_24)) {
     MEDINTEREST(lDebug ? "Dual-license(24)" : "Dual-license");
@@ -8928,7 +9041,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   if (INFILE(_SPDX_CC0_10)) {
     INTERESTING("CC0-1.0");
   }
-  else if (INFILE(_TITLE_CC0_10_1) || INFILE(_PHR_CC0_1) || INFILE(_PHR_CC0_2)) {
+  else if (INFILE(_TITLE_CC0_10_1) || INFILE(_PHR_CC0_1) || INFILE(_PHR_CC0_2) || INFILE(_PHR_CC0_NAMED)) {
     INTERESTING("CC0-1.0");
   }
   else if (INFILE(_SPDX_CC0)) {
@@ -9126,12 +9239,12 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING(lDebug ? "GPL_V3_ref" : "GPL-3.0-only");
     lmem[_mGPL] = 1;
   }
-  else if (!lmem[_mGPL] && INFILE(_LT_GPLref22))
+  else if (!lmem[_mGPL] && !cnriGplHistory && INFILE(_LT_GPLref22))
   {
     INTERESTING(lDebug ? "GPLref22" : "GPL");
     lmem[_mGPL] = 1;
   }
-  else if (!lmem[_mGPL] && NOT_INFILE(_LT_IGNORE_CLAUSE_2) && INFILE(_LT_GPLref21))
+  else if (!lmem[_mGPL] && NOT_INFILE(_LT_IGNORE_CLAUSE_2) && INFILE(_LT_GPLref21) && !cnriGplHistory)
   {
     INTERESTING(lDebug ? "GPLref21" : "GPL");
     lmem[_mGPL] = 1;
@@ -9189,7 +9302,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   /* open cascade technology public license */
   if (INFILE(_TITLE_OPEN_CASCADE))
   {
-    INTERESTING("OpenCASCADE-PL");
+    INTERESTING("OCCT-PL");
   }
   cleanLicenceBuffer();
   /*  KnowledgeTree Public License */
@@ -9366,6 +9479,10 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
       if (CANSKIP(i, _KW_distribut, _FREE_first_dist,
           _FREE_last_dist)) {
         i = _FREE_last_dist;
+        continue;
+      }
+      /* The SSH notice already covers this claim */
+      if (lmem[_fSSH] && _FREECLAIM_first + i == _LT_FREE_72) {
         continue;
       }
       if (INFILE(_FREECLAIM_first+i)) {
@@ -10108,7 +10225,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   /*
    * Cryptographic Autonomy License
    */
-  if (INFILE(_LT_CAL_10_CWE)) {
+  /* The license text itself shows both notices, so skip it */
+  if (INFILE(_LT_CAL_10_CWE) && NOT_INFILE(_LT_CAL_10_NOTICES)) {
     INTERESTING("CAL-1.0-Combined-Work-Exception");
   }
   else if (INFILE(_LT_CAL_10)) {
@@ -11295,8 +11413,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
   if (INFILE(_LT_DCO_1_0)) {
     INTERESTING("DCO-1.0");
   }
-  cleanLicenceBuffer();
-  if (INFILE(_LT_DCO_1_1)) {
+  /* 1.0 and 1.1 have the same body; only the 1.0 heading differs */
+  else if (INFILE(_LT_DCO_1_1)) {
     INTERESTING("DCO-1.1");
   }
   cleanLicenceBuffer();
@@ -12229,7 +12347,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING("Sun-Java-Transaction-API-License");
   }
   cleanLicenceBuffer();
-  if (INFILE(_LT_SUN_JSR_SPEC_04_2006)) {
+  /* A 2006 Sun copyright line alone is not enough */
+  if (INFILE(_LT_SUN_JSR_SPEC_04_2006) && INFILE(_LT_SUN_SPEC_COMPLIANT_GRANT)) {
     INTERESTING("Sun-JSR-Specification-04-2006");
   }
   cleanLicenceBuffer();
@@ -12827,7 +12946,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     if (INFILE(_TITLE_OGDL_TAIWAN_10)) {
       INTERESTING(lDebug ? "OGDL(title)" : "OGDL-Taiwan-1.0");
     }
-    if (INFILE(_TITLE_GD)) {
+    if (INFILE(_TITLE_GD) || INFILE(_LT_GD_PERMISSION)) {
       INTERESTING(lDebug ? "GD(title)" : "GD");
     }
     if (INFILE(_TITLE_CDL_10)) {
@@ -12950,7 +13069,8 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     if (INFILE(_TITLE_ZEND_20)) {
       INTERESTING(lDebug ? "Zend(title)" : "Zend-2.0");
     }
-    if (INFILE(_TITLE_PSF_20)) {
+    /* Python-2.0 also starts with the PSF agreement */
+    if (INFILE(_TITLE_PSF_20) && NOT_INFILE(_TITLE_PYTHON_20_1) && NOT_INFILE(_TITLE_PYTHON_20_2)) {
       INTERESTING(lDebug ? "PSF(title)" : "PSF-2.0");
     }
     if (INFILE(_TITLE_UBOOT_EXC_20)) {
@@ -13166,6 +13286,52 @@ char *sisslVersion(char *filetext, int size, int isML, int isPS)
     lstr = "SISSL";
   }
   return lstr;
+}
+
+/**
+ * \brief Check for the Unicode data files and software license versions
+ * \param filetext file content
+ * \param size file size
+ * \param isML file is HTML/XML
+ * \param isPS file is PostScript
+ * \return the Unicode license shortname
+ */
+char *unicodeVersion(char *filetext, int size, int isML, int isPS)
+{
+  /* Older copies list the ICU repository, newer ones point to the terms of use */
+  if (INFILE(_LT_UNICODE_DFS_2016) || INFILE(_LT_UNICODE_DFS_DEFINITIONS)) {
+    return "Unicode-DFS-2016";
+  }
+  if (INFILE(_LT_UNICODE_DFS_2015)) {
+    return "Unicode-DFS-2015";
+  }
+  return "Unicode";
+}
+
+/**
+ * \brief Get the shortname for an MIT-CMU style permission notice
+ * \param filetext file content
+ * \param size file size
+ * \param isML file is HTML/XML
+ * \param isPS file is PostScript
+ * \return the license shortname
+ */
+char *cmuVersion(char *filetext, int size, int isML, int isPS)
+{
+  /* MIT-CMU starts with "by obtaining, using, and/or copying" */
+  if (INFILE(_CR_CMU_1) || INFILE(_CR_CMU_2) || INFILE(_CR_BSDCAL) ||
+      (INFILE(_LT_MIT_CMU_PREAMBLE) && NOT_INFILE(_LT_SECRET_LABS_NAME))) {
+    return "MIT-CMU";
+  }
+  /* No name clause, only a one-line disclaimer */
+  if (INFILE(_LT_HPND_PBMPLUS)) {
+    return "HPND-Pbmplus";
+  }
+  /* The HPND disclaimer, whoever the copyright holder is */
+  if (INFILE(_LT_HPND_DISCLAIMS)) {
+    return "HPND";
+  }
+  return "MIT-CMU-style";
 }
 
 /**
@@ -13574,8 +13740,12 @@ char *pythonVersion(char *filetext, int size, int isML, int isPS)
   else if (INFILE(_TITLE_PYTHON_20_1) || INFILE(_TITLE_PYTHON_20_2)) {
     lstr = "Python-2.0";
   }
+  /* Only the PSF agreement, without BeOpen and CNRI */
+  else if (INFILE(_TITLE_PSF_20)) {
+    lstr = "PSF-2.0";
+  }
   else {
-    lstr = "Python";
+    lstr = "Python-2.0";
   }
   return lstr;
 }
@@ -13891,6 +14061,30 @@ char *agplVersion(char *filetext, int size, int isML, int isPS)
 }
 
 /**
+ * \brief Get the SPDX invariants variant of a GFDL shortname
+ * \param base GFDL-1.x-only or GFDL-1.x-or-later
+ * \param invariants 1 if invariant sections or cover texts are named
+ * \return the variant shortname, or base if there is none
+ */
+static char *gfdlInvariantsVariant(char *base, int invariants)
+{
+  static const char *names[][3] = {
+    {"GFDL-1.1-only", "GFDL-1.1-invariants-only", "GFDL-1.1-no-invariants-only"},
+    {"GFDL-1.1-or-later", "GFDL-1.1-invariants-or-later", "GFDL-1.1-no-invariants-or-later"},
+    {"GFDL-1.2-only", "GFDL-1.2-invariants-only", "GFDL-1.2-no-invariants-only"},
+    {"GFDL-1.2-or-later", "GFDL-1.2-invariants-or-later", "GFDL-1.2-no-invariants-or-later"},
+    {"GFDL-1.3-only", "GFDL-1.3-invariants-only", "GFDL-1.3-no-invariants-only"},
+    {"GFDL-1.3-or-later", "GFDL-1.3-invariants-or-later", "GFDL-1.3-no-invariants-or-later"},
+  };
+  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    if (strcmp(base, names[i][0]) == 0) {
+      return (char *) names[i][invariants ? 1 : 2];
+    }
+  }
+  return base;
+}
+
+/**
  * \brief Check for GFDL versions
  * \param filetext  File content
  * \param size      File size
@@ -13901,6 +14095,7 @@ char *agplVersion(char *filetext, int size, int isML, int isPS)
 char *gfdlVersion(char *filetext, int size, int isML, int isPS)
 {
   char *lstr = NULL_STR;
+  int fullText = 0;
   /* */
 #ifdef  PROC_TRACE
   traceFunc("== gfdlVersion()\n");
@@ -13911,8 +14106,10 @@ char *gfdlVersion(char *filetext, int size, int isML, int isPS)
    * under 1.1 or later - have to be careful what we're looking for, and in a
    * specific order
    */
+  /* A manual can include the full license and still say "or any later version" */
   if (INFILE(_TITLE_GFDL_V13_FULL_LICENSE)) {
-    lstr = "GFDL-1.3-only";
+    lstr = INFILE(_PHR_GFDL_V13_REAL_OR_LATER) ? "GFDL-1.3-or-later" : "GFDL-1.3-only";
+    fullText = 1;
     /* Full GFDL-1.3 license text has a reference to Creative Commons */
     if (HASTEXT(_LT_CC_ref, REG_EXTENDED)) {
       lmem[_fCCBY] = 1;
@@ -13925,7 +14122,8 @@ char *gfdlVersion(char *filetext, int size, int isML, int isPS)
     lstr = lDebug ? "GFDL-1.3-only(#1)" : "GFDL-1.3-only";
   }
   else if (INFILE(_TITLE_GFDL_V12_FULL_LICENSE)) {
-    lstr = lDebug ? "GFDL-1.2-only(#1)" : "GFDL-1.2-only";
+    lstr = lDebug ? "GFDL-1.2-only(#1)" : (INFILE(_PHR_GFDL_V12_REAL_OR_LATER) ? "GFDL-1.2-or-later" : "GFDL-1.2-only");
+    fullText = 1;
   }
   else if (INFILE(_PHR_FSF_V12_OR_LATER) ||
       INFILE(_TITLE_GFDL_V12_OR_LATER)) {
@@ -13935,7 +14133,8 @@ char *gfdlVersion(char *filetext, int size, int isML, int isPS)
     lstr = lDebug ? "GFDL-1.2-only(#1)" : "GFDL-1.2-only";
   }
   else if (INFILE(_TITLE_GFDL_V11_FULL_LICENSE)) {
-    lstr = lDebug ? "GFDL-1.1-only(#1)" : "GFDL-1.1-only";
+    lstr = lDebug ? "GFDL-1.1-only(#1)" : (INFILE(_PHR_GFDL_V11_REAL_OR_LATER) ? "GFDL-1.1-or-later" : "GFDL-1.1-only");
+    fullText = 1;
   }
   else if (INFILE(_PHR_FSF_V11_OR_LATER) ||
       INFILE(_TITLE_GFDL_V11_OR_LATER)) {
@@ -13952,6 +14151,15 @@ char *gfdlVersion(char *filetext, int size, int isML, int isPS)
   }
   else {
     lstr = "GFDL";
+  }
+  if (!lDebug && strcmp(lstr, "GFDL") != 0) {
+    /* With the full license text, ignore its example notice and use the real one */
+    if (fullText ? INFILE(_PHR_GFDL_REAL_INVARIANTS) : INFILE(_PHR_GFDL_INVARIANTS_BEING)) {
+      lstr = gfdlInvariantsVariant(lstr, 1);
+    }
+    else if (fullText ? INFILE(_PHR_GFDL_REAL_NO_INVARIANTS) : INFILE(_PHR_GFDL_NO_INVARIANTS)) {
+      lstr = gfdlInvariantsVariant(lstr, 0);
+    }
   }
   return lstr;
 }
@@ -14059,6 +14267,11 @@ char *lgplVersion(char *filetext, int size, int isML, int isPS)
   }
   else if (INFILE(_SPDX_LGPL_30)) {
     lstr = "LGPL-3.0-only";
+  }
+  /* A grant that names no version allows any version; "Lesser" first names 2.1 */
+  else if (INFILE(_PHR_LGPL_UNVERSIONED_GRANT) && NOT_INFILE(_PHR_LGPL_COPYING_POINTER)
+      && NOT_INFILE(_PHR_LGPL_GRANT_VERSIONED)) {
+    lstr = INFILE(_PHR_LGPL_LIBRARY_UNVERSIONED_GRANT) ? "LGPL-2.0-or-later" : "LGPL-2.1-or-later";
   }
   else {
     lstr = "LGPL";
@@ -14243,6 +14456,11 @@ char *gplVersion(char *filetext, int size, int isML, int isPS)
   }
   if (lstr == NULL_STR && NOT_INFILE(_PHR_JYTHON_NOTGPL) && !HASTEXT(_TITLE_QT_GPL_EXCEPTION_10, 0) && !HASTEXT(_LT_OPENBSD_GPL_EXCEPTION, 0)) {
     lstr = lDebug ? "GPL(NULL)" : "GPL";
+    /* A grant that names no version allows any version, unless COPYING says which */
+    if (INFILE(_PHR_GPL_UNVERSIONED_GRANT) && NOT_INFILE(_PHR_GPL_COPYING_POINTER)
+        && NOT_INFILE(_PHR_GPL_GRANT_VERSIONED)) {
+      lstr = "GPL-1.0-or-later";
+    }
   }
   return lstr;
 }
@@ -14845,8 +15063,8 @@ int findPhrase(int index, char *filetext, int size, int isML, int isPS,
         }
         for (ptr = sp->buf+seo; cp < ptr; cp++) {
           /* the 0 of "3.0" is the same version */
-          if (*cp == '0' && cp - 1 >= sp->buf
-              && (*(cp - 1) == '3' || (cp - 2 >= sp->buf && *(cp - 2) == '3' && !isalnum(*(cp - 1))))) {
+          if (*cp == '0' && cp - 1 >= (char *) sp->buf
+              && (*(cp - 1) == '3' || (cp - 2 >= (char *) sp->buf && *(cp - 2) == '3' && !isalnum(*(cp - 1))))) {
             continue;
           }
           if (isdigit(*cp) && *cp != '3') {
@@ -16862,7 +17080,7 @@ void spdxReference(char *filetext, int size, int isML, int isPS)
       INTERESTING("BSD-2-Clause-Patent");
     }
     if (INFILE(_TITLE_FN_BSD_2_CLAUSE_NETBSD)) {
-      INTERESTING("BSD-2-Clause-NetBSD");
+      INTERESTING("BSD-2-Clause");
     }
     if (INFILE(_TITLE_FN_0BSD)) {
       INTERESTING("0BSD");
@@ -17154,10 +17372,7 @@ void spdxReference(char *filetext, int size, int isML, int isPS)
   if ((hasSpdxDecl && INFILE(_SPDX_0BSD))) {
     INTERESTING("0BSD");
   }
-  if ((hasSpdxDecl && INFILE(_SPDX_bzip2_105))) {
-    INTERESTING("bzip2-1.0.5");
-  }
-  else if ((hasSpdxDecl && INFILE(_SPDX_bzip2_106))) {
+  if (hasSpdxDecl && (INFILE(_SPDX_bzip2_105) || INFILE(_SPDX_bzip2_106))) {
     INTERESTING("bzip2-1.0.6");
   }
   if ((hasSpdxDecl && INFILE(_SPDX_Caldera))) {
@@ -17196,7 +17411,7 @@ void spdxReference(char *filetext, int size, int isML, int isPS)
   if ((hasSpdxDecl && INFILE(_SPDX_CPL_10))) {
     INTERESTING("CPL-1.0");
   }
-  if ((hasSpdxDecl && INFILE(_SPDX_CAL_10_Combined_Work_Exception))) {
+  if ((hasSpdxDecl && INFILE(_SPDX_CAL_10_Combined_Work_Exception) && NOT_INFILE(_LT_CAL_10_NOTICES))) {
     INTERESTING("CAL-1.0-Combined-Work-Exception");
   }
   else if ((hasSpdxDecl && INFILE(_SPDX_CAL_10))) {
@@ -18339,8 +18554,11 @@ void copyleftExceptions(char *filetext, int size, int isML, int isPS)
   else if (INFILE(_LT_Bison_exception_22)) {
     INTERESTING("Bison-exception-2.2");
   }
-  else if (INFILE(_LT_Bison_exception_1) || INFILE(_LT_Bison_exception_2)) {
-    INTERESTING("Bison-exception");
+  else if (INFILE(_LT_Bison_exception_1)) {
+    INTERESTING("Bison-exception-1.24");
+  }
+  else if (INFILE(_LT_Bison_exception_2)) {
+    INTERESTING("Bison-exception-2.2");
   }
   else if (INFILE(_LT_Bootloader_exception)) {
     INTERESTING("Bootloader-exception");
@@ -18353,7 +18571,8 @@ void copyleftExceptions(char *filetext, int size, int isML, int isPS)
     if (INFILE(_LT_mif_exception)) {
       INTERESTING("Fawkes-Runtime-exception");
     }
-    else {
+    /* The ZeroMQ exception has the same linking sentence */
+    else if (NOT_INFILE(_LT_LGPL_3_0_ZEROMQ)) {
       INTERESTING("Classpath-exception-2.0");
     }
   }
@@ -18366,6 +18585,12 @@ void copyleftExceptions(char *filetext, int size, int isML, int isPS)
   else if (HASTEXT(_TITLE_DigiRule_FOSS_exception, 0) || INFILE(_LT_DigiRule_FOSS_exception)) {
     INTERESTING("DigiRule-FOSS-exception");
   }
+  else if (INFILE(_LT_DBMX_FOSS_exception)) {
+    INTERESTING("DBMX-FOSS-exception-1.0.9");
+  }
+  else if (INFILE(_LT_DBMX_linking_exception)) {
+    INTERESTING("DBMX-linking-exception-1.0");
+  }
   else if (INFILE(_LT_eCos_exception) && INFILE(_LT_GPL_EXCEPT_7)) {
     INTERESTING("eCos-exception-2.0");
   }
@@ -18375,10 +18600,11 @@ void copyleftExceptions(char *filetext, int size, int isML, int isPS)
   else if (HASTEXT(_TEXT_FONT, REG_EXTENDED) || INFILE(_LT_FONT_EXCEPTION_20)) {
     INTERESTING("Font-exception-2.0");
   }
-  else if (HASTEXT(_LT_freertos_exception_20, 0)) {
+  /* The header refers to the exception that ships as version 2.0 */
+  else if (HASTEXT(_LT_freertos_exception_20, 0) || INFILE(_LT_freertos_exception_1)) {
     INTERESTING("freertos-exception-2.0");
   }
-  else if (INFILE(_LT_freertos_exception_1) || INFILE(_LT_freertos_exception_2)) {
+  else if (INFILE(_LT_freertos_exception_2)) {
     INTERESTING("freertos-exception");
   }
   else if (INFILE(_LT_GCC_exception_31_1) || INFILE(_LT_GCC_exception_31_2)) {
@@ -18479,7 +18705,9 @@ void copyleftExceptions(char *filetext, int size, int isML, int isPS)
   else if (INFILE(_LT_GPL_UPX_EXCEPT) && !HASTEXT(_LT_IGNORE_CLAUSE, REG_EXTENDED)) {
     INTERESTING("UPX-exception");
   }
-  else if (INFILE(_URL_mysql_floss_exception) || HASTEXT(_TITLE_mysql_floss_exception, 0)) {
+  /* The same URL now serves the Oracle FOSS exception */
+  else if ((INFILE(_URL_mysql_floss_exception) || HASTEXT(_TITLE_mysql_floss_exception, 0))
+      && NOT_INFILE(_LT_GPL_2_0_ORACLE_MYSQL_FOSS) && NOT_INFILE(_LT_ORACLE_MYSQL_FOSS_EXCEPTION_2_0)) {
     INTERESTING(lDebug ? "mysql-floss-exception(URL)" : "mysql-floss-exception");
   }
   else if (INFILE(_TITLE_Oracle_foss_exception) || INFILE(_LT_Oracle_foss_exception)) {

@@ -164,6 +164,10 @@ typedef struct
     GTree* host_list;       ///< List of all hosts available to the scheduler
     GList* host_queue;      ///< Round-robin queue for choosing which host use next
 
+    /* meta agents and hosts replaced by a config reload, kept until no agent uses them */
+    GList* retired_meta_agents; ///< Replaced meta_agent_t still referenced by running agents
+    GList* retired_hosts;       ///< Replaced host_t still referenced by running agents
+
     /* used exclusively in interface.c */
     gboolean      i_created;    ///< Has the interface been created
     gboolean      i_terminate;  ///< Has the interface been terminated
@@ -202,7 +206,7 @@ void scheduler_sig_handle(int signo);
 void scheduler_signal(scheduler_t* scheduler);
 void scheduler_update(scheduler_t* scheduler);
 
-void g_tree_clear(GTree* tree);
+void scheduler_release_retired(scheduler_t* scheduler);
 
 extern int      verbose;
 extern int      closing;

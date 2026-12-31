@@ -136,8 +136,7 @@ class ChangeLicenseBulk extends DefaultPlugin
     }
 
     // Handle adding text phrase to custom_phrase table if checkbox is checked
-    $addToCustomPhrase = intval($request->get('addToCustomPhrase'));
-    if ($addToCustomPhrase == 1) {
+    if ($this->isAddToCustomPhraseAllowed($request)) {
       $this->importBulkDataToCustomPhrase($bulkId, $userId, $groupId);
     }
     $upload = $this->uploadDao->getUpload($uploadId);
@@ -156,6 +155,19 @@ class ChangeLicenseBulk extends DefaultPlugin
       throw new Exception(str_replace('<br>', "\n", $errorMsg));
     }
     return $jqId;
+  }
+
+  /**
+   * @brief Whether the bulk text may be saved as a custom phrase
+   *
+   * Phrases apply to every group, so only admins may add them, as only they
+   * see the option in the UI.
+   * @param Request $request
+   * @return bool True if asked for and the user is an admin
+   */
+  public function isAddToCustomPhraseAllowed(Request $request)
+  {
+    return intval($request->get('addToCustomPhrase')) == 1 && Auth::isAdmin();
   }
 
   /**

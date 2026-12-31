@@ -552,6 +552,49 @@ class ClearingDaoTest extends \PHPUnit\Framework\TestCase
   }
 
 
+  public function testFilesForDecisionTypeKeepRemovedLicensesAndUnlicensedFiles()
+  {
+    $user = 1;
+    $groupId = 601;
+    $t = -100;
+    // 303: FOO kept, BAR removed; 306: only BAZ, removed; 305: no event.
+    // Removed licenses stay listed so reviewers see every license decided on.
+    $this->buildProposals(array(
+        array(303, $user, $groupId, 401, false, $t),
+        array(303, $user, $groupId, 402, true, $t),
+        array(306, $user, $groupId, 403, true, $t)
+      ), $eventId = 0);
+    $type = DecisionTypes::IRRELEVANT;
+    $scope = DecisionScopes::ITEM;
+    $this->buildDecisions(array(
+        array(303, $user, $groupId, $type, $t, $scope, array($eventId, $eventId + 1)),
+        array(305, $user, $groupId, $type, $t, $scope, array()),
+        array(306, $user, $groupId, $type, $t, $scope, array($eventId + 2))
+      ));
+    $treeBounds = M::mock(ItemTreeBounds::class);
+    $treeBounds->shouldReceive('getLeft')->andReturn(1);
+    $treeBounds->shouldReceive('getRight')->andReturn(8);
+    $treeBounds->shouldReceive('getUploadTreeTableName')->andReturn("uploadtree");
+    $treeBounds->shouldReceive('getUploadId')->andReturn(102);
+    $this->uploadDao->shouldReceive('getGlobalDecisionSettingsFromInfo')
+      ->withArgs([102])->andReturn(false);
+
+    $rows = $this->clearingDao->getFilesForDecisionTypeFolderLevel($treeBounds, $groupId, true, 'irrelevant');
+
+    $licensesPerItem = array();
+    foreach ($rows as $row) {
+      $item = intval($row['uploadtree_pk']);
+      if (!array_key_exists($item, $licensesPerItem)) {
+        $licensesPerItem[$item] = array();
+      }
+      if ($row['shortname'] !== null) {
+        $licensesPerItem[$item][] = $row['shortname'];
+      }
+    }
+    ksort($licensesPerItem);
+    assertThat($licensesPerItem, is(array(303 => array('FOO', 'BAR'), 305 => array(), 306 => array('BAZ'))));
+  }
+
   public function testMainLicenseIds()
   {
     $this->testDb->createPlainTables(array('upload_clearing_license'));
