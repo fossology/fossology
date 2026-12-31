@@ -15,6 +15,7 @@ namespace Fossology\UI\Api\Controllers;
 use Fossology\CliXml\UI\CliXmlGeneratorUi;
 use Fossology\DecisionExporter\UI\FoDecisionExporter;
 use Fossology\DecisionImporter\UI\AgentDecisionImporterPlugin;
+use Fossology\Lib\Util\FileOperation;
 use Fossology\ReadmeOSS\UI\ReadMeOssPlugin;
 use Fossology\Spdx\UI\SpdxTwoGeneratorUi;
 use Fossology\Spdx\UI\SpdxThreeGeneratorUi;
@@ -418,9 +419,7 @@ class ReportController extends RestController
     // moving the uploaded file to the ReportImport Directory
     global $SysConf;
     $fileBase = $SysConf['FOSSOLOGY']['path'] . "/ReportImport/";
-    if (!is_dir($fileBase)) {
-      mkdir($fileBase, 0755, true);
-    }
+    FileOperation::createRepositoryDir($fileBase);
     $targetFile = time() . '_' . rand() . '_' . $slimFile->getClientFilename();
     $slimFile->moveTo($fileBase . $targetFile);
 

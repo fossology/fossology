@@ -824,6 +824,7 @@ FUNCTION void processFile(char *fileToScan)
   listInit(&cur.lList, 0, "license-list");
 
   processRawSource();
+  releaseRegexStates();
 
   /* freeAndClearScan(&cur); */
 } /* Process File */

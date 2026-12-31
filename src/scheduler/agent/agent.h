@@ -88,6 +88,7 @@ typedef struct
     char* version;              ///< the version of the agent that is running on all hosts
     int valid;                  ///< flag indicating if the meta_agent is valid
     int run_count;              ///< the count of agents in running state
+    int refs;                   ///< agents that point to this meta agent, kept by the event loop
 } meta_agent_t;
 
 /**
@@ -150,7 +151,19 @@ void agent_create_event(scheduler_t* scheduler, agent_t* agent);
 void agent_ready_event(scheduler_t* scheduler, agent_t* agent);
 void agent_update_event(scheduler_t* scheduler, void* unused);
 void agent_fail_event(scheduler_t* scheduler, agent_t* agent);
+/**
+ * @brief Argument for agent_fail_event_pid() and agent_ready_event_pid().
+ *
+ * Holds the pid and agent pointer so the deferred handler can check it is the
+ * same agent before using it.
+ */
+typedef struct
+{
+  pid_t    pid;    ///< pid of the agent the event is for
+  agent_t* agent;  ///< expected agent pointer, only compared
+} agent_pid_arg;
 void agent_fail_event_pid(scheduler_t* scheduler, void* arg);
+void agent_ready_event_pid(scheduler_t* scheduler, void* arg);
 void list_agents_event(scheduler_t* scheduler, GOutputStream* ostr);
 
 void agent_transition(agent_t* agent, agent_status new_status);

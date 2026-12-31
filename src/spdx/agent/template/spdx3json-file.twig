@@ -3,6 +3,7 @@
 
    SPDX-License-Identifier: FSFAP
 #}
+{% set fileRef = "https://spdx.org/rdf/3.0.0/terms/Software/File#SPDXRef-item" ~ fileId %}{% set conclusionRef = fileRef ~ "-concludedLicense" %}
 {% set dualLicense = false %}{% set textPrintedList = [] %}
 {% if fileData.concludedLicenses|length > 2 %}
 {% for res in fileData.concludedLicenses %}
@@ -47,13 +48,13 @@
   },{{ "\n" }}{%~ if fileData.isCleared() %}{# File clearing decisions #}{%~ if fileData.concludedLicenses|default is empty %}
   {
     "type": "expandedlicensing_IndividualLicensingInfo",
-    "spdxId": "https://spdx.org/rdf/3.0.0/terms/Software/File#SPDXRef-item{{ fileId }}#NoneLicense",
+    "spdxId": "{{ conclusionRef }}#NoneLicense",
     "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1"
   },{%~ elseif fileData.concludedLicenses|length > 1 %}
   { {{ "\n" }}{% if dualLicense %}
     "type": "expandedlicensing_DisjunctiveLicenseSet",{% else %}
     "type": "expandedlicensing_ConjunctiveLicenseSet",{% endif %}{{ "\n" }}{# End dual license check #}
-    "spdxId": "https://spdx.org/rdf/3.0.0/terms/Software/File#SPDXRef-item{{ fileId }}",
+    "spdxId": "{{ conclusionRef }}",
     "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
     "expandedlicensing_member": [{{ "\n" }}{%~ for res in fileData.concludedLicenses %}{%~ if licenseList[res].licenseObj.spdxId starts with 'LicenseRef-' or licenseList[res].licenseObj.shortName starts with 'LicenseRef-' %}{%- set licId = licenseList[res].licenseObj.spdxId %}{% if licenseList[res].licenseObj.shortName starts with 'LicenseRef-' %}{% set licId = licenseList[res].licenseObj.shortName %}{%- endif %}
       {
@@ -64,7 +65,7 @@
       {
         "type": "expandedlicensing_ListedLicense",
         "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
-        "spdxId": "https://spdx.org/rdf/3.0.0/terms/Software/File#SPDXRef-item{{ fileId }}#{{licenseList[res].licenseObj.spdxId|replace({' ': '-'})|e}}",{{ "\n" }}{% if licenseList[res].licenseObj.url is not empty %}{% if '&' in licenseList[res].licenseObj.url %}
+        "spdxId": "{{ conclusionRef }}#{{licenseList[res].licenseObj.spdxId|replace({' ': '-'})|url_encode }}",{{ "\n" }}{% if licenseList[res].licenseObj.url is not empty %}{% if '&' in licenseList[res].licenseObj.url %}
         "expandedlicensing_seeAlso": ["{{ licenseList[res].licenseObj.url|url_encode }}"],{% else %}
         "expandedlicensing_seeAlso": ["{{ licenseList[res].licenseObj.url }}"],{% endif %}{% endif %}
         "simplelicensing_licenseText": "<text> {{ licenseList[res].licenseObj.text
@@ -75,7 +76,7 @@
       {
         "type": "simplelicensing_AnyLicenseInfo",
         "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
-        "spdxId": "{{ uri }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|url_encode }}",
+        "spdxId": "{{ conclusionRef }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|url_encode }}",
         "name": "{{ licenseList[res].licenseObj.fullName|e }}"
       }{% if not loop.last %},{{ "\n" }}{% endif %}{%~ endif %}{%~ endif %}{# End printing license conclusion #}{{ "\n" }}{%~ endfor %}
     ]
@@ -83,12 +84,12 @@
   {
     "type": "simplelicensing_AnyLicenseInfo",
     "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
-    "spdxId": "https://spdx.org/rdf/3.0.0/terms/Software/File#SPDXRef-item{{ fileId }}#{{ licId|replace({' ': '-'})|url_encode }}"
+    "spdxId": "{{ conclusionRef }}#{{ licId|replace({' ': '-'})|url_encode }}"
   },{%~ else %}{%~ if res not in textPrintedList and not licenseList[res].isTextPrinted() ~%}{# License to be printed #}{%~ set textPrintedList = textPrintedList|merge([res]) %}
   {
     "type": "expandedlicensing_ListedLicense",
     "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
-    "spdxId": "https://spdx.org/rdf/3.0.0/terms/Software/File#SPDXRef-item{{ fileId }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|e }}",{{ "\n" }}{% if licenseList[res].licenseObj.url is not empty %}{% if '&' in licenseList[res].licenseObj.url %}
+    "spdxId": "{{ conclusionRef }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|url_encode }}",{{ "\n" }}{% if licenseList[res].licenseObj.url is not empty %}{% if '&' in licenseList[res].licenseObj.url %}
         "expandedlicensing_seeAlso": [
           "{{ licenseList[res].licenseObj.url|url_encode }}"
           ],{{ "\n" }}{% else %}
@@ -103,14 +104,38 @@
   {
     "type": "simplelicensing_AnyLicenseInfo",
     "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
-    "spdxId": "https://spdx.org/rdf/3.0.0/terms/Software/File#SPDXRef-item{{ fileId }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|url_encode }}",
+    "spdxId": "{{ conclusionRef }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|url_encode }}",
     "name": "{{ licenseList[res].licenseObj.fullName|e }}"
   },{% endif %} {%~ endif %}{# End printing single conclusion #}{% endif %} {%~ else %}{# No concluded licenses #}
   {
     "type": "expandedlicensing_IndividualLicensingInfo",
-    "spdxId": "https://spdx.org/rdf/3.0.0/terms/Software/File#SPDXRef-item{{ fileId }}#NoAssertionLicense",
+    "spdxId": "{{ conclusionRef }}#NoAssertionLicense",
     "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1"
-  },{% endif %}{# End license conclusion block #}{%~ if fileData.scanners|default is empty %}{{ "\n" }}
+  },{% endif %}{# End license conclusion block #}
+{#- One relationship per file states its conclusion. #}
+  {
+    "type": "Relationship",
+    "spdxId": "{{ fileRef }}-hasConcludedLicense",
+    "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
+    "from": "{{ fileRef }}",
+    "to": [
+      {%- if not fileData.isCleared() %}
+      "{{ conclusionRef }}#NoAssertionLicense"
+      {%- elseif fileData.concludedLicenses|default is empty %}
+      "{{ conclusionRef }}#NoneLicense"
+      {%- elseif fileData.concludedLicenses|length > 1 %}
+      "{{ conclusionRef }}"
+      {%- else %}
+        {%- set res = fileData.concludedLicenses[0] %}
+        {%- set licId = licenseList[res].licenseObj.spdxId %}
+        {%- if licenseList[res].licenseObj.shortName starts with 'LicenseRef-' %}
+          {%- set licId = licenseList[res].licenseObj.shortName %}
+        {%- endif %}
+      "{{ conclusionRef }}#{{ licId|replace({' ': '-'})|url_encode }}"
+      {%- endif %}
+    ],
+    "relationshipType": "hasConcludedLicense"
+  },{%~ if fileData.scanners|default is empty %}{{ "\n" }}
   {
     "type": "Annotation",
     "spdxId": "https://spdx.org/rdf/3.0.0/terms/Software/File#SPDXRef-item{{ fileId }}#NoAssertionLicense",

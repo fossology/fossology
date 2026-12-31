@@ -1,0 +1,45 @@
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:spdx="http://spdx.org/rdf/terms#"
+    xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+    xml:base="http://localhost/repo/spdx2-minimal.spdx.rdf">
+<spdx:SpdxDocument rdf:about="http://localhost/repo/spdx2-minimal.spdx.rdf#SPDXRef-DOCUMENT">
+  <spdx:specVersion>SPDX-2.3</spdx:specVersion>
+  <spdx:name>minimal</spdx:name>
+  <spdx:relationship>
+    <spdx:Relationship>
+      <spdx:relationshipType rdf:resource="http://spdx.org/rdf/terms#relationshipType_describes" />
+      <spdx:relatedSpdxElement>
+        <spdx:Package rdf:about="#SPDXRef-upload1">
+          <spdx:name>minimal.tar.gz</spdx:name>
+          <spdx:hasFile>
+            <spdx:File rdf:about="#SPDXRef-item2">
+              <spdx:fileName>minimal.tar.gz/minimal/main.c</spdx:fileName>
+              <spdx:checksum>
+                <spdx:Checksum>
+                  <spdx:algorithm rdf:resource="http://spdx.org/rdf/terms#checksumAlgorithm_sha1" />
+                  <spdx:checksumValue>a9993e364706816aba3e25717850c26c9cd0d89d</spdx:checksumValue>
+                </spdx:Checksum>
+              </spdx:checksum>
+              <spdx:checksum>
+                <spdx:Checksum>
+                  <spdx:algorithm rdf:resource="http://spdx.org/rdf/terms#checksumAlgorithm_md5" />
+                  <spdx:checksumValue>900150983cd24fb0d6963f7d28e17f72</spdx:checksumValue>
+                </spdx:Checksum>
+              </spdx:checksum>
+              <spdx:licenseConcluded>
+                <spdx:ListedLicense rdf:about="http://spdx.org/licenses/MIT">
+                  <spdx:name>MIT License</spdx:name>
+                  <spdx:licenseId>MIT</spdx:licenseId>
+                  <spdx:licenseText>Permission is hereby granted, free of charge.</spdx:licenseText>
+                </spdx:ListedLicense>
+              </spdx:licenseConcluded>
+              <spdx:licenseInfoInFile rdf:resource="http://spdx.org/licenses/MIT" />
+              <spdx:copyrightText>Copyright (c) 2026 Example</spdx:copyrightText>
+            </spdx:File>
+          </spdx:hasFile>
+        </spdx:Package>
+      </spdx:relatedSpdxElement>
+    </spdx:Relationship>
+  </spdx:relationship>
+</spdx:SpdxDocument>
+</rdf:RDF>

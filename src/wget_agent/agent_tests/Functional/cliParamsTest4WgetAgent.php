@@ -98,11 +98,11 @@ class cliParamsTest4WgetAgent extends \PHPUnit\Framework\TestCase {
     global $WGET_PATH;
     //$this->change_proxy('http_proxy', 'web-proxy.cce.hp.com:8088');
 
-    $command = "$WGET_PATH https://mirrors.edge.kernel.org/fossology/releases/3.0.0/fedora/20/x86_64/ -A rpm -R fossology-common-3.0.0-1.fc20.x86_64.rpm,fossology-debuginfo-3.0.0-1.fc20.x86_64.rpm,fossology-web-3.0.0-1.fc20.x86_64.rpm,fossology-3.0.0-1.fc20.src.rpm -d $TEST_RESULT_PATH";
+    $command = "$WGET_PATH https://ams.mirrors.kernel.org/fossology/releases/3.0.0/fedora/20/x86_64/ -A rpm -R fossology-common-3.0.0-1.fc20.x86_64.rpm,fossology-debuginfo-3.0.0-1.fc20.x86_64.rpm,fossology-web-3.0.0-1.fc20.x86_64.rpm,fossology-3.0.0-1.fc20.src.rpm -d $TEST_RESULT_PATH";
     $this->runWgetAgent($command);
-    $this->assertFileExists("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/3.0.0/fedora/20/x86_64/fossology-3.0.0-1.fc20.x86_64.rpm");
-    $this->assertFileExists("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/3.0.0/fedora/20/x86_64/fossology-wgetagent-3.0.0-1.fc20.x86_64.rpm");
-    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/3.0.0/fedora/20/x86_64/fossology-debuginfo-3.0.0-1.fc20.x86_64.rpm");
+    $this->assertFileExists("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/3.0.0/fedora/20/x86_64/fossology-3.0.0-1.fc20.x86_64.rpm");
+    $this->assertFileExists("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/3.0.0/fedora/20/x86_64/fossology-wgetagent-3.0.0-1.fc20.x86_64.rpm");
+    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/3.0.0/fedora/20/x86_64/fossology-debuginfo-3.0.0-1.fc20.x86_64.rpm");
   }
 
   /**
@@ -121,11 +121,11 @@ class cliParamsTest4WgetAgent extends \PHPUnit\Framework\TestCase {
     global $WGET_PATH;
     //$this->change_proxy('http_proxy', 'web-proxy.cce.hp.com:8088');
 
-    $command = "$WGET_PATH https://mirrors.edge.kernel.org/fossology/releases/3.0.0/debian/7.0/ -A deb -R 'fossology-*' -d $TEST_RESULT_PATH";
+    $command = "$WGET_PATH https://ams.mirrors.kernel.org/fossology/releases/3.0.0/debian/7.0/ -A deb -R 'fossology-*' -d $TEST_RESULT_PATH";
     //print "command is:$command\n";
     $this->runWgetAgent($command);
-    $this->assertFileExists("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/3.0.0/debian/7.0/fossology_3.0.0-1_i386.deb");
-    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/3.0.0/debian/7.0/fossology-ununpack_3.0.0-1_amd64.deb");
+    $this->assertFileExists("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/3.0.0/debian/7.0/fossology_3.0.0-1_i386.deb");
+    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/3.0.0/debian/7.0/fossology-ununpack_3.0.0-1_amd64.deb");
   }
 
   /**
@@ -144,13 +144,13 @@ class cliParamsTest4WgetAgent extends \PHPUnit\Framework\TestCase {
     global $WGET_PATH;
     //$this->change_proxy('http_proxy', 'web-proxy.cce.hp.com:8088');
 
-    $command = "$WGET_PATH https://mirrors.edge.kernel.org/fossology/releases/2.0.0/Fedora/15/ -A rpm -R fossology-2.0.0-1.fc15.src.rpm,fossology-common-2.0.0-1.fc15.x86_64.rpm -l 1 -d $TEST_RESULT_PATH";
+    $command = "$WGET_PATH https://ams.mirrors.kernel.org/fossology/releases/2.0.0/Fedora/15/ -A rpm -R fossology-2.0.0-1.fc15.src.rpm,fossology-common-2.0.0-1.fc15.x86_64.rpm -l 1 -d $TEST_RESULT_PATH";
     //print "command is:$command\n";
     $this->runWgetAgent($command);
-    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/fossology-common-2.0.0-1.fc15.x86_64.rpm");
-    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/2.0.0/Fedora/15/x86_64/fossology-common-2.0.0-1.fc15.x86_64.rpm");
-    $this->assertFileExists("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/2.0.0/Fedora/15/i386");
-    $this->assertFileExists("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/2.0.0/Fedora/15/x86_64");
+    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/fossology-common-2.0.0-1.fc15.x86_64.rpm");
+    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/2.0.0/Fedora/15/x86_64/fossology-common-2.0.0-1.fc15.x86_64.rpm");
+    $this->assertFileExists("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/2.0.0/Fedora/15/i386");
+    $this->assertFileExists("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/2.0.0/Fedora/15/x86_64");
   }
 
   /**
@@ -166,11 +166,11 @@ class cliParamsTest4WgetAgent extends \PHPUnit\Framework\TestCase {
     global $WGET_PATH;
     //$this->change_proxy('http_proxy', 'web-proxy.cce.hp.com:8088');
 
-    $command = "$WGET_PATH https://mirrors.edge.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/fossology-db-2.0.0-1.fc15.i386.rpm";
+    $command = "$WGET_PATH https://ams.mirrors.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/fossology-db-2.0.0-1.fc15.i386.rpm";
     //print "command is:$command\n";
     $this->runWgetAgent($command);
-    $this->assertFileExists("mirrors.edge.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/fossology-db-2.0.0-1.fc15.i386.rpm");
-    exec("/bin/rm -rf 'mirrors.edge.kernel.org'");
+    $this->assertFileExists("ams.mirrors.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/fossology-db-2.0.0-1.fc15.i386.rpm");
+    exec("/bin/rm -rf 'ams.mirrors.kernel.org'");
   }
 
   /**
@@ -208,11 +208,11 @@ class cliParamsTest4WgetAgent extends \PHPUnit\Framework\TestCase {
     global $WGET_PATH;
     //$this->change_proxy('http_proxy', 'web-proxy.cce.hp.com:8088');
 
-    $command = "$WGET_PATH https://mirrors.edge.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/ -A 'fossology*' -R fossology-2.0.0-1.fc15.i386.rpm,fossology-2.0.0-1.fc15.src.rpm -d $TEST_RESULT_PATH -l 2";
+    $command = "$WGET_PATH https://ams.mirrors.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/ -A 'fossology*' -R fossology-2.0.0-1.fc15.i386.rpm,fossology-2.0.0-1.fc15.src.rpm -d $TEST_RESULT_PATH -l 2";
     //print "command is:$command\n";
     $this->runWgetAgent($command);
-    $this->assertFileExists("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/fossology-pkgagent-2.0.0-1.fc15.i386.rpm");
-    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/fossology-2.0.0-1.fc15.src.rpm");
+    $this->assertFileExists("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/fossology-pkgagent-2.0.0-1.fc15.i386.rpm");
+    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/2.0.0/Fedora/15/i386/fossology-2.0.0-1.fc15.src.rpm");
   }
 
   /**
@@ -229,11 +229,11 @@ class cliParamsTest4WgetAgent extends \PHPUnit\Framework\TestCase {
     global $WGET_PATH;
     //$this->change_proxy('http_proxy', 'web-proxy.cce.hp.com:8088');
 
-    $command = "$WGET_PATH https://mirrors.edge.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/ -A 'fossology-scheduler_2.0.0*' -R 'gz,fossology-scheduler_2.0.0-1_i386*' -d $TEST_RESULT_PATH -l 1";
+    $command = "$WGET_PATH https://ams.mirrors.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/ -A 'fossology-scheduler_2.0.0*' -R 'gz,fossology-scheduler_2.0.0-1_i386*' -d $TEST_RESULT_PATH -l 1";
     //print "command is:$command\n";
     $this->runWgetAgent($command);
-    $this->assertFileExists("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-scheduler_2.0.0-1_amd64.deb");
-    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-scheduler_2.0.0-1_i386.deb");
+    $this->assertFileExists("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-scheduler_2.0.0-1_amd64.deb");
+    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-scheduler_2.0.0-1_i386.deb");
   }
 
 
@@ -280,15 +280,15 @@ class cliParamsTest4WgetAgent extends \PHPUnit\Framework\TestCase {
     global $WGET_PATH;
     // http_proxy
     //$this->change_proxy("http_proxy", "web-proxy.cce.hp.com:8088");
-    $command = "$WGET_PATH https://mirrors.edge.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-mimetype_2.0.0-1_amd64.deb  -d $TEST_RESULT_PATH";
+    $command = "$WGET_PATH https://ams.mirrors.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-mimetype_2.0.0-1_amd64.deb  -d $TEST_RESULT_PATH";
     $this->runWgetAgent($command);
-    $this->assertFileExists("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-mimetype_2.0.0-1_amd64.deb");
+    $this->assertFileExists("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-mimetype_2.0.0-1_amd64.deb");
 
     // no proxy
     //$this->change_proxy("no_proxy", "fossology.org");
-    $command = "$WGET_PATH https://mirrors.edge.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-mimetype_2.0.0-1_amd64.deb  -d $TEST_RESULT_PATH";
+    $command = "$WGET_PATH https://ams.mirrors.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-mimetype_2.0.0-1_amd64.deb  -d $TEST_RESULT_PATH";
     $this->runWgetAgent($command);
-    //$this->assertFileDoesNotExist("$TEST_RESULT_PATH/mirrors.edge.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-mimetype_2.0.0-1_amd64.deb");
+    //$this->assertFileDoesNotExist("$TEST_RESULT_PATH/ams.mirrors.kernel.org/fossology/releases/2.0.0/Debian/squeeze/6.0/fossology-mimetype_2.0.0-1_amd64.deb");
   }
 
   /**

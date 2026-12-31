@@ -1004,8 +1004,10 @@ void printRegexMatch(int n, int cached)
 #endif /* PROC_TRACE */
 
   if (*debugStr == NULL_CHAR) {
-    strncpy(debugStr, gl.initwd, sizeof(debugStr)-1);
-    strncat(debugStr, "/Nomos.strings.txt", sizeof(debugStr)-1);
+    if (snprintf(debugStr, sizeof(debugStr), "%s/Nomos.strings.txt",
+        gl.initwd) >= (int) sizeof(debugStr)) {
+      LOG_WARNING("nomos: debug path truncated: %s", debugStr);
+    }
 #ifdef DEBUG
     printf("File: %s\n", debugStr);
 #endif /* DEBUG */
