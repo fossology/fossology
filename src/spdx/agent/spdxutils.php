@@ -17,6 +17,16 @@ use Fossology\Lib\Util\StringOperation;
 class SpdxUtils
 {
   /**
+   * @brief Check whether the report format uses SPDX 3.
+   * @param string $format Report output format.
+   * @return bool True for SPDX 3 formats.
+   */
+  public static function isSpdx3Format(string $format): bool
+  {
+    return in_array($format, ['spdx3json', 'spdx3jsonld', 'spdx3rdf', 'spdx3tv'], true);
+  }
+
+  /**
    * @brief For a given set of arguments assign $args[$key1] and $args[$key2]
    *
    * Get the array of arguments and find $key1 and $key2 values and assign

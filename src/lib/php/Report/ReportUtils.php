@@ -207,7 +207,7 @@ class ReportUtils
    * @param int $groupId
    * @param Agent $agentObj
    * @param SpdxLicenseInfo[] &$licensesInDocument
-   * @param bool $includeEmptyIdentifiedClearings Include identified files without clearing events
+   * @param bool $includeEmptyIdentifiedClearings Include identified files even without active clearing events
    * @return FileNode[] Mapping item->FileNode
    */
   public function getFilesWithLicensesFromClearings(
@@ -231,13 +231,11 @@ class ReportUtils
         continue;
       }
 
-      $clearingEvents = $clearingDecision->getClearingEvents();
-      if ($includeEmptyIdentifiedClearings && $clearingDecision->getType() === DecisionTypes::IDENTIFIED &&
-          $clearingEvents === []) {
+      if ($includeEmptyIdentifiedClearings && $clearingDecision->getType() === DecisionTypes::IDENTIFIED) {
         $filesWithLicenses[$clearingDecision->getUploadTreeId()] ??= new FileNode();
       }
 
-      foreach ($clearingEvents as $clearingEvent) {
+      foreach ($clearingDecision->getClearingEvents() as $clearingEvent) {
         $clearingLicense = $clearingEvent->getClearingLicense();
         if ($clearingLicense->isRemoved()) {
           continue;
