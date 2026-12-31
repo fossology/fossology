@@ -305,6 +305,47 @@ void test_agent_create_event()
 }
 
 /**
+ * \brief Test that a queued ready event is dropped once its agent is gone
+ * \test
+ * -# Queue the argument for an agent that was already freed and removed
+ * -# Queue it for a pid that now belongs to a different agent
+ * -# Call agent_ready_event_pid() for both and check that neither agent is used
+ */
+void test_agent_ready_event_pid_skips_removed_agent()
+{
+  scheduler_t* scheduler;
+  agent_t* gone;
+  agent_t* other;
+  agent_pid_arg* arg;
+
+  scheduler = scheduler_init(testdb, NULL);
+
+  /* the agent died and agent_death_event() freed it before the event ran */
+  gone = g_new0(agent_t, 1);
+  g_free(gone);
+  arg = g_new0(agent_pid_arg, 1);
+  arg->pid = 424242;
+  arg->agent = gone;
+  agent_ready_event_pid(scheduler, arg);
+  FO_ASSERT_EQUAL(g_tree_nnodes(scheduler->agents), 0);
+
+  /* the pid was reused by another agent: it must not get the old event */
+  other = g_new0(agent_t, 1);
+  other->pid = 424242;
+  other->from_parent = -1;
+  other->to_parent = -1;
+  other->status = AG_SPAWNED;
+  g_tree_insert(scheduler->agents, &other->pid, other);
+  arg = g_new0(agent_pid_arg, 1);
+  arg->pid = 424242;
+  arg->agent = gone;
+  agent_ready_event_pid(scheduler, arg);
+  FO_ASSERT_EQUAL(other->status, AG_SPAWNED);
+
+  scheduler_destroy(scheduler);
+}
+
+/**
  * \brief Test for agent_init()
  * \todo finish
  */
@@ -361,6 +402,7 @@ CU_TestInfo tests_agent[] =
     {"Test agent_init",  test_agent_init  },
     //{"Test agent_death_event", test_agent_death_event },
     {"Test agent_create_event", test_agent_create_event },
+    {"Test agent_ready_event_pid skips removed agent", test_agent_ready_event_pid_skips_removed_agent },
     CU_TEST_INFO_NULL
 };
 
