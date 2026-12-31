@@ -37,7 +37,7 @@
 #define EMAIL_ERROR(...) { \
   WARNING(__VA_ARGS__);    \
   email_notify = 0;        \
-  error = NULL; }
+  g_clear_error(&error); }
 
 #define EMAIL_BUILD_CMD "%s %s -s '%s' %s"    ///< Email command format
 #define DEFAULT_HEADER  "FOSSology scan complete\nmessage:\"" ///< Default email header
@@ -571,6 +571,7 @@ void email_init(scheduler_t* scheduler)
 
 	/* load the header */
 	email_notify = 1;
+	fd = -1;
 	fname = g_strdup_printf("%s/%s", scheduler->sysconfigdir,
 	    fo_config_get(scheduler->sysconfig, "EMAILNOTIFY", "header", &error));
 	if(error && error->code == fo_missing_group)
@@ -586,9 +587,14 @@ void email_init(scheduler_t* scheduler)
 	  EMAIL_ERROR("unable to mmap email header: %s", fname);
 	if((scheduler->default_header = !email_notify))
 	  scheduler->email_header = DEFAULT_HEADER;
+	/* the mapping stays valid after the file is closed */
+	if(fd >= 0)
+	  close(fd);
+	g_free(fname);
 
 	/* load the footer */
 	email_notify = 1;
+	fd = -1;
 	fname = g_strdup_printf("%s/%s", scheduler->sysconfigdir,
 	      fo_config_get(scheduler->sysconfig, "EMAILNOTIFY", "footer", &error));
 	if(error)
@@ -604,7 +610,10 @@ void email_init(scheduler_t* scheduler)
 	  EMAIL_ERROR("unable to mmap email footer: %s", fname);
 	if((scheduler->default_footer = !email_notify))
 	  scheduler->email_footer = DEFAULT_FOOTER;
-	error = NULL;
+	if(fd >= 0)
+	  close(fd);
+	g_free(fname);
+	g_clear_error(&error);
 
 	/* load the email_subject */
 	scheduler->email_subject = fo_config_get(scheduler->sysconfig, "EMAILNOTIFY",
@@ -614,7 +623,7 @@ void email_init(scheduler_t* scheduler)
 	if(error && error->code == fo_missing_key)
 	  EMAIL_ERROR("email notification setting key \"subject\" missing. Using default subject");
 	scheduler->email_subject = g_strdup(scheduler->email_subject);
-	error = NULL;
+	g_clear_error(&error);
 
 	/* load the client */
 	email_notify = 1;
@@ -625,7 +634,7 @@ void email_init(scheduler_t* scheduler)
 	if(error && error->code == fo_missing_key)
 	  EMAIL_ERROR("email notification setting key \"client\" missing. Using default client");
 	scheduler->email_command = g_strdup(scheduler->email_command);
-	error = NULL;
+	g_clear_error(&error);
 }
 
 /* ************************************************************************** */
