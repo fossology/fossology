@@ -6013,12 +6013,12 @@ components:
         uploadId:
           type: integer
           description: Upload for which the job was scheduled
-        userId:
-          type: integer
-          description: User who scheduled the job
-        groupId:
-          type: integer
-          description: Group under which the job was scheduled
+        userName:
+          type: string
+          description: Username of the user who scheduled the job
+        groupName:
+          type: string
+          description: Name of the group under which the job was scheduled
         eta:
           type: integer
           description: ETA of job to finish in seconds
@@ -6185,6 +6185,12 @@ components:
         softwareHeritage:
           type: boolean
           description: Should Software Heritage Analysis be run on this upload.
+        compatibility:
+          type: boolean
+          description: Should Compatibility Analysis be run on this upload.
+        scanoss:
+          type: boolean
+          description: Should SCANOSS Analysis be run on this upload.
         kotoba:
           type: boolean
           description: Should Kotoba Bulk Analysis be run on this upload.
@@ -6372,9 +6378,11 @@ components:
         startTime:
           description: Job queue start time
           type: string
+          nullable: true
         endTime:
           description: Job queue end time
           type: string
+          nullable: true
         status:
           description: Job queue completion status
           type: string
