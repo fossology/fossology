@@ -211,12 +211,14 @@ class Scanners:
 
   def _process_single_scanner_package(
       self, component: dict, is_parent: bool, scanner_func: callable,
-      result_key: str, whole: bool = False, all_results: bool = False
+      result_key: str, whole: bool = False, all_results: bool = False,
+      finding_type: str | None = None
   ) -> list[ScanResult] | list[ScanResultList]:
     """
     Generalized function to process results from a single scanner for a given
-    component. Set `result_key` to 'results' for copyrights and 'licenses' for
-    license scanning.
+    component. Set `result_key` to 'results' for copyrights/keywords and
+    'licenses' for license scanning, and `finding_type` to filter 'results'
+    entries by their 'type' field (e.g. 'statement' for copyrights).
     """
     dir_to_scan = self.cli_options.diff_dir if is_parent else os.path.join(
       component['download_dir'], component['base_dir']
@@ -267,9 +269,8 @@ class Scanners:
           # Need whole JSON for ScanResultList
           if (
               result_key == 'results'
-              and 'type' in finding
-              and finding['type'] == 'statement'
-              and finding.get('content')
+              and (finding_type is None or finding.get('type') == finding_type)
+              and (finding.get('content') or '').strip()
           ):
             current_findings.append(finding)
           elif (
@@ -279,30 +280,34 @@ class Scanners:
             current_findings.append(finding)
         else:
           # Need set of string for ScanResult
-          content = finding.get('content') or finding.get('license')
-          content = content.strip()
           if (
             result_key == 'results'
-            and 'type' in finding
-            and finding['type'] != 'statement'
+            and finding_type is not None
+            and finding.get('type') != finding_type
           ):
             continue
 
-          if content and content not in _NO_LICENSE:
+          content = (
+            finding.get('content') or finding.get('license') or ''
+          ).strip()
+          if content and (
+              result_key != 'licenses' or content not in _NO_LICENSE
+          ):
             current_findings.add(content)
 
-      # Always create a result entry when the scanner returned findings for
-      # this file, even if all values were NO_LICENSE — the dashboard needs
-      # these to count them in "Total Files" and "Files Without License".
-      # `findings_list` is non-None here (checked above).
-      if whole:
-        processed_list.append(
-          ScanResultList(file_path, result_entry['file'], current_findings)
-        )
-      else:
-        processed_list.append(
-          ScanResult(file_path, result_entry['file'], current_findings)
-        )
+      # Always create a result entry for license scans even if all values were
+      # NO_LICENSE — the dashboard needs these to count them in "Total Files"
+      # and "Files Without License". For other scanners, only keep files that
+      # actually have findings.
+      if current_findings or result_key == 'licenses':
+        if whole:
+          processed_list.append(
+            ScanResultList(file_path, result_entry['file'], current_findings)
+          )
+        else:
+          processed_list.append(
+            ScanResult(file_path, result_entry['file'], current_findings)
+          )
 
     return processed_list
 
@@ -317,14 +322,14 @@ class Scanners:
         'COPYRIGHT_RESULT'] = self._process_single_scanner_package(
         component=self.scan_packages.parent_package, is_parent=True,
         scanner_func=self.__get_copyright_results, result_key='results',
-        whole=whole, all_results=all_results
+        whole=whole, all_results=all_results, finding_type='statement'
       )
     for purl in self.scan_packages.dependencies.keys():
       component = self.scan_packages.dependencies[purl]
       component['COPYRIGHT_RESULT'] = self._process_single_scanner_package(
         component=component, is_parent=False,
         scanner_func=self.__get_copyright_results, result_key='results',
-        whole=whole, all_results=all_results
+        whole=whole, all_results=all_results, finding_type='statement'
       )
 
   def set_keyword_list(self, whole: bool = False) -> None:
