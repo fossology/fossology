@@ -433,8 +433,7 @@ typedef struct {
  * @brief GTraverseFunc: collect CHECKEDOUT jobs with no agents that have been
  *        waiting longer than CONF_agent_update_interval seconds.
  *
- * The grace period avoids flagging a job that was just loaded from the DB and is
- * still waiting for the scheduling loop to start its agent.
+ * The grace period gives a dispatched job time to start its agent.
  *
  * @param key   unused
  * @param val   job_t*
@@ -471,7 +470,7 @@ static gboolean collect_stale_jobs(gpointer key, gpointer val, gpointer data)
 }
 
 /**
- * @brief Reap CHECKEDOUT jobs that never had an agent spawned.
+ * @brief Reap dispatched CHECKEDOUT jobs that never had an agent spawned.
  *
  * Skipped while shutting down: at close, CHECKEDOUT jobs with no agents are
  * still valid in-flight work and should be left in the DB for the next start,
@@ -504,6 +503,14 @@ static void reap_stale_jobs(scheduler_t* scheduler)
     return;
   }
 
+  // Queued jobs may wait indefinitely while an exclusive agent blocks dispatch.
+  GSequenceIter* sit = g_sequence_get_begin_iter(scheduler->job_queue);
+  while(!g_sequence_iter_is_end(sit))
+  {
+    ((job_t*)g_sequence_get(sit))->checkedout_at = now;
+    sit = g_sequence_iter_next(sit);
+  }
+
   stale_ctx ctx = { NULL, now };
   g_tree_foreach(scheduler->job_list, collect_stale_jobs, &ctx);
 
@@ -524,20 +531,6 @@ static void reap_stale_jobs(scheduler_t* scheduler)
     g_free(j->message);
     j->message = g_strdup("job checked out but no agent was ever started (stale)");
     job_fail_event(scheduler, j);
-
-    // Remove from job_queue so the scheduler doesn't try to assign a fresh agent to this FAILED job.
-    {
-      GSequenceIter* sit = g_sequence_get_begin_iter(scheduler->job_queue);
-      while(!g_sequence_iter_is_end(sit))
-      {
-        if(g_sequence_get(sit) == j)
-        {
-          g_sequence_remove(sit);
-          break;
-        }
-        sit = g_sequence_iter_next(sit);
-      }
-    }
 
     /* no agents were spawned, so this removes the job from job_list and frees it */
     job_remove_agent(j, scheduler->job_list, NULL);
@@ -603,8 +596,6 @@ void scheduler_update(scheduler_t* scheduler)
       {
         V_SCHED("JOB_INIT: Unable to run agent %s due to max_run limit.\n",
             job->agent_type);
-        // max_run reached: reset stale timer and defer to next cycle.
-        job->checkedout_at = time(NULL);
         next_job(scheduler->job_queue);
         skipped_jobs = g_list_prepend(skipped_jobs, job);
         job = NULL;
@@ -617,8 +608,6 @@ void scheduler_update(scheduler_t* scheduler)
         host = g_tree_lookup(scheduler->host_list, LOCAL_HOST);
         if(!(host->running < host->max))
         {
-          // Local host full: reset stale timer and defer to next cycle.
-          job->checkedout_at = time(NULL);
           next_job(scheduler->job_queue);
           skipped_jobs = g_list_prepend(skipped_jobs, job);
           job = NULL;
@@ -633,8 +622,6 @@ void scheduler_update(scheduler_t* scheduler)
         {
           if(!(host->running < host->max))
           {
-            // Required host full: reset stale timer and defer to next cycle.
-            job->checkedout_at = time(NULL);
             next_job(scheduler->job_queue);
             skipped_jobs = g_list_prepend(skipped_jobs, job);
             job = NULL;
@@ -654,15 +641,6 @@ void scheduler_update(scheduler_t* scheduler)
       // the generic case, this can run anywhere, find a place
       else if((host = get_host(&(scheduler->host_queue), 1)) == NULL)
       {
-        // No host available: refresh stale timer on every queued job so reap_stale_jobs()
-        // doesn't misidentify legitimately blocked jobs as orphans.
-        time_t now = time(NULL);
-        GSequenceIter* sit = g_sequence_get_begin_iter(scheduler->job_queue);
-        while(!g_sequence_iter_is_end(sit))
-        {
-          ((job_t*)g_sequence_get(sit))->checkedout_at = now;
-          sit = g_sequence_iter_next(sit);
-        }
         job = NULL;
         break;
       }
