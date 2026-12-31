@@ -6377,12 +6377,14 @@ components:
           type: string
         startTime:
           description: Job queue start time
-          type: string
-          nullable: true
+          type:
+            - string
+            - 'null'
         endTime:
           description: Job queue end time
-          type: string
-          nullable: true
+          type:
+            - string
+            - 'null'
         status:
           description: Job queue completion status
           type: string
