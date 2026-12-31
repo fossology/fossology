@@ -49,4 +49,11 @@ class ReportImportHelperTest extends \PHPUnit\Framework\TestCase
     $this->assertSame('sha256', ReportImportHelper::getCommonHashAlgo(
       $this->pfile, array('sha1' => '', 'sha256' => 'ccc')));
   }
+
+  public function testMissingPfileHashIsSkipped()
+  {
+    $pfile = array('md5' => 'aaa', 'sha1' => 'bbb', 'sha256' => null);
+    $this->assertSame('md5', ReportImportHelper::getCommonHashAlgo(
+      $pfile, array('sha256' => 'ccc', 'md5' => 'aaa')));
+  }
 }
