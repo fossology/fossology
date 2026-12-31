@@ -218,7 +218,7 @@ const char* jobsql_processed =
     "   WHERE jq_pk = %d;";
 
 /**
- * Mark the given job id as paused
+ * Mark the given job id as paused, if it has not finished yet
  */
 const char* jobsql_paused =
     " UPDATE jobqueue "
@@ -228,7 +228,8 @@ const char* jobsql_paused =
     "         THEN CAST('9999-12-31' AS timestamp with time zone) "
     "         ELSE jq_starttime "
     "       END ) "
-    "   WHERE jq_pk = %d;";
+    "   WHERE jq_pk = %d "
+    "     AND jq_endtime IS NULL;";
 
 /**
  * Get the log location for the given job id

@@ -328,6 +328,79 @@ void test_database_job()
 }
 
 /**
+ * \brief Test that pausing a finished job does not overwrite its status
+ * \test
+ * -# Initialize test database and create a jobqueue entry
+ * -# Mark the entry as completed and call database_update_job() with JB_PAUSED
+ * -# Check that jq_end_bits remains 1 and jq_endtext remains "Completed"
+ * -# Reset the entry to unfinished and call database_update_job() with JB_PAUSED
+ * -# Check that jq_endtext is updated to "Paused"
+ */
+void test_database_pause_finished()
+{
+  scheduler_t* scheduler;
+  PGresult* db_result;
+  gchar* sql;
+  job_t tmp_job;
+  int jq_pk;
+
+  scheduler = scheduler_init(testdb, NULL);
+
+  FO_ASSERT_PTR_NULL(scheduler->db_conn);
+  database_init(scheduler);
+  FO_ASSERT_PTR_NOT_NULL(scheduler->db_conn);
+
+  jq_pk = Prepare_Testing_Data(scheduler);
+
+  tmp_job.id             = jq_pk;
+  tmp_job.status         = JB_NOT_AVAILABLE;
+  tmp_job.running_agents = NULL;
+  tmp_job.message        = NULL;
+
+  /* a completed entry must not be relabelled as Paused */
+  sql = g_strdup_printf("UPDATE jobqueue SET jq_endtime = now(), "
+      "jq_end_bits = 1, jq_endtext = 'Completed' WHERE jq_pk = %d", jq_pk);
+  SafePQclear(database_exec(scheduler, sql));
+  g_free(sql);
+
+  database_update_job(scheduler, &tmp_job, JB_PAUSED);
+
+  sql = g_strdup_printf("SELECT jq_end_bits, jq_endtext FROM jobqueue "
+      "WHERE jq_pk = %d", jq_pk);
+  db_result = database_exec(scheduler, sql);
+  g_free(sql);
+  FO_ASSERT_EQUAL(PQntuples(db_result), 1);
+  if (PQntuples(db_result) == 1)
+  {
+    FO_ASSERT_EQUAL(atoi(PQget(db_result, 0, "jq_end_bits")), 1);
+    FO_ASSERT_STRING_EQUAL(PQget(db_result, 0, "jq_endtext"), "Completed");
+  }
+  SafePQclear(db_result);
+
+  /* an unfinished entry can still be paused */
+  sql = g_strdup_printf("UPDATE jobqueue SET jq_endtime = NULL, "
+      "jq_starttime = NULL, jq_end_bits = 0, jq_endtext = NULL WHERE jq_pk = %d",
+      jq_pk);
+  SafePQclear(database_exec(scheduler, sql));
+  g_free(sql);
+
+  database_update_job(scheduler, &tmp_job, JB_PAUSED);
+
+  sql = g_strdup_printf("SELECT jq_endtext FROM jobqueue WHERE jq_pk = %d", jq_pk);
+  db_result = database_exec(scheduler, sql);
+  g_free(sql);
+  FO_ASSERT_EQUAL(PQntuples(db_result), 1);
+  if (PQntuples(db_result) == 1)
+  {
+    FO_ASSERT_STRING_EQUAL(PQget(db_result, 0, "jq_endtext"), "Paused");
+  }
+  SafePQclear(db_result);
+
+  database_reset_queue(scheduler);
+  scheduler_destroy(scheduler);
+}
+
+/**
  * \brief Test for email_notification()
  * \test
  * -# Initialize scheduler, DB and email
@@ -367,6 +440,7 @@ CU_TestInfo tests_database[] =
     {"Test database_update_event",                 test_database_update_event                },
     {"Test database_update_event excludes known",  test_database_update_event_excludes_known },
     {"Test database_update_job",                   test_database_update_job                  },
+    {"Test database_pause_finished",               test_database_pause_finished              },
     {"Test database_job",                          test_database_job                         },
     CU_TEST_INFO_NULL
 };
