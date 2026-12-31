@@ -373,6 +373,7 @@ void scheduler_destroy(scheduler_t* scheduler)
     log_destroy(scheduler->main_log);
     main_log = NULL;
   }
+  log_retired_free();
 
   if(scheduler->scheduler_version) g_free(scheduler->scheduler_version);
   if(scheduler->process_name) g_free(scheduler->process_name);
@@ -1127,7 +1128,8 @@ void scheduler_foss_config(scheduler_t* scheduler)
 
     if(main_log)
     {
-      log_destroy(main_log);
+      /* agent threads may still hold the old pointer */
+      log_retire(main_log);
       main_log = scheduler->main_log;
     }
   }
