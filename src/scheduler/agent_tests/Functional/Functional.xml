@@ -76,7 +76,7 @@
     <!-- Test that the correct agents passed the startup test -->
     <test name = "agents">
       <sequential command="{cli}" params="--config={config} -a" retval="0"
-                  result="db_connect multi_connect no_update simple"/>
+                  result="crash_on_work db_connect hang_on_work multi_connect no_update simple work_ok"/>
     </test>
     
     <!-- Test that the scheduler has the correct status -->
