@@ -119,53 +119,46 @@ bool processUploadId(const State &state, int uploadId,
   writeFileNameToTextFile(fileIdsMap, fileLocation);
   scanFileWithScancode(state, fileLocation, outputFile);
 
-  std::ifstream opfile(outputFile);
-  if (!opfile) {
-    LOG_ERROR("Error opening the JSON file.\n");
-    return false;
-  }
+  Json::Value resultArray;
+  Json::CharReaderBuilder reader;
+  reader["collectComments"] = false;
+  reader["failIfExtra"] = true;
+  string parseErrors;
+  std::ifstream output(outputFile);
+  const bool parsed = output && Json::parseFromStream(reader, output, &resultArray, &parseErrors);
+  output.close();
 
-  vector<string> scanResults;
-  string line;
-  while (getline(opfile, line)) {
-    scanResults.push_back(getScanResult(line));
-  }
-
-#pragma omp parallel default(none) \
-    shared(databaseHandler, scanResults, fileIdsMapReverse, state, errors)
-  {
-    ScancodeDatabaseHandler threadLocalDatabaseHandler(databaseHandler.spawn());
-#pragma omp for
-    for (size_t i = 0; i < scanResults.size(); ++i) {
-      // Process each object
-      Json::CharReaderBuilder json_reader_builder;
-      auto scanner = unique_ptr<Json::CharReader>(json_reader_builder.newCharReader());
-      Json::Value scancodeValue;
-      string errs;
-      const bool isSuccessful = scanner->parse(scanResults[i].c_str(),
-          scanResults[i].c_str() + scanResults[i].length(), &scancodeValue,
-          &errs);
-
-      if (isSuccessful) {
-        string fileName = scancodeValue["file"].asString();
-        unsigned long fileId = 0;  // preserve old behavior
-
-        auto it = fileIdsMapReverse.find(fileName);
-        if (it != fileIdsMapReverse.end()) {
-            fileId = it->second;
-        }
-        if (!matchFileWithLicenses(state, threadLocalDatabaseHandler,
-                                   scanResults[i], fileName, fileId)) {
-          errors = true;
-        }
-      }
-    }
-  }
   if (unlink(outputFile.c_str()) != 0) {
     LOG_FATAL("Unable to delete file %s \n", outputFile.c_str());
   }
-  if (unlink(fileLocation.c_str()) != 0) {
-    LOG_FATAL("Unable to delete file %s \n", fileLocation.c_str());
+  if (!parsed || !resultArray.isArray()) {
+    LOG_ERROR("Unable to read ScanCode results as a JSON array: %s\n", parseErrors.c_str());
+    return false;
+  }
+
+  const Json::Value &scanResults = resultArray;
+  for (const Json::Value &scanResult : scanResults) {
+    if (!scanResult.isObject() || !scanResult["file"].isString()) {
+      LOG_ERROR("ScanCode result is missing a file name.\n");
+      return false;
+    }
+  }
+
+#pragma omp parallel default(none) \
+    shared(databaseHandler, scanResults, fileIdsMapReverse, state) reduction(||:errors)
+  {
+    ScancodeDatabaseHandler threadLocalDatabaseHandler(databaseHandler.spawn());
+#pragma omp for
+    for (Json::ArrayIndex i = 0; i < scanResults.size(); ++i) {
+      const Json::Value &scanResult = scanResults[i];
+      const string fileName = scanResult["file"].asString();
+      auto it = fileIdsMapReverse.find(fileName);
+      unsigned long fileId = it == fileIdsMapReverse.end() ? 0 : it->second;
+      if (!matchFileWithLicenses(state, threadLocalDatabaseHandler,
+                                 scanResult, fileName, fileId)) {
+        errors = true;
+      }
+    }
   }
 
   return !errors;
@@ -225,48 +218,21 @@ void writeFileNameToTextFile(unordered_map<unsigned long, string> &fileIdsMap, s
 }
 
 /**
- * @brief get scan result from line
- * @param line          line from output file
- * @return scan result
- */
-string getScanResult(const string& line) {
-  string scanResult;
-
-  size_t startIndex = 0;
-  size_t braceCount = 0;
-
-  for (size_t i = 0; i < line.length(); ++i) {
-    char c = line[i];
-
-    if (c == '{') {
-      if (braceCount == 0) {
-        startIndex = i;
-      }
-      braceCount++;
-    } else if (c == '}') {
-      braceCount--;
-      if (braceCount == 0) {
-        scanResult = line.substr(startIndex, i - startIndex + 1);
-        break;
-      }
-    }
-  }
-  return scanResult;
-}
-
-/**
  * @brief match file with license
  *
  * scan file with scancode and save result in the database
  *
  * @param state state of the agent
- * @param file            code/binary file sent by scheduler
+ * @param scancodeResult Parsed scan result for the file
+ * @param filename File name from the scan result
+ * @param fileId File ID in the repository
  * @param databaseHandler databaseHandler Database handler object
  * @return true on saving scan result successfully, false otherwise
  */
 bool matchFileWithLicenses(const State &state,
                            ScancodeDatabaseHandler &databaseHandler,
-                           string scancodeResult, string &filename, unsigned long fileId) {
+                           const Json::Value &scancodeResult, const string &filename,
+                           unsigned long fileId) {
 map<string, vector<Match>> scancodeData =
       extractDataFromScancodeResult(scancodeResult, filename);
 return saveLicenseMatchesToDatabase(
