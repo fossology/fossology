@@ -17,6 +17,7 @@ use Fossology\Lib\Auth\Auth;
 use Fossology\Lib\Dao\PackageDao;
 use Fossology\Lib\Dao\UploadDao;
 use Fossology\Lib\Plugin\AgentPlugin;
+use Fossology\Lib\Util\FileOperation;
 use Fossology\Lib\Util\StringOperation;
 use Fossology\Lib\Util\OsselotLookupHelper;
 use Fossology\Scancode\Ui\ScancodesAgentPlugin;
@@ -185,7 +186,7 @@ class ReuserAgentPlugin extends AgentPlugin
         global $SysConf;
         $fileBase = $SysConf['FOSSOLOGY']['path'] . "/ReportImport/";
 
-      if (!is_dir($fileBase) && !mkdir($fileBase, 0755, true)) {
+      if (!FileOperation::createRepositoryDir($fileBase)) {
           throw new \RuntimeException('Failed to create ReportImport directory');
       }
 

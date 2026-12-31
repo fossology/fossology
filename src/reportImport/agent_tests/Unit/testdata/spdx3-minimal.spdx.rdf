@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:spdx="https://spdx.org/rdf/3.0.0/terms#"
+    xml:base="http://localhost/repo/spdx3-minimal.spdx.rdf">
+  <spdx:SpdxDocument rdf:about="#SPDXRef-DOCUMENT">
+    <spdx:name>minimal</spdx:name>
+  </spdx:SpdxDocument>
+
+  <!-- custom.c: custom license text concluded -->
+  <spdx:File rdf:about="#SPDXRef-item2">
+    <spdx:spdxId>SPDXRef-item2</spdx:spdxId>
+    <spdx:name>minimal/custom.c</spdx:name>
+    <spdx:software_copyrightText><![CDATA[Copyright (c) 2026 Example]]></spdx:software_copyrightText>
+    <spdx:verifiedUsing>
+      <spdx:Hash>
+        <spdx:algorithm rdf:resource="https://spdx.org/rdf/3.0.0/terms#checksumAlgorithm_sha1"/>
+        <spdx:hashValue>a9993e364706816aba3e25717850c26c9cd0d89d</spdx:hashValue>
+      </spdx:Hash>
+    </spdx:verifiedUsing>
+  </spdx:File>
+  <spdx:simplelicensing_AnyLicenseInfo rdf:about="#LicenseRef-fossology-Custom-1.0-0123456789abcdef0123456789abcdef">
+    <spdx:spdxId rdf:resource="#SPDXRef-item2"/>
+  </spdx:simplelicensing_AnyLicenseInfo>
+  <spdx:Annotation rdf:about="http://spdx.org/licenses/Autoconf-exception-generic">
+    <spdx:spdxId rdf:resource="#SPDXRef-item2"/>
+    <spdx:subject> File:SPDXRef-item2 </spdx:subject>
+    <spdx:statement> SPDX 2.X LicenseInfoInFiles </spdx:statement>
+  </spdx:Annotation>
+  <spdx:Annotation rdf:about="http://spdx.org/licenses/GPL-3.0-or-later">
+    <spdx:spdxId rdf:resource="#SPDXRef-item2"/>
+    <spdx:subject> File:SPDXRef-item2 </spdx:subject>
+    <spdx:statement> SPDX 2.X LicenseInfoInFiles </spdx:statement>
+  </spdx:Annotation>
+
+  <!-- set.c: license set whose member is another file's annotation -->
+  <spdx:File rdf:about="#SPDXRef-item3">
+    <spdx:spdxId>SPDXRef-item3</spdx:spdxId>
+    <spdx:name>minimal/set.c</spdx:name>
+  </spdx:File>
+  <spdx:expandedlicensing_ConjunctiveLicenseSet>
+    <spdx:spdxId rdf:resource="#SPDXRef-item3"/>
+    <spdx:expandedlicensing_member>
+      <spdx:expandedlicensing_ListedLicense rdf:about="http://spdx.org/licenses/Autoconf-exception-generic">
+        <spdx:spdxId rdf:resource="#SPDXRef-item3"/>
+        <spdx:expandedlicensing_seeAlso> https://example.org/autoconf </spdx:expandedlicensing_seeAlso>
+        <spdx:simplelicensing_licenseText>As a special exception.</spdx:simplelicensing_licenseText>
+        <spdx:name> Autoconf generic exception </spdx:name>
+      </spdx:expandedlicensing_ListedLicense>
+    </spdx:expandedlicensing_member>
+    <spdx:expandedlicensing_member>
+      <spdx:simplelicensing_AnyLicenseInfo rdf:about="http://spdx.org/licenses/MIT">
+        <spdx:spdxId rdf:resource="#SPDXRef-item3"/>
+      </spdx:simplelicensing_AnyLicenseInfo>
+    </spdx:expandedlicensing_member>
+  </spdx:expandedlicensing_ConjunctiveLicenseSet>
+  <spdx:Annotation rdf:about="http://spdx.org/licenses/MIT">
+    <spdx:spdxId rdf:resource="#SPDXRef-item3"/>
+    <spdx:subject> File:SPDXRef-item3 </spdx:subject>
+    <spdx:statement> SPDX 2.X LicenseInfoInFiles </spdx:statement>
+  </spdx:Annotation>
+
+  <!-- same.c: concluded license equals its only scanner finding -->
+  <spdx:File rdf:about="#SPDXRef-item4">
+    <spdx:spdxId>SPDXRef-item4</spdx:spdxId>
+    <spdx:name>minimal/same.c</spdx:name>
+  </spdx:File>
+  <spdx:simplelicensing_AnyLicenseInfo rdf:about="http://spdx.org/licenses/GPL-3.0-or-later">
+    <spdx:spdxId rdf:resource="#SPDXRef-item4"/>
+  </spdx:simplelicensing_AnyLicenseInfo>
+  <spdx:Annotation rdf:about="http://spdx.org/licenses/GPL-3.0-or-later">
+    <spdx:spdxId rdf:resource="#SPDXRef-item4"/>
+    <spdx:subject> File:SPDXRef-item4 </spdx:subject>
+    <spdx:statement> SPDX 2.X LicenseInfoInFiles </spdx:statement>
+  </spdx:Annotation>
+
+  <!-- open.c: not cleared -->
+  <spdx:File rdf:about="#SPDXRef-item5">
+    <spdx:spdxId>SPDXRef-item5</spdx:spdxId>
+    <spdx:name>minimal/open.c</spdx:name>
+  </spdx:File>
+  <spdx:expandedlicensing_IndividualLicensingInfo rdf:about="https://spdx.org/rdf/3.0.0/terms#NoAssertionLicense">
+    <spdx:spdxId rdf:resource="#SPDXRef-item5"/>
+  </spdx:expandedlicensing_IndividualLicensingInfo>
+  <spdx:Annotation rdf:about="http://spdx.org/licenses/GPL-3.0-or-later">
+    <spdx:spdxId rdf:resource="#SPDXRef-item5"/>
+    <spdx:subject> File:SPDXRef-item5 </spdx:subject>
+    <spdx:statement> SPDX 2.X LicenseInfoInFiles </spdx:statement>
+  </spdx:Annotation>
+
+  <!-- mixed.c: concluded one of two scanner findings, undecidable -->
+  <spdx:File rdf:about="#SPDXRef-item6">
+    <spdx:spdxId>SPDXRef-item6</spdx:spdxId>
+    <spdx:name>minimal/mixed.c</spdx:name>
+  </spdx:File>
+  <spdx:simplelicensing_AnyLicenseInfo rdf:about="http://spdx.org/licenses/MIT">
+    <spdx:spdxId rdf:resource="#SPDXRef-item6"/>
+  </spdx:simplelicensing_AnyLicenseInfo>
+  <spdx:Annotation rdf:about="http://spdx.org/licenses/MIT">
+    <spdx:spdxId rdf:resource="#SPDXRef-item6"/>
+    <spdx:subject> File:SPDXRef-item6 </spdx:subject>
+    <spdx:statement> SPDX 2.X LicenseInfoInFiles </spdx:statement>
+  </spdx:Annotation>
+  <spdx:Annotation rdf:about="http://spdx.org/licenses/GPL-3.0-or-later">
+    <spdx:spdxId rdf:resource="#SPDXRef-item6"/>
+    <spdx:subject> File:SPDXRef-item6 </spdx:subject>
+    <spdx:statement> SPDX 2.X LicenseInfoInFiles </spdx:statement>
+  </spdx:Annotation>
+
+  <!-- stated.c: like mixed.c, but the relationship states the conclusion -->
+  <spdx:File rdf:about="#SPDXRef-item7">
+    <spdx:spdxId>SPDXRef-item7</spdx:spdxId>
+    <spdx:name>minimal/stated.c</spdx:name>
+  </spdx:File>
+  <spdx:simplelicensing_AnyLicenseInfo rdf:about="http://spdx.org/licenses/MIT">
+    <spdx:spdxId rdf:resource="#SPDXRef-item7"/>
+  </spdx:simplelicensing_AnyLicenseInfo>
+  <spdx:Annotation rdf:about="http://spdx.org/licenses/MIT">
+    <spdx:spdxId rdf:resource="#SPDXRef-item7"/>
+    <spdx:subject> File:SPDXRef-item7 </spdx:subject>
+  </spdx:Annotation>
+  <spdx:Annotation rdf:about="http://spdx.org/licenses/GPL-3.0-or-later">
+    <spdx:spdxId rdf:resource="#SPDXRef-item7"/>
+    <spdx:subject> File:SPDXRef-item7 </spdx:subject>
+  </spdx:Annotation>
+  <spdx:Relationship rdf:about="#SPDXRef-item7-concludedLicense">
+    <spdx:relationshipType>hasConcludedLicense</spdx:relationshipType>
+    <spdx:from rdf:resource="#SPDXRef-item7"/>
+    <spdx:to rdf:resource="http://spdx.org/licenses/MIT"/>
+  </spdx:Relationship>
+
+  <!-- set via relationship: the set is referenced by its node id -->
+  <spdx:File rdf:about="#SPDXRef-item8">
+    <spdx:spdxId>SPDXRef-item8</spdx:spdxId>
+    <spdx:name>minimal/statedset.c</spdx:name>
+  </spdx:File>
+  <spdx:expandedlicensing_DisjunctiveLicenseSet rdf:nodeID="concludedLicense-item8">
+    <spdx:spdxId rdf:resource="#SPDXRef-item8"/>
+    <spdx:expandedlicensing_member rdf:resource="http://spdx.org/licenses/MIT"/>
+    <spdx:expandedlicensing_member rdf:resource="http://spdx.org/licenses/GPL-3.0-or-later"/>
+  </spdx:expandedlicensing_DisjunctiveLicenseSet>
+  <spdx:Relationship rdf:about="#SPDXRef-item8-concludedLicense">
+    <spdx:relationshipType>hasConcludedLicense</spdx:relationshipType>
+    <spdx:from rdf:resource="#SPDXRef-item8"/>
+    <spdx:to rdf:nodeID="concludedLicense-item8"/>
+  </spdx:Relationship>
+
+  <spdx:expandedlicensing_CustomLicense rdf:about="#LicenseRef-fossology-Custom-1.0-0123456789abcdef0123456789abcdef">
+    <spdx:spdxId>LicenseRef-fossology-Custom-1.0-0123456789abcdef0123456789abcdef</spdx:spdxId>
+    <spdx:name> Custom License 1.0 </spdx:name>
+    <spdx:simplelicensing_licenseText>custom text</spdx:simplelicensing_licenseText>
+  </spdx:expandedlicensing_CustomLicense>
+</rdf:RDF>

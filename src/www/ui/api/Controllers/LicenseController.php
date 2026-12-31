@@ -331,6 +331,8 @@ class LicenseController extends RestController
     }
     if (array_key_exists('text', $newParams)) {
       $assocData['rf_text'] = StringOperation::replaceUnicodeControlChar($newParams['text']);
+      $isPlaceholder = preg_match('/License by (Nomos|Ninka|OJO|Scancode)/i', $assocData['rf_text']);
+      $assocData['rf_md5'] = (empty($assocData['rf_text']) || $isPlaceholder) ? null : md5($assocData['rf_text']);
     }
     if (array_key_exists('url', $newParams)) {
       $assocData['rf_url'] = StringOperation::replaceUnicodeControlChar($newParams['url']);
@@ -346,8 +348,13 @@ class LicenseController extends RestController
     if ($isCandidate) {
       $tableName = "license_candidate";
     }
-    $this->dbHelper->getDbManager()->updateTableRow($tableName, $assocData,
-      "rf_pk", $license->getId(), __METHOD__ . ".updateLicense");
+    try {
+      $this->dbHelper->getDbManager()->updateTableRow($tableName, $assocData,
+        "rf_pk", $license->getId(), __METHOD__ . ".updateLicense");
+    } catch (\Exception $e) {
+      throw new HttpConflictException(
+        "License with same text already exists!", $e);
+    }
     $newInfo = new Info(200, "License " . $license->getShortName() .
       " updated.", InfoType::INFO);
     return $response->withJson($newInfo->getArray(), $newInfo->getCode());
