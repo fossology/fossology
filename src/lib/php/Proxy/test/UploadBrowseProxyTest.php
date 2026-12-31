@@ -15,6 +15,8 @@ use Fossology\Lib\Test\TestPgDb;
 
 class UploadBrowseProxyTest extends \PHPUnit\Framework\TestCase
 {
+  public $assertCountBefore;
+
   private $testDb;
   private $groupId = 401;
 
@@ -39,6 +41,9 @@ class UploadBrowseProxyTest extends \PHPUnit\Framework\TestCase
   {
     $uploadBrowseProxy = new UploadBrowseProxy($this->groupId, UserDao::USER, $this->testDb->getDbManager(), true);
     assertThat($uploadBrowseProxy,is(anInstanceOf(UploadBrowseProxy::class)));
+    $uploadBrowseProxy->sanity();
+    $row = $this->testDb->getDbManager()->getSingleRow('SELECT count(*) AS cnt FROM upload_clearing WHERE group_fk=$1', array($this->groupId));
+    assertThat(intval($row['cnt']), equalTo(2));
   }
 
   public function testUpdateTableStatus()

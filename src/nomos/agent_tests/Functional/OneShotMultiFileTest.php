@@ -55,7 +55,7 @@ class OneShotMultiFileTest extends CommonCliTest
   	'BSD_style_s.txt' => 'OpenSSL',
   	'BSD_style_t.txt' => 'SSLeay',
     'BSD_style_u.txt' => 'BSD-3-Clause',
-    'BSD_style_v.txt' => 'MIT-CMU-style',
+    'BSD_style_v.txt' => 'HPND',
     'BSD_style_w.txt' => 'BSD-style',
     'BSD_style_x.txt' => 'BSD-style,Govt-work',
     'BSD_style_y.txt' => 'PHP-3.0',

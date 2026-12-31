@@ -29,7 +29,7 @@ $SysConf = bootstrap($sysconfdir);
 $projectGroup = $SysConf['DIRECTORIES']['PROJECTGROUP'] ?: 'fossy';
 $gInfo = posix_getgrnam($projectGroup);
 posix_setgid($gInfo['gid']);
-$groups = `groups`;
+$groups = shell_exec('groups');
 if (!preg_match("/\s$projectGroup\s/",$groups) && (posix_getgid() != $gInfo['gid']))
 {
   print "FATAL: You must be in group '$projectGroup' to update the FOSSology database.\n";
