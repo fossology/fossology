@@ -262,6 +262,8 @@ scheduler_t* scheduler_init(gchar* sysconfigdir, log_t* log)
   ret->logcmdline    = FALSE;
   ret->main_log      = log;
   ret->host_queue    = NULL;
+  ret->retired_meta_agents = NULL;
+  ret->retired_hosts       = NULL;
 
   ret->i_created     = FALSE;
   ret->i_terminate   = FALSE;
@@ -388,10 +390,15 @@ void scheduler_destroy(scheduler_t* scheduler)
   g_regex_unref(scheduler->parse_db_email);
   g_regex_unref(scheduler->parse_interface_cmd);
 
-  g_tree_unref(scheduler->meta_agents);
+  /* agents first: agent_destroy() still reads its meta agent and host */
   g_tree_unref(scheduler->agents);
+  g_tree_unref(scheduler->meta_agents);
   g_tree_unref(scheduler->host_list);
   g_tree_unref(scheduler->job_list);
+
+  /* No agent is left after the agents tree is gone, so retired objects can go too. */
+  g_list_free_full(scheduler->retired_meta_agents, (GDestroyNotify) meta_agent_destroy);
+  g_list_free_full(scheduler->retired_hosts, (GDestroyNotify) host_destroy);
 
   if (scheduler->db_conn) PQfinish(scheduler->db_conn);
 
@@ -838,15 +845,118 @@ int kill_scheduler(int force)
   return 0;
 }
 
+/** Keys and values of a GTree, collected so the tree can be changed afterwards */
+typedef struct
+{
+  GList* keys;
+  GList* values;
+} tree_entries;
+
+/**
+ * @brief GTraverseFunc that collects every key and value of a tree
+ */
+static gboolean collect_tree_entry(gpointer key, gpointer value, gpointer data)
+{
+  tree_entries* entries = (tree_entries*) data;
+
+  entries->keys   = g_list_prepend(entries->keys, key);
+  entries->values = g_list_prepend(entries->values, value);
+  return FALSE;
+}
+
+/**
+ * @brief Empty a tree without destroying its values, moving them to a retired list.
+ *
+ * The keys of meta_agents and host_list live inside their values, so they stay
+ * valid until the retired value is destroyed.
+ *
+ * @param tree     tree to empty
+ * @param retired  list that takes over the values
+ */
+static void scheduler_retire_tree(GTree* tree, GList** retired)
+{
+  tree_entries entries = { NULL, NULL };
+  GList* iter;
+
+  g_tree_foreach(tree, collect_tree_entry, &entries);
+  for (iter = entries.keys; iter != NULL; iter = iter->next)
+  {
+    g_tree_steal(tree, iter->data);
+  }
+
+  *retired = g_list_concat(entries.values, *retired);
+  g_list_free(entries.keys);
+}
+
+/**
+ * @brief Destroy the retired meta agents that no agent points to any more.
+ */
+static void release_unused_meta_agents(GList** retired)
+{
+  GList* iter = *retired;
+
+  while (iter != NULL)
+  {
+    GList* next = iter->next;
+    meta_agent_t* ma = (meta_agent_t*) iter->data;
+    if (ma->refs <= 0)
+    {
+      meta_agent_destroy(ma);
+      *retired = g_list_delete_link(*retired, iter);
+    }
+    iter = next;
+  }
+}
+
+/**
+ * @brief Destroy the retired hosts that no agent points to any more.
+ */
+static void release_unused_hosts(GList** retired)
+{
+  GList* iter = *retired;
+
+  while (iter != NULL)
+  {
+    GList* next = iter->next;
+    host_t* host = (host_t*) iter->data;
+    if (host->refs <= 0)
+    {
+      host_destroy(host);
+      *retired = g_list_delete_link(*retired, iter);
+    }
+    iter = next;
+  }
+}
+
+/**
+ * @brief Free the meta agents and hosts replaced by a reload once no agent uses them.
+ *
+ * agent_init() counts an agent on its meta agent and host before the agent is
+ * in scheduler->agents, and agent_destroy() releases it, so a count of zero
+ * means no agent, registered or still starting, can reach the object.
+ *
+ * @param scheduler  the scheduler holding the retired lists
+ */
+void scheduler_release_retired(scheduler_t* scheduler)
+{
+  release_unused_meta_agents(&scheduler->retired_meta_agents);
+  release_unused_hosts(&scheduler->retired_hosts);
+}
+
 /**
  * @brief Clears any information that is loaded when loading the configuration
+ *
+ * Agents, including the startup tests of an earlier reload and agents that are
+ * still starting, keep pointers to their meta agent and host. Those objects are
+ * retired instead of freed and released once no agent counts on them.
  *
  * @param scheduler  the scheduler to reset the information on
  */
 void scheduler_clear_config(scheduler_t* scheduler)
 {
-  g_tree_clear(scheduler->meta_agents);
-  g_tree_clear(scheduler->host_list);
+  scheduler_retire_tree(scheduler->meta_agents, &scheduler->retired_meta_agents);
+  scheduler_retire_tree(scheduler->host_list, &scheduler->retired_hosts);
+  scheduler_release_retired(scheduler);
 
   g_list_free(scheduler->host_queue);
   scheduler->host_queue = NULL;
@@ -872,41 +982,6 @@ void scheduler_clear_config(scheduler_t* scheduler)
 
   /* keep scheduler_version: scheduler_foss_config() compares it against the
    * re-read COMMIT_HASH to detect a version change */
-}
-
-/**
- * @brief GTraverseFunc used by g_tree_clear to collect all the keys in a tree
- *
- * @param key    The current key
- * @param value  The value mapped to the current key
- * @param data   A GList** that the key will be appended to
- * @return       Always returns 0
- */
-static gboolean g_tree_collect(gpointer key, gpointer value, gpointer data)
-{
-  GList** ret = (GList**)data;
-
-  *ret = g_list_append(*ret, key);
-
-  return 0;
-}
-
-/**
- * @brief Clears the contents of a GTree
- *
- * @param tree  the tree to remove all elements from
- */
-void g_tree_clear(GTree* tree)
-{
-  GList* keys = NULL;
-  GList* iter = NULL;
-
-  g_tree_foreach(tree, g_tree_collect, &keys);
-
-  for(iter = keys; iter != NULL; iter = iter->next)
-    g_tree_remove(tree, iter->data);
-
-  g_list_free(keys);
 }
 
 /**
@@ -947,66 +1022,73 @@ void scheduler_agent_config(scheduler_t* scheduler)
     {
       dirname = g_strdup_printf("%s/%s/%s/%s.conf",
           scheduler->sysconfigdir, AGENT_CONF, ep->d_name, ep->d_name);
+      config = NULL;
 
-      config = fo_config_load(dirname, &error);
-      if(error && error->code == fo_missing_file)
-      {
-        V_SCHED("CONFIG: Could not find %s\n", dirname);
-        g_clear_error(&error);
-        continue;
-      }
-      TEST_ERROR(error, "no additional info");
-      V_SCHED("CONFIG: loading config file %s\n", dirname);
-
-      if(!fo_config_has_group(config, "default"))
-      {
-        log_printf("ERROR: %s must have a \"default\" group\n", dirname);
-        log_printf("ERROR: cause by %s.%d\n", __FILE__, __LINE__);
-        continue;
-      }
-
-      special = 0;
-      name = ep->d_name;
-      max = fo_config_list_length(config, "default", "special", &error);
-      TEST_ERROR(error, "%s: the special key should be of type list", dirname);
-      for(i = 0; i < max; i++)
-      {
-        cmd = fo_config_get_list(config, "default", "special", i, &error);
-        TEST_ERROR(error, "%s: failed to load element %d of special list",
-            dirname, i)
-
-        if(cmd[0] != '\0') {
-          if(strncmp(cmd, "EXCLUSIVE", 9) == 0)
-            special |= SAG_EXCLUSIVE;
-          else if(strncmp(cmd, "NOEMAIL", 7) == 0)
-            special |= SAG_NOEMAIL;
-          else if(strncmp(cmd, "NOKILL", 6) == 0)
-            special |= SAG_NOKILL;
-          else if(strncmp(cmd, "LOCAL", 6) == 0)
-            special |= SAG_LOCAL;
-          else if(strlen(cmd) != 0)
-            WARNING("%s: Invalid special type for agent %s: %s",
-                dirname, name, cmd);
+      /* a "continue" here, also from TEST_ERROR(), leaves this block and
+       * reaches the cleanup below instead of leaking dirname and config */
+      do {
+        config = fo_config_load(dirname, &error);
+        if(error && error->code == fo_missing_file)
+        {
+          V_SCHED("CONFIG: Could not find %s\n", dirname);
+          g_clear_error(&error);
+          continue;
         }
-      }
+        TEST_ERROR(error, "no additional info");
+        V_SCHED("CONFIG: loading config file %s\n", dirname);
 
-      cmd  = fo_config_get(config, "default", "command", &error);
-      TEST_ERROR(error, "%s: the default group must have a command key", dirname);
-      tmp  = fo_config_get(config, "default", "max", &error);
-      TEST_ERROR(error, "%s: the default group must have a max key", dirname);
+        if(!fo_config_has_group(config, "default"))
+        {
+          log_printf("ERROR: %s must have a \"default\" group\n", dirname);
+          log_printf("ERROR: cause by %s.%d\n", __FILE__, __LINE__);
+          continue;
+        }
 
-      if(!add_meta_agent(scheduler->meta_agents, name, cmd, (max = atoi(tmp)), special))
-      {
-        V_SCHED("CONFIG: could not create meta agent using %s\n", ep->d_name);
-      }
-      else if(TVERB_SCHED)
-      {
-        log_printf("CONFIG: added new agent\n");
-        log_printf("    name = %s\n", name);
-        log_printf(" command = %s\n", cmd);
-        log_printf("     max = %d\n", max);
-        log_printf(" special = %d\n", special);
-      }
+        special = 0;
+        name = ep->d_name;
+        max = fo_config_list_length(config, "default", "special", &error);
+        TEST_ERROR(error, "%s: the special key should be of type list", dirname);
+        for(i = 0; i < max; i++)
+        {
+          cmd = fo_config_get_list(config, "default", "special", i, &error);
+          TEST_ERROR(error, "%s: failed to load element %d of special list",
+              dirname, i)
+
+          if(cmd[0] != '\0') {
+            if(strncmp(cmd, "EXCLUSIVE", 9) == 0)
+              special |= SAG_EXCLUSIVE;
+            else if(strncmp(cmd, "NOEMAIL", 7) == 0)
+              special |= SAG_NOEMAIL;
+            else if(strncmp(cmd, "NOKILL", 6) == 0)
+              special |= SAG_NOKILL;
+            else if(strncmp(cmd, "LOCAL", 6) == 0)
+              special |= SAG_LOCAL;
+            else if(strlen(cmd) != 0)
+              WARNING("%s: Invalid special type for agent %s: %s",
+                  dirname, name, cmd);
+          }
+          /* fo_config_get_list() returns a copy the caller owns */
+          g_free(cmd);
+        }
+
+        cmd  = fo_config_get(config, "default", "command", &error);
+        TEST_ERROR(error, "%s: the default group must have a command key", dirname);
+        tmp  = fo_config_get(config, "default", "max", &error);
+        TEST_ERROR(error, "%s: the default group must have a max key", dirname);
+
+        if(!add_meta_agent(scheduler->meta_agents, name, cmd, (max = atoi(tmp)), special))
+        {
+          V_SCHED("CONFIG: could not create meta agent using %s\n", ep->d_name);
+        }
+        else if(TVERB_SCHED)
+        {
+          log_printf("CONFIG: added new agent\n");
+          log_printf("    name = %s\n", name);
+          log_printf(" command = %s\n", cmd);
+          log_printf("     max = %d\n", max);
+          log_printf(" special = %d\n", special);
+        }
+      } while(0);
 
       g_free(dirname);
       fo_config_free(config);

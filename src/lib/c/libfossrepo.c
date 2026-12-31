@@ -1008,17 +1008,21 @@ char* fo_RepValidate(fo_conf* config)
     "(\\*|gold|files|logs|license|test)\\s+([[:xdigit:]]+)\\s+([[:xdigit:]]+)$",
     0, 0, NULL);
 
-  for (i = 0; i < nhosts; i++)
+  /* stop at the first invalid entry, a later one would replace (and leak) retval */
+  for (i = 0; i < nhosts && retval == NULL; i++)
   {
     nlist = fo_config_list_length(config, gname, hosts[i], NULL);
 
     for (j = 0; j < nlist; j++)
     {
+      /* fo_config_get_list() returns a copy the caller owns */
       curr = fo_config_get_list(config, gname, hosts[i], j, NULL);
 
       if (!g_regex_match(regex, curr, 0, &match))
       {
         retval = g_strdup_printf("%s[] = %s", hosts[i], curr);
+        g_match_info_free(match);
+        g_free(curr);
         break;
       }
 
@@ -1028,15 +1032,18 @@ char* fo_RepValidate(fo_conf* config)
       begin = strtoul(begin_str, NULL, 16);
       end = strtoul(end_str, NULL, 16);
 
-      if (begin >= end)
-      {
-        retval = g_strdup_printf("%s[] = %s", hosts[i], curr);
-        break;
-      }
-
       g_free(begin_str);
       g_free(end_str);
       g_match_info_free(match);
+
+      if (begin >= end)
+      {
+        retval = g_strdup_printf("%s[] = %s", hosts[i], curr);
+        g_free(curr);
+        break;
+      }
+
+      g_free(curr);
     }
   }
 
