@@ -373,7 +373,7 @@ WHERE fc.parent_fk = $1 AND fc.foldercontents_mode = " . self::MODE_UPLOAD . ";"
     return true;
   }
 
-  protected function isInFolderTree($parentId, $folderId)
+  public function isInFolderTree($parentId, $folderId)
   {
     $cycle = $this->dbManager->getSingleRow(
       $this->getFolderTreeCte($parentId) . " SELECT depth FROM folder_tree WHERE folder_pk=$2 LIMIT 1",

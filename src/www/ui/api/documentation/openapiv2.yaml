@@ -3709,6 +3709,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Info'
+        '400':
+          description: >
+            Bad Request. The parent id or the action is invalid, or the parent
+            is the folder itself or one of its subfolders.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
         default:
           $ref: '#/components/responses/defaultResponse'
 

@@ -815,6 +815,8 @@ namespace Fossology\UI\Api\Test\Controllers
       $this->folderDao->shouldReceive('isFolderAccessible')
         ->withArgs([$parentId,
           $this->userId])->andReturn(true);
+      $this->folderDao->shouldReceive('isInFolderTree')
+        ->withArgs([$folderId, $parentId])->andReturn(false);
       $this->folderDao->shouldReceive('getFolderContentsId')
         ->withArgs(array($folderId, 1))->andReturn($folderContentPk);
       $this->folderContentPlugin->shouldReceive('copyContent')
@@ -882,6 +884,8 @@ namespace Fossology\UI\Api\Test\Controllers
           $this->userId))->andReturn(true);
       $this->folderDao->shouldReceive('isFolderAccessible')
         ->withArgs([$parentId, $this->userId])->andReturn(true);
+      $this->folderDao->shouldReceive('isInFolderTree')
+        ->withArgs([$folderId, $parentId])->andReturn(false);
       $this->folderDao->shouldReceive('getFolderContentsId')
         ->withArgs(array($folderId, 1))->andReturn($folderContentPk);
       $this->folderContentPlugin->shouldReceive('copyContent')
@@ -1145,6 +1149,62 @@ namespace Fossology\UI\Api\Test\Controllers
           ->withHeader('action', "somethingrandom");
       }
       $request = $request->withAttribute(ApiVersion::ATTRIBUTE_NAME,$version);
+      $response = new ResponseHelper();
+      $this->expectException(HttpBadRequestException::class);
+
+      $this->folderController->copyFolder($request, $response,
+        ["id" => $folderId]);
+    }
+
+    /**
+     * @test
+     * -# Test for move into own subfolder on FolderController::copyFolder() with version 1 attributes
+     * -# Check for 400 response
+     */
+    public function testCopyFolderIntoSubfolderV1()
+    {
+      $this->testCopyFolderIntoSubfolder(ApiVersion::V1);
+    }
+    /**
+     * @test
+     * -# Test for move into own subfolder on FolderController::copyFolder() with version 2 attributes
+     * -# Check for 400 response
+     */
+    public function testCopyFolderIntoSubfolderV2()
+    {
+      $this->testCopyFolderIntoSubfolder();
+    }
+
+    /**
+     * @param $version to test
+     * @return void
+     */
+    private function testCopyFolderIntoSubfolder($version = ApiVersion::V2)
+    {
+      $folderId = 3;
+      $parentId = 2;
+
+      $this->folderDao->shouldReceive('getFolder')
+        ->andReturnUsing([$this, 'getFolder']);
+      $this->folderDao->shouldReceive('isFolderAccessible')
+        ->withArgs(array(M::anyOf($folderId, "$parentId"),
+          $this->userId))->andReturn(true);
+      $this->folderDao->shouldReceive('isFolderAccessible')
+        ->withArgs([$parentId, $this->userId])->andReturn(true);
+      $this->folderDao->shouldReceive('isInFolderTree')
+        ->withArgs([$folderId, $parentId])->andReturn(true);
+      $this->folderContentPlugin->shouldNotReceive('copyContent');
+      $requestHeaders = new Headers();
+      $body = $this->streamFactory->createStream();
+      $request = new Request("PUT", new Uri("HTTP", "localhost"),
+        $requestHeaders, [], [], $body);
+      if ($version == ApiVersion::V2) {
+        $request = $request->withQueryParams(['parent'=>$parentId, 'action'=>'move']);
+      } else {
+        $request = $request->withHeader('parent', $parentId)
+          ->withHeader('action', "move");
+      }
+      $request = $request->withAttribute(ApiVersion::ATTRIBUTE_NAME, $version);
       $response = new ResponseHelper();
       $this->expectException(HttpBadRequestException::class);
 
