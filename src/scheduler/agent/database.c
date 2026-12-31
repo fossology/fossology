@@ -1139,9 +1139,9 @@ void database_job_priority(scheduler_t* scheduler, job_t* job, int priority)
 int check_mta_support()
 {
   char cmd[] = "dpkg -s s-nail | grep -i 'Version' | awk '{print$2}' | cut -c -4";
-  char version_str[128];
+  char version_str[128] = "";
   char buf[128];
-  float version_float;
+  float version_float = 0.0;
   FILE *fp;
 
   fp = popen(cmd, "r");
@@ -1155,7 +1155,11 @@ int check_mta_support()
     strcpy(version_str,buf);
   }
   pclose(fp);
-  sscanf(version_str, "%f", &version_float);
+  /* no output if s-nail is not known to dpkg or dpkg does not exist */
+  if(sscanf(version_str, "%f", &version_float) != 1)
+  {
+    return 0;
+  }
 
   if(version_float - 14.8 > 0.0001)
   {
