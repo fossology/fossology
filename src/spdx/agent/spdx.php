@@ -148,6 +148,11 @@ class SpdxAgent extends Agent
    * List of licenses found in the document.
    */
   private $licensesInDocument = [];
+  /**
+   * @var array<string, bool> $deduplicatedLicenseIds
+   * Map of license indices already renamed by deduplicateLicenseList().
+   */
+  private $deduplicatedLicenseIds = [];
   /** @var string $outputFormat
    * Output format of the report
    */
@@ -1022,6 +1027,11 @@ class SpdxAgent extends Agent
       if ((! $localList[$i]->isCustomText() && ! $localList[$i + 1]->isCustomText()) &&
           $localList[$i]->getLicenseObj()->getSpdxId() ===
           $localList[$i + 1]->getLicenseObj()->getSpdxId()) {
+        $md5 = md5($localList[$i + 1]->getLicenseObj()->getText());
+        $licIndex = $localList[$i + 1]->getLicenseObj()->getId() . "-$md5";
+        if (array_key_exists($licIndex, $this->deduplicatedLicenseIds)) {
+          continue;
+        }
         $newShortName = $localList[$i + 1]->getLicenseObj()->getShortName();
         if (! StringOperation::stringStartsWith(
             $localList[$i + 1]->getLicenseObj()->getShortName(),
@@ -1030,15 +1040,14 @@ class SpdxAgent extends Agent
             $localList[$i + 1]->getLicenseObj()->getShortName();
           $newShortName = preg_replace('/\+$/', '-or-later', $newShortName);
         }
-        $md5 = md5($localList[$i + 1]->getLicenseObj()->getText());
         $reportedLicenseShortname = "$newShortName-$md5";
-        $licIndex = $localList[$i + 1]->getLicenseObj()->getId() . "-$md5";
         $oldLicObj = $this->licensesInDocument[$licIndex]->getLicenseObj();
         $this->licensesInDocument[$licIndex]->setLicenseObj(
           new License($oldLicObj->getId(), $reportedLicenseShortname,
             $oldLicObj->getFullName(), $oldLicObj->getRisk(),
             $oldLicObj->getText(), $oldLicObj->getUrl(),
             $oldLicObj->getDetectorType(), $oldLicObj->getSpdxId()));
+        $this->deduplicatedLicenseIds[$licIndex] = true;
       }
     }
   }
