@@ -73,9 +73,11 @@ class SpdxReport(ReportBase):
     self.document: Document = Document(self.creation_info)
 
     parent_package = self.scanner.get_scan_packages().parent_package
-    project_name = parent_package.get('name', '').strip()
-    if not project_name:
-      project_name = self.cli_options.parser.root_component_name
+    project_name = (parent_package.get('name') or '').strip()
+    if not project_name and self.cli_options.parser is not None:
+      project_name = (
+        getattr(self.cli_options.parser, 'root_component_name', '') or ''
+      ).strip()
     if not project_name:
       project_name = "NA"
 
@@ -114,7 +116,7 @@ class SpdxReport(ReportBase):
     license_spdx = lic
     if self._spdx_lic_cache.validate(lic).invalid_symbols:
       license_spdx = re.sub(
-        r'[^\da-zA-Z.\-_]', '-',
+        r'[^\da-zA-Z.-]', '-',
         f"LicenseRef-fossology-{lic}"
       )
       if license_spdx not in self.extracted_licenses:
@@ -182,8 +184,7 @@ class SpdxReport(ReportBase):
     """
     md5_hash, sha1_hash, sha256_hash = self.__get_file_info(scan_result)
     # Dependencies can share a name, so they are keyed by their unique ID
-    owner = package.name if package is self.package else (
-      package.spdx_id.removeprefix('SPDXRef-Package-'))
+    owner = package.spdx_id.removeprefix('SPDXRef-Package-')
     file_spdx_id = self.__get_file_spdx_id(sha256_hash, owner)
     if file_spdx_id not in self.report_files:
       spdx_file = File(
@@ -261,7 +262,8 @@ class SpdxReport(ReportBase):
     :param pkg_name: Package to which the file belongs.
     :return: SPDX ID for the file.
     """
-    return f"SPDXRef-File-{pkg_name}-{sha256_hash}"
+    safe_pkg_name = re.sub(r'[^A-Za-z0-9.-]', '-', pkg_name)
+    return f"SPDXRef-File-{safe_pkg_name}-{sha256_hash}"
 
   @staticmethod
   def __get_package_spdx_id(component: dict) -> str:
@@ -319,12 +321,10 @@ class SpdxReport(ReportBase):
     self.__update_package_verification_code()
 
   def __create_packages(self) -> None:
-    parent_name = self.scanner.get_scan_packages().parent_package.get(
-      'name', ''
-      )
+    parent_name = (self.package.name or '').strip()
     if parent_name:
       self.package.spdx_id = re.sub(
-        r'[^A-Za-z0-9\-_.]', '-',
+        r'[^A-Za-z0-9.-]', '-',
         f"SPDXRef-Package-{parent_name}"
       )
     describes_relationship = Relationship(

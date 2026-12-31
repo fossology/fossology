@@ -132,6 +132,58 @@ class ReportTest(unittest.TestCase):
     self.assertEqual(dashboard._stats['dependencies_not_scanned'], 1)
     self.assertEqual(dashboard._stats['dependencies'], 1)
 
+  def test_spdx_report_handles_missing_parent_name_without_parser(self):
+    for parent_name in ('', '   ', None):
+      with self.subTest(parent_name=parent_name):
+        with tempfile.TemporaryDirectory() as directory:
+          license_file = os.path.join(directory, 'LICENSE')
+          with open(license_file, 'w', encoding='utf-8') as stream:
+            stream.write('MIT License\n')
+          cli_options, scanner = make_scanner({}, {})
+          scanner.get_scan_packages().parent_package['name'] = parent_name
+          scanner.get_scan_packages().parent_package['SCANNER_RESULTS'] = [
+            ScanResultList('LICENSE', license_file, [{'license': 'MIT'}])
+          ]
+          report = SpdxReport(cli_options, scanner)
+          report.finalize_document()
+          out_path = os.path.join(directory, 'report.spdx.json')
+          report.write_report(out_path)
+          with open(out_path, encoding='utf-8') as stream:
+            document = json.load(stream)
+        self.assertEqual(document['packages'][0]['name'], 'NA')
+        self.assertEqual(document['packages'][0]['SPDXID'], 'SPDXRef-Package-NA')
+
+  def test_spdx_report_sanitizes_package_file_and_license_ids(self):
+    for parent_name in ('my_project', 'my project', '@scope/pkg'):
+      with self.subTest(parent_name=parent_name):
+        with tempfile.TemporaryDirectory() as directory:
+          license_file = os.path.join(directory, 'LICENSE')
+          with open(license_file, 'w', encoding='utf-8') as stream:
+            stream.write('Custom License\n')
+          cli_options, scanner = make_scanner({}, {})
+          scanner.get_scan_packages().parent_package['name'] = parent_name
+          scanner.get_scan_packages().parent_package['SCANNER_RESULTS'] = [
+            ScanResultList('LICENSE', license_file,
+                           [{'license': 'Custom_License_1'}])
+          ]
+          report = SpdxReport(cli_options, scanner)
+          report.finalize_document()
+          out_path = os.path.join(directory, 'report.spdx.json')
+          report.write_report(out_path)
+          with open(out_path, encoding='utf-8') as stream:
+            document = json.load(stream)
+        pkg_id = document['packages'][0]['SPDXID']
+        file_id = document['files'][0]['SPDXID']
+        extracted = document['hasExtractedLicensingInfos'][0]
+        self.assertNotIn('_', pkg_id)
+        self.assertNotIn(' ', pkg_id)
+        self.assertNotIn('_', file_id)
+        self.assertNotIn(' ', file_id)
+        self.assertNotIn('/', file_id)
+        self.assertEqual(extracted['licenseId'],
+                         'LicenseRef-fossology-Custom-License-1')
+        self.assertEqual(extracted['name'], 'Custom_License_1')
+
 
 if __name__ == '__main__':
   unittest.main()
