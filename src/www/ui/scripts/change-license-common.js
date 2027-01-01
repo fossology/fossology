@@ -111,13 +111,15 @@ function scheduledDeciderError (responseobject, resultEntity) {
   resultEntity.show();
 }
 
-function isUserError(bulkActions, refText) {
+function isUserError(bulkActions, refText, delimiters = 'DEFAULT') {
     var errorText = "";
   if(bulkActions.length < 1) {
       errorText += "No licenses to bulk scan selected\n";
   }
 
-  if(refText.trim().split(" ").length < 2) {
+  // Count the default whitespace separators preserved by the server.
+  const separator = delimiters.toUpperCase() === 'DEFAULT' ? /[ \t\r\n]+/ : ' ';
+  if (refText.trim().split(separator, 2).length < 2) {
       errorText += "Reference text needs to be at least 2 words long"
   }
 
@@ -140,7 +142,8 @@ function scheduleBulkScanCommon(resultEntity, callbackSuccess) {
   }
 
   //checks for user errors
-  if(isUserError(bulkActions, refText)) {
+  const delimiters = $('#delimdrop').val();
+  if (isUserError(bulkActions, refText, delimiters)) {
     return;
   }
 
@@ -152,7 +155,7 @@ function scheduleBulkScanCommon(resultEntity, callbackSuccess) {
     "forceDecision": $('#forceDecision').is(':checked')?1:0,
     "scanOnlyFindings": $('#scanOnlyFindings').is(':checked') ? 1 : 0,
     "ignoreIrre": $('#bulkIgnoreIrre').is(':checked') ? 1 : 0,
-    "delimiters": $("#delimdrop").val(),
+    "delimiters": delimiters,
     "addToCustomPhrase": $('#addToCustomPhrase').is(':checked') ? 1 : 0
   };
 
