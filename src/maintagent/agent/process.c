@@ -47,6 +47,120 @@ FUNCTION void PQexecCheckClear(int exitNumber, char *SQL, char *file, const int 
 }
 
 /**
+ * @brief Escape control characters in text printed to the scheduler protocol
+ * @param text input text
+ * @returns heap-allocated escaped text; caller must free it
+ */
+FUNCTION char * escapeProtocolText(const char* text)
+{
+  if (text == NULL)
+  {
+    return calloc(1, sizeof(char));
+  }
+
+  size_t textLength = strlen(text);
+  char* escaped = calloc((textLength * 4) + 1, sizeof(char));
+  if (escaped == NULL)
+  {
+    return NULL;
+  }
+
+  size_t escapedIndex = 0;
+  for (size_t textIndex = 0; text[textIndex] != '\0'; textIndex++)
+  {
+    unsigned char character = (unsigned char)text[textIndex];
+    if (character == '\\')
+    {
+      escaped[escapedIndex++] = '\\';
+      escaped[escapedIndex++] = '\\';
+    }
+    else if (character == '\n')
+    {
+      escaped[escapedIndex++] = '\\';
+      escaped[escapedIndex++] = 'n';
+    }
+    else if (character == '\r')
+    {
+      escaped[escapedIndex++] = '\\';
+      escaped[escapedIndex++] = 'r';
+    }
+    else if (character == '\t')
+    {
+      escaped[escapedIndex++] = '\\';
+      escaped[escapedIndex++] = 't';
+    }
+    else if (character < 0x20 || character == 0x7f)
+    {
+      escapedIndex += snprintf(escaped + escapedIndex,
+                               5, "\\x%02X", character);
+    }
+    else
+    {
+      escaped[escapedIndex++] = (char)character;
+    }
+  }
+
+  return escaped;
+}
+
+/**
+ * @brief Find the holding folder name for orphan reassignment
+ * @param name buffer receiving lost+found or the lowest lost+foundN fallback
+ * @param nameSize size of name buffer
+ * @returns void
+ */
+FUNCTION void findAvailableLostFoundName(char* name, size_t nameSize)
+{
+  char* SQL =
+      "SELECT lower(f.folder_name) "
+      "FROM folder f "
+      "JOIN foldercontents fc "
+      "  ON fc.child_id = f.folder_pk "
+      " AND fc.foldercontents_mode = 1 "
+      " AND fc.parent_fk = 1 "
+      "WHERE lower(f.folder_name) LIKE 'lost+found%' "
+      "ORDER BY f.folder_name";
+  PGresult* result = PQexec(pgConn, SQL);
+  if (fo_checkPQresult(pgConn, result, SQL, __FILE__, __LINE__))
+  {
+    PQclear(result);
+    exitNow(-272);
+  }
+
+  for (int row = 0; row < PQntuples(result); row++)
+  {
+    if (strcmp(PQgetvalue(result, row, 0), "lost+found") == 0)
+    {
+      for (int suffix = 1;; suffix++)
+      {
+        char candidate[64];
+        snprintf(candidate, sizeof(candidate), "lost+found%d", suffix);
+        int used = 0;
+        for (int candidateRow = 0;
+             candidateRow < PQntuples(result);
+             candidateRow++)
+        {
+          if (strcmp(PQgetvalue(result, candidateRow, 0), candidate) == 0)
+          {
+            used = 1;
+            break;
+          }
+        }
+        if (!used)
+        {
+          snprintf(name, nameSize, "%s", candidate);
+          PQclear(result);
+          return;
+        }
+      }
+    }
+  }
+
+  snprintf(name, nameSize, "lost+found");
+  PQclear(result);
+}
+
+/**
  * @brief Do database vacuum and analyze
  * @returns void but writes status to stdout
  */
@@ -170,6 +284,393 @@ FUNCTION void validateFolders()
 
   fo_scheduler_heart(1);  // Tell the scheduler that we are alive and update item count
   return; // success
+}
+
+/**
+ * @brief Preview or reassign orphaned uploads to a lost+found folder
+ * @param apply 1 to apply changes, 0 to preview only
+ * @returns void but writes status to stdout
+ */
+FUNCTION void reassignOrphanedUploads(int apply)
+{
+  PGresult* result;
+  PGresult* statusResult;
+  PGresult* lockResult;
+  char* rootExists;
+  char* lostFoundExists;
+  char* lostFoundPk;
+  char lostFoundPkBuffer[32];
+  char lostFoundName[64];
+  int row;
+  int candidateCount;
+  int assignedCount = 0;
+  time_t startTime = time(0);
+  double _start = now_monotonic_seconds();
+  char* candidateSQL =
+      "SELECT u.upload_pk, u.upload_filename "
+      "FROM upload u "
+      "WHERE u.upload_mode IN (100, 104) "
+      "AND u.expire_action IS DISTINCT FROM 'd' "
+      "AND NOT EXISTS ( "
+      "  SELECT 1 FROM foldercontents fc "
+      "  WHERE fc.child_id = u.upload_pk "
+      "    AND fc.foldercontents_mode = 2 "
+      ") "
+      "AND to_regclass(u.uploadtree_tablename) IS NOT NULL "
+      "AND EXISTS ( "
+      "  SELECT 1 FROM uploadtree ut "
+      "  WHERE ut.upload_fk = u.upload_pk "
+      "    AND ut.parent IS NULL "
+      "    AND ut.tableoid = to_regclass(u.uploadtree_tablename)::oid "
+      ") "
+      "ORDER BY u.upload_pk";
+
+  log_action_start(apply ? "reassignOrphanedUploads (apply)" :
+                          "reassignOrphanedUploads (preview)");
+
+  statusResult = PQexec(pgConn,
+      "SELECT "
+      "EXISTS (SELECT 1 FROM folder WHERE folder_pk = 1) AS root_exists, "
+      "EXISTS ("
+      "  SELECT 1 FROM folder f "
+      "  JOIN foldercontents fc "
+      "    ON fc.child_id = f.folder_pk "
+      "   AND fc.foldercontents_mode = 1 "
+      "   AND fc.parent_fk = 1 "
+      "  WHERE lower(f.folder_name) = 'lost+found' "
+      "    AND f.folder_perm = 10 "
+      "    AND f.folder_desc = 'Temporary holding area for orphaned uploads. "
+      "Review and move to the appropriate folder or delete via the "
+      "FOSSology Admin UI.'"
+      ") AS lost_found_exists, "
+      "COALESCE(("
+      "  SELECT min(f.folder_pk) FROM folder f "
+      "  JOIN foldercontents fc "
+      "    ON fc.child_id = f.folder_pk "
+      "   AND fc.foldercontents_mode = 1 "
+      "   AND fc.parent_fk = 1 "
+      "  WHERE lower(f.folder_name) = 'lost+found' "
+      "    AND f.folder_perm = 10 "
+      "    AND f.folder_desc = 'Temporary holding area for orphaned uploads. "
+      "Review and move to the appropriate folder or delete via the "
+      "FOSSology Admin UI.'"
+      "), 0) AS lost_found_pk");
+  if (fo_checkPQresult(pgConn, statusResult,
+                       "lost+found folder status", __FILE__, __LINE__))
+  {
+    PQclear(statusResult);
+    exitNow(-250);
+  }
+
+  rootExists = PQgetvalue(statusResult, 0, 0);
+  lostFoundExists = PQgetvalue(statusResult, 0, 1);
+  lostFoundPk = PQgetvalue(statusResult, 0, 2);
+
+  if (strcmp(rootExists, "t") == 0)
+  {
+    printf("Top-level folder folder_pk=1: exists\n");
+  }
+  else
+  {
+    printf("Top-level folder folder_pk=1: %s\n",
+           apply ? "create" : "will be created");
+  }
+
+  if (strcmp(lostFoundExists, "t") == 0)
+  {
+    snprintf(lostFoundName, sizeof(lostFoundName), "lost+found");
+    printf("lost+found folder: %s folder_pk=%s\n",
+           apply ? "reuse" : "reuse",
+           lostFoundPk);
+  }
+  else
+  {
+    findAvailableLostFoundName(lostFoundName, sizeof(lostFoundName));
+    printf("lost+found folder: %s beneath folder_pk=1 (fallback name: %s)\n",
+           apply ? "create" : "will be created",
+           lostFoundName);
+  }
+  PQclear(statusResult);
+  lostFoundPk = NULL;
+
+  result = PQexec(pgConn, candidateSQL);
+  if (fo_checkPQresult(pgConn, result, candidateSQL, __FILE__, __LINE__))
+  {
+    PQclear(result);
+    exitNow(-251);
+  }
+  candidateCount = PQntuples(result);
+  printf("%d orphaned upload(s) found\n", candidateCount);
+  for (row = 0; row < candidateCount; row++)
+  {
+    char* uploadPk = PQgetvalue(result, row, 0);
+    char* uploadFilename =
+        PQgetisnull(result, row, 1) ? "" : PQgetvalue(result, row, 1);
+    char* escapedUploadFilename = escapeProtocolText(uploadFilename);
+    printf("  upload_pk=%s filename=%s\n",
+           uploadPk,
+           escapedUploadFilename != NULL ? escapedUploadFilename : "");
+    free(escapedUploadFilename);
+  }
+
+  if (!apply)
+  {
+    PQclear(result);
+    printf("Preview only. No persistent changes made.\n");
+    printf("To apply: maintagent -X\n");
+    printf("Preview took %ld seconds\n", (long)(time(0) - startTime));
+    log_action_end("reassignOrphanedUploads (preview)", _start);
+    fo_scheduler_heart(1);
+    return;
+  }
+
+  PQclear(result);
+
+  PQexecCheckClear(-252,
+                   "BEGIN ISOLATION LEVEL READ COMMITTED",
+                   __FILE__, __LINE__);
+  PQexecCheckClear(-253,
+                   "SET LOCAL lock_timeout = '10min'",
+                   __FILE__, __LINE__);
+
+  char* advisorySQL =
+      "SELECT pg_try_advisory_xact_lock("
+      "hashtext('maintagent.reassign-orphans'))";
+  lockResult = PQexec(pgConn, advisorySQL);
+  if (fo_checkPQresult(pgConn, lockResult,
+                       advisorySQL, __FILE__, __LINE__))
+  {
+    PQclear(lockResult);
+    exitNow(-254);
+  }
+  if (PQntuples(lockResult) != 1 ||
+      strcmp(PQgetvalue(lockResult, 0, 0), "t") != 0)
+  {
+    PQclear(lockResult);
+    PQexecCheckClear(-255, "ROLLBACK", __FILE__, __LINE__);
+    printf("Another reassign-orphans operation holds the maintenance lock.\n");
+    log_action_end("reassignOrphanedUploads (apply)", _start);
+    fo_scheduler_heart(1);
+    return;
+  }
+  PQclear(lockResult);
+
+  char* sequenceSQL =
+      "SELECT "
+      "setval('folder_folder_pk_seq', "
+      "GREATEST("
+      "(SELECT last_value FROM folder_folder_pk_seq), "
+      "COALESCE((SELECT max(folder_pk) FROM folder), 0), "
+      "1), true), "
+      "setval('foldercontents_foldercontents_pk_seq', "
+      "GREATEST("
+      "(SELECT last_value FROM foldercontents_foldercontents_pk_seq), "
+      "COALESCE((SELECT max(foldercontents_pk) FROM foldercontents), 0), "
+      "1), true)";
+  statusResult = PQexec(pgConn, sequenceSQL);
+  if (fo_checkPQresult(pgConn, statusResult,
+                       sequenceSQL, __FILE__, __LINE__))
+  {
+    exitNow(-258);
+  }
+  PQclear(statusResult);
+
+  PQexecCheckClear(
+      -259,
+      "INSERT INTO folder (folder_pk, folder_name, folder_desc) "
+      "SELECT 1, 'Software Repository', 'Top Folder' "
+      "WHERE NOT EXISTS (SELECT 1 FROM folder WHERE folder_pk = 1)",
+      __FILE__, __LINE__);
+  PQexecCheckClear(
+      -260,
+      "INSERT INTO foldercontents "
+      "(parent_fk, foldercontents_mode, child_id) "
+      "SELECT 1, 0, 0 "
+      "WHERE NOT EXISTS ("
+      "  SELECT 1 FROM foldercontents "
+      "  WHERE parent_fk = 1 "
+      "    AND foldercontents_mode = 0 "
+      "    AND child_id = 0"
+      ")",
+      __FILE__, __LINE__);
+
+  char* eligibleLostFoundSQL =
+      "SELECT min(f.folder_pk) FROM folder f "
+      "JOIN foldercontents fc "
+      "  ON fc.child_id = f.folder_pk "
+      " AND fc.foldercontents_mode = 1 "
+      " AND fc.parent_fk = 1 "
+      "WHERE lower(f.folder_name) = 'lost+found' "
+      "AND f.folder_perm = 10 "
+      "AND f.folder_desc = 'Temporary holding area for orphaned uploads. "
+      "Review and move to the appropriate folder or delete via the "
+      "FOSSology Admin UI.'";
+  statusResult = PQexec(pgConn, eligibleLostFoundSQL);
+  if (fo_checkPQresult(pgConn, statusResult,
+                       eligibleLostFoundSQL, __FILE__, __LINE__))
+  {
+    PQclear(statusResult);
+    exitNow(-259);
+  }
+  if (PQntuples(statusResult) == 1 &&
+      !PQgetisnull(statusResult, 0, 0))
+  {
+    snprintf(lostFoundPkBuffer, sizeof(lostFoundPkBuffer),
+             "%s", PQgetvalue(statusResult, 0, 0));
+    lostFoundPk = lostFoundPkBuffer;
+  }
+  PQclear(statusResult);
+
+  if (lostFoundPk == NULL)
+  {
+    findAvailableLostFoundName(lostFoundName, sizeof(lostFoundName));
+    char lostFoundInsertSQL[MAXSQL];
+    snprintf(lostFoundInsertSQL, sizeof(lostFoundInsertSQL),
+             "INSERT INTO folder "
+             "(folder_name, folder_desc, folder_perm) "
+             "VALUES ('%s', "
+             "'Temporary holding area for orphaned uploads. Review and move to "
+             "the appropriate folder or delete via the FOSSology Admin UI.', "
+             "10) RETURNING folder_pk",
+             lostFoundName);
+    statusResult = PQexec(pgConn, lostFoundInsertSQL);
+    if (fo_checkPQresult(pgConn, statusResult,
+                         lostFoundInsertSQL, __FILE__, __LINE__))
+    {
+      PQclear(statusResult);
+      exitNow(-260);
+    }
+    if (PQntuples(statusResult) == 1)
+    {
+      snprintf(lostFoundPkBuffer, sizeof(lostFoundPkBuffer),
+               "%s", PQgetvalue(statusResult, 0, 0));
+      lostFoundPk = lostFoundPkBuffer;
+    }
+    PQclear(statusResult);
+  }
+
+  if (lostFoundPk == NULL)
+  {
+    PQexecCheckClear(-261, "ROLLBACK", __FILE__, __LINE__);
+    printf("Unable to create or locate the lost+found folder.\n");
+    log_action_end("reassignOrphanedUploads (apply)", _start);
+    fo_scheduler_heart(1);
+    return;
+  }
+
+  char updateLostFoundSQL[MAXSQL];
+  snprintf(updateLostFoundSQL, sizeof(updateLostFoundSQL),
+           "UPDATE folder "
+           "SET folder_desc = "
+           "'Temporary holding area for orphaned uploads. Review and move to "
+           "the appropriate folder or delete via the FOSSology Admin UI.', "
+           "folder_perm = 10 "
+           "WHERE folder_pk = %s",
+           lostFoundPk);
+  PQexecCheckClear(-271, updateLostFoundSQL, __FILE__, __LINE__);
+
+  char linkSQL[MAXSQL];
+  snprintf(linkSQL, sizeof(linkSQL),
+           "INSERT INTO foldercontents "
+           "(parent_fk, foldercontents_mode, child_id) "
+           "SELECT 1, 1, %s "
+           "WHERE NOT EXISTS ("
+           "  SELECT 1 FROM foldercontents "
+           "  WHERE parent_fk = 1 "
+           "    AND foldercontents_mode = 1 "
+           "    AND child_id = %s"
+           ")",
+           lostFoundPk, lostFoundPk);
+  PQexecCheckClear(-262, linkSQL, __FILE__, __LINE__);
+
+  char lockSQL[MAXSQL];
+  snprintf(lockSQL, sizeof(lockSQL),
+           "SELECT folder_pk FROM folder WHERE folder_pk = %s "
+           "FOR KEY SHARE",
+           lostFoundPk);
+  lockResult = PQexec(pgConn, lockSQL);
+  if (fo_checkPQresult(pgConn, lockResult,
+                       lockSQL, __FILE__, __LINE__))
+  {
+    PQclear(lockResult);
+    exitNow(-263);
+  }
+  if (PQntuples(lockResult) != 1)
+  {
+    PQclear(lockResult);
+    PQexecCheckClear(-264, "ROLLBACK", __FILE__, __LINE__);
+    printf("lost+found folder disappeared before it could be locked; "
+           "operation rolled back and must be retried.\n");
+    log_action_end("reassignOrphanedUploads (apply)", _start);
+    fo_scheduler_heart(1);
+    return;
+  }
+  PQclear(lockResult);
+
+  char candidateLockSQL[myBUFSIZ];
+  snprintf(candidateLockSQL, sizeof(candidateLockSQL),
+           "SELECT u.upload_pk "
+           "FROM upload u "
+           "WHERE u.upload_mode IN (100, 104) "
+           "AND u.expire_action IS DISTINCT FROM 'd' "
+           "AND NOT EXISTS ("
+           "  SELECT 1 FROM foldercontents fc "
+           "  WHERE fc.child_id = u.upload_pk "
+           "    AND fc.foldercontents_mode = 2"
+           ") "
+           "AND to_regclass(u.uploadtree_tablename) IS NOT NULL "
+           "AND EXISTS ("
+           "  SELECT 1 FROM uploadtree ut "
+           "  WHERE ut.upload_fk = u.upload_pk "
+           "    AND ut.parent IS NULL"
+           "    AND ut.tableoid = to_regclass(u.uploadtree_tablename)::oid"
+           ") "
+           "ORDER BY u.upload_pk "
+           "FOR UPDATE OF u");
+  lockResult = PQexec(pgConn, candidateLockSQL);
+  if (fo_checkPQresult(pgConn, lockResult,
+                       candidateLockSQL, __FILE__, __LINE__))
+  {
+    PQclear(lockResult);
+    exitNow(-268);
+  }
+  candidateCount = PQntuples(lockResult);
+  PQclear(lockResult);
+
+  char insertSQL[myBUFSIZ];
+  snprintf(insertSQL, sizeof(insertSQL),
+           "INSERT INTO foldercontents "
+           "(parent_fk, foldercontents_mode, child_id) "
+           "SELECT %s, 2, u.upload_pk "
+           "FROM upload u "
+           "WHERE u.upload_mode IN (100, 104) "
+           "AND u.expire_action IS DISTINCT FROM 'd' "
+           "AND NOT EXISTS ("
+           "  SELECT 1 FROM foldercontents fc "
+           "  WHERE fc.child_id = u.upload_pk "
+           "    AND fc.foldercontents_mode = 2"
+           ") "
+           "AND to_regclass(u.uploadtree_tablename) IS NOT NULL "
+           "AND EXISTS ("
+           "  SELECT 1 FROM uploadtree ut "
+           "  WHERE ut.upload_fk = u.upload_pk "
+           "    AND ut.parent IS NULL"
+           "    AND ut.tableoid = to_regclass(u.uploadtree_tablename)::oid"
+           ")",
+           lostFoundPk);
+  result = PQexecCheck(-269, insertSQL, __FILE__, __LINE__);
+  assignedCount = atoi(PQcmdTuples(result));
+  PQclear(result);
+
+  PQexecCheckClear(-270, "COMMIT", __FILE__, __LINE__);
+
+  printf("lost+found folder_pk=%s: %d candidate(s), "
+         "%d upload(s) reassigned\n",
+         lostFoundPk, candidateCount, assignedCount);
+  printf("Reassignment took %ld seconds\n", (long)(time(0) - startTime));
+  log_action_end("reassignOrphanedUploads (apply)", _start);
+  fo_scheduler_heart(1);
+  return;
 }
 
 /**

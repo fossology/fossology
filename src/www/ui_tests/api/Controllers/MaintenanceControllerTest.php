@@ -111,8 +111,10 @@ class MaintenanceControllerTest extends \PHPUnit\Framework\TestCase
       "F"=>"Validate folder contents.",
       "g"=>"Remove orphaned gold files.",
       "o"=>"Remove older gold files from repository.",
-      "l"=>"Remove older log files from repository."
-    ];
+      "l"=>"Remove older log files from repository.",
+      "x"=>"Preview orphaned package reassignment to lost+found.",
+      "X"=>"Apply orphaned package reassignment to lost+found.",
+      ];
     $container = M::mock('ContainerBuilder');
     $this->dbHelper = M::mock(DbHelper::class);
     $this->restHelper = M::mock(RestHelper::class);
@@ -267,6 +269,40 @@ class MaintenanceControllerTest extends \PHPUnit\Framework\TestCase
 
     $this->expectException(HttpBadRequestException::class);
     $this->maintenanceController->createMaintenance($request, new ResponseHelper(), null);
+  }
+
+  /**
+   * @test
+   * -# Test preview and apply orphan reassignment maintenance options
+   */
+  public function testCreateMaintenanceWithOrphanReassignmentOptions()
+  {
+    $_SESSION['UserLevel'] = 10;
+
+    $rq = [
+      "options" => ["x", "X"],
+      "logsDate" => "2021-08-19",
+      "goldDate" => "2022-07-16"
+    ];
+    $alteredOptions = ["x" => "x", "X" => "X"];
+    $body = $rq;
+    $body['options'] = $alteredOptions;
+
+    $this->maintagentPlugin->shouldReceive('getOptions')->andReturn(
+      $this->OPTIONS);
+    $mess = _("The maintenance job has been queued");
+    $this->maintagentPlugin->shouldReceive('handle')->withArgs([$body])
+      ->andReturn($mess);
+
+    $reqBody = $this->streamFactory->createStream(json_encode($rq));
+    $requestHeaders = new Headers();
+    $requestHeaders->setHeader('Content-Type', 'application/json');
+    $request = new Request("POST", new Uri("HTTP", "localhost"),
+      $requestHeaders, [], [], $reqBody);
+
+    $response = $this->maintenanceController->createMaintenance(
+      $request, new ResponseHelper(), null);
+    $this->assertSame(201, $response->getStatusCode());
   }
 
 

@@ -28,6 +28,8 @@ class maintagent extends FO_Plugin {
     "g"=>"Remove orphaned gold files.",
     "E"=>"Remove orphaned rows from database.",
     "L"=>"Remove orphaned log files from file system.",
+    "x"=>"Preview orphaned package reassignment to lost+found.",
+    "X"=>"Apply orphaned package reassignment to lost+found.",
     "N"=>"Normalize priority ",
     // "p"=>_("Verify file permissions (report only)."),
     // "P"=>_("Verify and fix file permissions."),
@@ -170,7 +172,11 @@ class maintagent extends FO_Plugin {
     $queue = GetParm('queue', PARM_STRING);
     if (!empty($queue))
     {
-      $request = ['options' => $_REQUEST , 'logsDate' => GetParm('logsDate', PARM_TEXT), 'goldDate' => GetParm('goldDate', PARM_TEXT)];
+      $request = [
+        'options' => $_REQUEST,
+        'logsDate' => GetParm('logsDate', PARM_TEXT),
+        'goldDate' => GetParm('goldDate', PARM_TEXT)
+      ];
       $Msg = $this->handle($request);
       $V .= "<font style='background-color:#111110'>" . $Msg . "</font>";
     }

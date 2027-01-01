@@ -40,5 +40,7 @@ FUNCTION void usage(char *name)
   printf("  -I   :: Reindexing of database (This activity may take 5-10 mins. Execute only when system is not in use).\n");
   printf("  -v   :: verbose (repeatable; use multiple -v for increased verbosity, e.g. -vv)\n");
   printf("  -V   :: print the version info, then exit.\n");
+  printf("  -x   :: Preview orphaned package reassignment to lost+found (no changes).\n");
+  printf("  -X   :: Apply orphaned package reassignment to lost+found.\n");
   printf("  -c SYSCONFDIR :: Specify the directory for the system configuration. \n");
 } /* Usage() */
