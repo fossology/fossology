@@ -255,4 +255,68 @@ class AgentDaoTest extends \PHPUnit\Framework\TestCase
     $this->assertNOtNull($result);
     $this->assertEquals(2,$result);
   }
+
+  private function setUpArsPrerequisites()
+  {
+    $this->testDb->createPlainTables(array('ars_master', 'upload'));
+    $this->testDb->createSequences(array('nomos_ars_ars_pk_seq'));
+    $this->testDb->createConstraints(array('agent_pkey', 'upload_pkey_idx'));
+    $this->testDb->alterTables(array('ars_master'));
+  }
+
+  private function assertArsForeignKeyConstraints($tableName)
+  {
+    $constraints = $this->dbManager->getRows(
+      "SELECT c.conname
+       FROM pg_constraint c
+       JOIN pg_class r ON r.oid = c.conrelid
+       JOIN pg_namespace n ON n.oid = r.relnamespace
+       WHERE r.relname = $1 AND n.nspname = current_schema()
+       ORDER BY c.conname",
+      array($tableName)
+    );
+    $constraintNames = array_column($constraints, 'conname');
+    $this->assertContains($tableName . '_agent_fk_fkc', $constraintNames);
+    $this->assertContains($tableName . '_upload_fk_fkc', $constraintNames);
+  }
+
+  public function testCreateArsTableIsIdempotentAndPreservesData()
+  {
+    $this->setUpArsPrerequisites();
+    $this->dbManager->insertInto('upload', 'upload_pk', array($this->uploadId));
+
+    $this->agentsDao->createArsTable('spdx2');
+    $this->assertTrue($this->agentsDao->arsTableExists('spdx2'));
+
+    $arsId = $this->agentsDao->writeArsRecord('spdx2', $this->agentId, $this->uploadId);
+    $this->assertGreaterThan(0, $arsId);
+
+    $this->agentsDao->createArsTable('spdx2');
+
+    $row = $this->dbManager->getSingleRow(
+      "SELECT ars_pk, agent_fk, upload_fk FROM spdx2_ars WHERE ars_pk = $1",
+      array($arsId)
+    );
+    $this->assertEquals($arsId, intval($row['ars_pk']));
+    $this->assertEquals($this->agentId, intval($row['agent_fk']));
+    $this->assertEquals($this->uploadId, intval($row['upload_fk']));
+
+    $this->assertArsForeignKeyConstraints('spdx2_ars');
+  }
+
+  public function testCreateArsTableAddsMissingConstraintsOnExistingTable()
+  {
+    $this->setUpArsPrerequisites();
+    $this->dbManager->queryOnce("CREATE TABLE spdx2_ars() INHERITS(ars_master)");
+
+    $this->agentsDao->createArsTable('spdx2');
+
+    $this->assertArsForeignKeyConstraints('spdx2_ars');
+  }
+
+  public function testCreateArsTableRejectsInvalidAgentName()
+  {
+    $this->expectException(\InvalidArgumentException::class);
+    $this->agentsDao->createArsTable('spdx2; DROP TABLE agent');
+  }
 }
