@@ -158,6 +158,49 @@ class CycloneDxImportSourceTest extends \PHPUnit\Framework\TestCase
       $source->getDataForFile("c1")->getCopyrightTexts());
   }
 
+  public function testNestedAndTopLevelComponentsWithoutBomRefs()
+  {
+    $source = $this->writeBom([
+      ["type" => "library", "name" => "bundle", "components" => [
+        ["type" => "file", "name" => "update.c",
+         "licenses" => [["license" => ["id" => "MIT"]]]],
+        ["type" => "file", "name" => "other.c"]
+      ]],
+      ["type" => "file", "name" => "flat.c"]
+    ], "1.6");
+
+    $files = $source->getAllFiles();
+    $this->assertSame(["bundle", "update.c", "other.c", "flat.c"], array_values($files));
+    $this->assertSame("flat.c", $files["component-1"]);
+    $id = array_search("update.c", $files, true);
+    $data = $source->getDataForFile($id);
+    $this->assertSame(["MIT"], $this->licenseIds($data->getLicenseInfosInFile()));
+  }
+
+  public function testNestedComponentKeepsItsOwnMetadata()
+  {
+    $file = $this->sampleComponent();
+    $source = $this->writeBom([[
+      "type" => "library", "name" => "bundle", "bom-ref" => "parent",
+      "licenses" => [["license" => ["id" => "ISC"]]],
+      "copyright" => "Copyright Bundle Authors",
+      "components" => [[
+        "type" => "library", "name" => "submodule", "components" => [$file]
+      ]]
+    ]], "1.7");
+
+    $this->assertArrayHasKey("item-123", $source->getAllFiles());
+    $this->assertSame(["sha1" => $file["hashes"][0]["content"]], $source->getHashesMap("item-123"));
+    $parent = $source->getDataForFile("parent");
+    $child = $source->getDataForFile("item-123");
+    $this->assertSame(["ISC"], $this->licenseIds($parent->getLicenseInfosInFile()));
+    $this->assertSame(["Copyright Bundle Authors"], $parent->getCopyrightTexts());
+    $this->assertSame(["MIT", "BSD-3-Clause", "Apache-2.0"],
+      $this->licenseIds($child->getLicenseInfosInFile()));
+    $this->assertSame(["Copyright 2024 Acme Corp.", "Copyright 2023 John Doe"],
+      $child->getCopyrightTexts());
+  }
+
   public function testComponentsWithoutBomRefDoNotCollide()
   {
     $source = $this->writeBom([
