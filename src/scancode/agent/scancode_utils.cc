@@ -122,49 +122,68 @@ bool processUploadId(const State &state, int uploadId,
   std::ifstream opfile(outputFile);
   if (!opfile) {
     LOG_ERROR("Error opening the JSON file.\n");
+    unlink(outputFile.c_str());
     return false;
   }
 
+  constexpr size_t SCAN_RESULT_BATCH_SIZE = 1000;
   vector<string> scanResults;
+  scanResults.reserve(SCAN_RESULT_BATCH_SIZE);
   string line;
-  while (getline(opfile, line)) {
-    scanResults.push_back(getScanResult(line));
-  }
 
+  auto processBatch = [&]() {
+    if (scanResults.empty()) {
+      return;
+    }
 #pragma omp parallel default(none) \
     shared(databaseHandler, scanResults, fileIdsMapReverse, state, errors)
-  {
-    ScancodeDatabaseHandler threadLocalDatabaseHandler(databaseHandler.spawn());
+    {
+      ScancodeDatabaseHandler threadLocalDatabaseHandler(databaseHandler.spawn());
 #pragma omp for
-    for (size_t i = 0; i < scanResults.size(); ++i) {
-      // Process each object
-      Json::CharReaderBuilder json_reader_builder;
-      auto scanner = unique_ptr<Json::CharReader>(json_reader_builder.newCharReader());
-      Json::Value scancodeValue;
-      string errs;
-      const bool isSuccessful = scanner->parse(scanResults[i].c_str(),
-          scanResults[i].c_str() + scanResults[i].length(), &scancodeValue,
-          &errs);
+      for (size_t i = 0; i < scanResults.size(); ++i) {
+        // Process each object
+        Json::CharReaderBuilder json_reader_builder;
+        auto scanner = unique_ptr<Json::CharReader>(json_reader_builder.newCharReader());
+        Json::Value scancodeValue;
+        string errs;
+        const bool isSuccessful = scanner->parse(scanResults[i].c_str(),
+            scanResults[i].c_str() + scanResults[i].length(), &scancodeValue,
+            &errs);
 
-      if (isSuccessful) {
-        string fileName = scancodeValue["file"].asString();
-        unsigned long fileId = 0;  // preserve old behavior
+        if (isSuccessful) {
+          string fileName = scancodeValue["file"].asString();
+          unsigned long fileId = 0;  // preserve old behavior
 
-        auto it = fileIdsMapReverse.find(fileName);
-        if (it != fileIdsMapReverse.end()) {
+          auto it = fileIdsMapReverse.find(fileName);
+          if (it != fileIdsMapReverse.end()) {
             fileId = it->second;
-        }
-        if (!matchFileWithLicenses(state, threadLocalDatabaseHandler,
-                                   scanResults[i], fileName, fileId)) {
-          errors = true;
+          }
+          if (!matchFileWithLicenses(state, threadLocalDatabaseHandler,
+                                     scanResults[i], fileName, fileId)) {
+            errors = true;
+          }
         }
       }
     }
+    scanResults.clear();
+  };
+
+  while (getline(opfile, line)) {
+    string parsed = getScanResult(line);
+    if (!parsed.empty()) {
+      scanResults.push_back(std::move(parsed));
+      if (scanResults.size() >= SCAN_RESULT_BATCH_SIZE) {
+        processBatch();
+      }
+    }
   }
+  processBatch();
+  opfile.close();
+
   if (unlink(outputFile.c_str()) != 0) {
     LOG_FATAL("Unable to delete file %s \n", outputFile.c_str());
   }
-  if (unlink(fileLocation.c_str()) != 0) {
+  if (access(fileLocation.c_str(), F_OK) == 0 && unlink(fileLocation.c_str()) != 0) {
     LOG_FATAL("Unable to delete file %s \n", fileLocation.c_str());
   }
 
