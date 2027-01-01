@@ -296,9 +296,12 @@ class AjaxBrowse extends DefaultPlugin
     $filter .= $this->getIntegerFilter(intval($request->get('assigneeSelected')), 'assignee');
     $filter .= $this->getIntegerFilter(intval($request->get('statusSelected')), 'status_fk');
 
-    $iTotalDisplayRecordsRow = $this->dbManager->getSingleRow("SELECT count(*) FROM $partQuery $filter",
-        $this->filterParams, __METHOD__ . ".count.". $filter);
-    $iTotalDisplayRecords = $iTotalDisplayRecordsRow['count'];
+    $iTotalDisplayRecords = $iTotalRecords;
+    if ($filter !== '') {
+      $iTotalDisplayRecordsRow = $this->dbManager->getSingleRow("SELECT count(*) FROM $partQuery $filter",
+        $this->filterParams, __METHOD__ . ".count." . $filter);
+      $iTotalDisplayRecords = $iTotalDisplayRecordsRow['count'];
+    }
 
     $orderString = $this->getOrderString();
     $stmt = __METHOD__ . "getFolderContents" . $orderString . $filter;
