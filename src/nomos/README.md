@@ -70,6 +70,10 @@ nomos [options] [file …]
 ./nomos -J -d /path/to/project -n 4
 ```
 
+For a comment such as `For the licensing terms see doc/COPYING.`, Nomos
+reports `See-file.COPYING`. Scan the referenced file separately to identify
+the license it contains.
+
 ## Directory layout
 
 ```

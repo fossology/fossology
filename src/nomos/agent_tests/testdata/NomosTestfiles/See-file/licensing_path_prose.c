@@ -1,0 +1,1 @@
+/* For the licensing terms see the section on photocopying. */

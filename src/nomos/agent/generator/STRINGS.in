@@ -6486,6 +6486,11 @@ k
 #####
 # DELETED: free software you can re-?distribute (it a|a)nd/or modify it ...
 #####
+# Check the original path before normalization removes dots and punctuation.
+%ENTRY% _LT_SEE_COPYING_PATH
+%KEY% =NULL=
+%STR% "\<for[[:blank:]]+the[[:blank:]]+licen[cs]ing[[:blank:]]+(terms|details|conditions|information),?[[:blank:]]+see[[:blank:]]+(\.{1,2}/|[[:alnum:]_-]+/)+copying\>"
+#
 %ENTRY% _LT_SEE_COPYING_LICENSE_1
 %KEY% =NULL=
 %STR% "see =FEW= (copyright notices?|license|legal notices?|copying|copyright\.?txt|license\.?txt|readme\.?txt|file) =FEW= (for|with|in|at) =FEW= (details|licens(e|ing)|distribut|information|folder|directory|https?|ftp)"
