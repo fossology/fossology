@@ -394,13 +394,114 @@ int ReuserDatabaseHandler::insertClearingEvent(
   }
 }
 
+std::string ReuserDatabaseHandler::getLatestCopyrightAgentIds(int uploadId)
+{
+  auto cached = copyrightAgentIds.find(uploadId);
+  if (cached != copyrightAgentIds.end()) return cached->second;
+
+  std::string ids;
+  bool complete = true;
+  for (const std::string name : {"copyright", "reso"})
+  {
+    // ARS tables are created by the agent on its first run.
+    const std::string ars = name + "_ars";
+    QueryResult rExists = dbManager.queryPrintf(
+      "SELECT to_regclass('%s') IS NOT NULL", ars.c_str());
+    if (!rExists) { complete = false; continue; }
+    if (rExists.getRowCount() == 0 ||
+        !fo::stringToBool(rExists.getRow(0)[0].c_str()))
+      continue;
+
+    QueryResult rAgent = dbManager.queryPrintf(
+      "SELECT agent_pk FROM agent INNER JOIN %s ON agent_fk = agent_pk"
+      " WHERE agent_name = '%s' AND agent_enabled AND upload_fk = %d"
+      "   AND ars_success"
+      " ORDER BY agent_pk DESC LIMIT 1",
+      ars.c_str(), name.c_str(), uploadId);
+    if (!rAgent) { complete = false; continue; }
+    if (rAgent.getRowCount() == 0) continue;
+
+    if (!ids.empty()) ids += ",";
+    ids += std::to_string(std::stoi(rAgent.getRow(0)[0]));
+  }
+  // A failed query is not cached, so a later decision asks again.
+  if (complete) copyrightAgentIds[uploadId] = ids;
+  return ids;
+}
+
+bool ReuserDatabaseHandler::updateCopyrightsForIrrelevant(int uploadId,
+  int uploadTreeId, int groupId, int decType, const std::string& table)
+{
+  QueryResult rLatest = dbManager.execPrepared(
+    fo_dbManager_PrepareStamement(dbManager.getStruct_dbManager(),
+      "reuserLatestDecisionType",
+      "SELECT decision_type FROM clearing_decision"
+      " WHERE uploadtree_fk=$1 AND group_fk=$2"
+      " ORDER BY clearing_decision_pk DESC LIMIT 1",
+      int, int),
+    uploadTreeId, groupId);
+  if (!rLatest) return false;
+
+  const bool wasIrrelevant = rLatest.getRowCount() > 0 &&
+    std::stoi(rLatest.getRow(0)[0]) == DT_IRRELEVANT;
+  // Nothing to do unless the item becomes or stops being irrelevant.
+  if (wasIrrelevant == (decType == DT_IRRELEVANT)) return true;
+
+  const std::string agentIds = getLatestCopyrightAgentIds(uploadId);
+  if (agentIds.empty()) return true;
+
+  // Copyright findings on the item and everything below it.
+  const std::string findings =
+    " copyright cp, " + table + " ut, " + table + " item"
+    " WHERE item.uploadtree_pk = " + std::to_string(uploadTreeId) +
+    "   AND ut.upload_fk = item.upload_fk"
+    "   AND ut.lft BETWEEN item.lft AND item.rgt"
+    "   AND cp.pfile_fk = ut.pfile_fk"
+    "   AND cp.agent_fk IN (" + agentIds + ")";
+  const std::string sameEvent =
+    " ce.copyright_fk = cp.copyright_pk"
+    " AND ce.upload_fk = ut.upload_fk"
+    " AND ce.uploadtree_fk = ut.uploadtree_pk";
+
+  // Leaving irrelevant restores the copyrights; entering it hides them.
+  if (wasIrrelevant)
+  {
+    const std::string sql =
+      "UPDATE copyright_event ce SET scope = 1, is_enabled = true FROM" +
+      findings + " AND" + sameEvent;
+    return static_cast<bool>(dbManager.queryPrintf("%s", sql.c_str()));
+  }
+
+  const std::string deactivate =
+    "UPDATE copyright_event ce SET scope = 2, is_enabled = false FROM" +
+    findings + " AND" + sameEvent;
+  if (!dbManager.queryPrintf("%s", deactivate.c_str())) return false;
+
+  const std::string insert =
+    "INSERT INTO copyright_event"
+    " (upload_fk, copyright_fk, uploadtree_fk, is_enabled, scope)"
+    " SELECT DISTINCT ut.upload_fk, cp.copyright_pk, ut.uploadtree_pk,"
+    "        false, 2 FROM" + findings +
+    " AND NOT EXISTS (SELECT 1 FROM copyright_event ce WHERE" + sameEvent + ")";
+  return static_cast<bool>(dbManager.queryPrintf("%s", insert.c_str()));
+}
+
 int ReuserDatabaseHandler::createDecisionFromEvents(
   int uploadId, int uploadTreeId, int userId, int groupId,
   int decType, int scope, const std::vector<int>& eventIds)
 {
-  if (eventIds.empty()) return 0;
+  std::string table = queryUploadTreeTableName(uploadId);
+  if (!isValidIdentifier(table))
+    table = "uploadtree";
 
   if (!begin()) return 0;
+
+  if (!updateCopyrightsForIrrelevant(uploadId, uploadTreeId, groupId,
+        decType, table))
+  {
+    rollback();
+    return 0;
+  }
 
   // Remove stale WIP decisions for this item/group.
   QueryResult rRem = dbManager.execPrepared(
@@ -412,10 +513,6 @@ int ReuserDatabaseHandler::createDecisionFromEvents(
     uploadTreeId, groupId);
 
   if (!rRem) { rollback(); return 0; }
-
-  std::string table = queryUploadTreeTableName(uploadId);
-  if (!isValidIdentifier(table))
-    table = "uploadtree";
 
   QueryResult rIns = dbManager.queryPrintf(
     "INSERT INTO clearing_decision"
@@ -502,7 +599,9 @@ int ReuserDatabaseHandler::createCopyOfClearingDecision(
       newEventIds.push_back(evPk);
   }
 
-  if (newEventIds.empty()) return 0;
+  // Irrelevant, TBD and similar decisions on files without findings have no
+  // events and must still be copied.
+  if (newEventIds.empty() && rEvents.getRowCount() > 0) return 0;
   return createDecisionFromEvents(uploadId, newItemUploadTreePk, userId, groupId,
     decType, scope, newEventIds);
 }

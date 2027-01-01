@@ -46,6 +46,22 @@ typedef struct
     gchar* msg;   ///< Message to log
 } log_event_args;
 
+static void log_release(log_t* log);
+
+/** Main logs replaced by a reload; kept until shutdown, see log_retire(). */
+static GList* retired_logs = NULL;
+
+/** Serialises writing and closing log files across threads. */
+#if GLIB_CHECK_VERSION(2, 32, 0)
+static GMutex write_lock;
+#define WRITE_LOCK()   g_mutex_lock(&write_lock)
+#define WRITE_UNLOCK() g_mutex_unlock(&write_lock)
+#else
+static GStaticMutex write_lock = G_STATIC_MUTEX_INIT;
+#define WRITE_LOCK()   g_static_mutex_lock(&write_lock)
+#define WRITE_UNLOCK() g_static_mutex_unlock(&write_lock)
+#endif
+
 /**
  * Event used to pass log messages to the main thread for processing instead of
  * processing them in a side thread. This is used so that prints will happen
@@ -57,6 +73,7 @@ typedef struct
 static void log_event(scheduler_t* scheduler, log_event_args* pass)
 {
   lprintf(pass->log, "%s", pass->msg);
+  log_release(pass->log);
   g_free(pass->msg);
   g_free(pass);
 }
@@ -89,6 +106,7 @@ log_t* log_new(gchar* log_name, gchar* pro_name, pid_t pro_pid)
   else
     ret->pro_name = g_strdup(pro_name);
   ret->pro_pid = pro_pid;
+  ret->refs = 1;
 
   /* set the logs name */
   if(strcmp(log_name, "stderr") != 0 && strcmp(log_name, "stdout") != 0 &&
@@ -132,6 +150,7 @@ log_t* log_new_FILE(FILE* log_file, gchar* log_name, gchar* pro_name, pid_t pro_
   else
     ret->pro_name = g_strdup(pro_name);
   ret->pro_pid = pro_pid;
+  ret->refs = 1;
 
   ret->log_name = g_strdup(log_name);
   ret->log_file = log_file;
@@ -143,25 +162,70 @@ log_t* log_new_FILE(FILE* log_file, gchar* log_name, gchar* pro_name, pid_t pro_
 }
 
 /**
- * @brief Free memory associated with the log file.
+ * @brief Drops one reference to a log, and frees it when none is left.
  *
- * @param log  the log file to close
+ * @param log  the log to release
  */
-void log_destroy(log_t* log)
+static void log_release(log_t* log)
 {
+  if(!g_atomic_int_dec_and_test(&log->refs))
+    return;
+
   if(log->pro_name) g_free(log->pro_name);
   if(log->log_name) g_free(log->log_name);
 
+  WRITE_LOCK();
   if(log->log_file && log->log_file != stdout && log->log_file != stderr)
     fclose(log->log_file);
+  if(log->log_file != stdout && log->log_file != stderr)
+    log->log_file = NULL;
+  WRITE_UNLOCK();
 
   log->pro_name = NULL;
   log->log_name = NULL;
 
-  if(log->log_file != stdout && log->log_file != stderr)
-    log->log_file = NULL;
-
   g_free(log);
+}
+
+/**
+ * @brief Releases the owner's reference to a log.
+ *
+ * Messages that other threads queued for this log still hold a reference,
+ * so the log is closed and freed only after the last of them is written.
+ *
+ * @param log  the log to destroy
+ */
+void log_destroy(log_t* log)
+{
+  log_release(log);
+}
+
+/**
+ * @brief Retires a main log that a reload replaced.
+ *
+ * Other threads may still hold the old main_log pointer and take a reference
+ * on it, so it is never freed before shutdown. Its file is closed now, and
+ * any later message for it goes to the current main log.
+ *
+ * @param log  the replaced main log
+ */
+void log_retire(log_t* log)
+{
+  WRITE_LOCK();
+  if(log->log_file && log->log_file != stdout && log->log_file != stderr)
+    fclose(log->log_file);
+  log->log_file = NULL;
+  WRITE_UNLOCK();
+  retired_logs = g_list_prepend(retired_logs, log);
+}
+
+/**
+ * @brief Releases the main logs retired by reloads. Called at shutdown.
+ */
+void log_retired_free(void)
+{
+  g_list_free_full(retired_logs, (GDestroyNotify)log_release);
+  retired_logs = NULL;
 }
 
 /**
@@ -212,47 +276,58 @@ int lprintf(log_t* log, const char* fmt, ...)
  */
 int vlprintf(log_t* log, const char* fmt, va_list args)
 {
-  /* static used to determine if a '\n' needs to be printed */
+  /* whether the next text starts a new line; shared by all logs */
   static int n_line = 1;
 
   /* locals */
   time_t t = time(NULL);
-  char* tmp, * curr;
+  struct tm tm;
+  char* tmp, * curr, * save = NULL;
   char time_buf[64];
-  int e_line;
+  int e_line, ok = 1;
 
   if(!fmt) return 0;
-  if(!log) return 0;
 
-  strftime(time_buf, sizeof(time_buf),"%F %T",localtime(&t));
-
+  strftime(time_buf, sizeof(time_buf), "%F %T", localtime_r(&t, &tm));
   tmp = g_strdup_vprintf(fmt, args);
-  e_line = tmp[strlen(tmp) - 1] == '\n';
-  curr = strtok(tmp, "\n");
-  while(curr != NULL)
+  e_line = tmp[0] != '\0' && tmp[strlen(tmp) - 1] == '\n';
+
+  /* agent threads also log directly, so one message is written at a time */
+  WRITE_LOCK();
+  if(log && log->log_file == NULL)
+    log = main_log;               /* a retired main log */
+  if(!log || !log->log_file)
+    ok = 0;
+
+  curr = ok ? strtok_r(tmp, "\n", &save) : NULL;
+  while(curr != NULL && ok)
   {
     if(n_line && fprintf(log->log_file, "%s %s [%d] :: ", time_buf,
-        log->pro_name, log->pro_pid) == 0)
-      return 0;
-
-    if(fprintf(log->log_file, "%s", curr) == 0)
-      return 0;
-
-    n_line = ((curr = strtok(NULL, "\n")) != NULL);
-    if(n_line && fprintf(log->log_file, "\n") == 0)
-        return 0;
+        log->pro_name, log->pro_pid) <= 0)
+      ok = 0;
+    else if(fprintf(log->log_file, "%s", curr) <= 0)
+      ok = 0;
+    else
+    {
+      n_line = ((curr = strtok_r(NULL, "\n", &save)) != NULL);
+      if(n_line && fprintf(log->log_file, "\n") <= 0)
+        ok = 0;
+    }
   }
 
-  if(e_line)
+  if(ok && e_line)
   {
     n_line = 1;
-    if(fprintf(log->log_file, "\n") == 0)
-      return 0;
+    if(fprintf(log->log_file, "\n") <= 0)
+      ok = 0;
   }
 
-  fflush(log->log_file);
+  if(log && log->log_file)
+    fflush(log->log_file);
+  WRITE_UNLOCK();
+
   g_free(tmp);
-  return 1;
+  return ok;
 }
 
 /**
@@ -280,6 +355,7 @@ int clprintf(log_t* log, char* s_name, uint16_t s_line, const char* fmt, ...)
   if(g_thread_self() != main_thread)
   {
     pass = g_new0(log_event_args, 1);
+    g_atomic_int_inc(&log->refs);
     pass->log = log;
     pass->msg = g_strdup_vprintf(fmt, args);
     event_signal_ext(log_event, pass, "log_event", s_name, s_line);

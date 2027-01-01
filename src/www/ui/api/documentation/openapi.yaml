@@ -688,6 +688,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Info'
+        '403':
+          description: >
+            Upload or destination folder is not accessible, or the user does
+            not have write permission to move the upload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
         default:
           $ref: '#/components/responses/defaultResponse'
 
@@ -2233,6 +2241,18 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Info'
+        '403':
+          description: Upload is not accessible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        '404':
+          description: Upload does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
         default:
           $ref: '#/components/responses/defaultResponse'
 
@@ -3910,7 +3930,7 @@ paths:
         default:
           $ref: '#/components/responses/defaultResponse'
 
-  /uploads/{id}/item/{ItemId}/totalcopyrights:
+  /uploads/{id}/item/{itemId}/totalcopyrights:
     parameters:
       - name: id
         required: true
@@ -3918,7 +3938,7 @@ paths:
         in: path
         schema:
           type: integer
-      - name: ItemId
+      - name: itemId
         required: true
         description: Upload Tree ID
         in: path
@@ -3976,7 +3996,7 @@ paths:
         default:
           $ref: '#/components/responses/defaultResponse'
 
-  /uploads/{id}/item/{ItemId}/totalusercopyrights:
+  /uploads/{id}/item/{itemId}/totalusercopyrights:
     parameters:
       - name: id
         required: true
@@ -3984,7 +4004,7 @@ paths:
         in: path
         schema:
           type: integer
-      - name: ItemId
+      - name: itemId
         required: true
         description: Upload Tree ID
         in: path
@@ -4436,6 +4456,7 @@ paths:
               - spdx2csv
               - readmeoss
               - unifiedreport
+              - markdownreport
               - clixml
               - cyclonedx
               - spdx3json
@@ -6399,6 +6420,7 @@ components:
             - password
             - dropdown
             - boolean
+            - checklist
         label:
           description: field label
           type: string
@@ -6409,7 +6431,7 @@ components:
           description: group order of the field
           type: integer
         option_value:
-          description: If type is 'dropdown', provide options in format op1{val1}|op2{val2}|...
+          description: If type is 'dropdown' or 'checklist', provide options in format op1{val1}|op2{val2}|...
           type: string
     Group:
       description: Group object

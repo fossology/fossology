@@ -37,7 +37,7 @@
 #define EMAIL_ERROR(...) { \
   WARNING(__VA_ARGS__);    \
   email_notify = 0;        \
-  error = NULL; }
+  g_clear_error(&error); }
 
 #define EMAIL_BUILD_CMD "%s %s -s '%s' %s"    ///< Email command format
 #define DEFAULT_HEADER  "FOSSology scan complete\nmessage:\"" ///< Default email header
@@ -571,6 +571,7 @@ void email_init(scheduler_t* scheduler)
 
 	/* load the header */
 	email_notify = 1;
+	fd = -1;
 	fname = g_strdup_printf("%s/%s", scheduler->sysconfigdir,
 	    fo_config_get(scheduler->sysconfig, "EMAILNOTIFY", "header", &error));
 	if(error && error->code == fo_missing_group)
@@ -586,9 +587,14 @@ void email_init(scheduler_t* scheduler)
 	  EMAIL_ERROR("unable to mmap email header: %s", fname);
 	if((scheduler->default_header = !email_notify))
 	  scheduler->email_header = DEFAULT_HEADER;
+	/* the mapping stays valid after the file is closed */
+	if(fd >= 0)
+	  close(fd);
+	g_free(fname);
 
 	/* load the footer */
 	email_notify = 1;
+	fd = -1;
 	fname = g_strdup_printf("%s/%s", scheduler->sysconfigdir,
 	      fo_config_get(scheduler->sysconfig, "EMAILNOTIFY", "footer", &error));
 	if(error)
@@ -604,7 +610,10 @@ void email_init(scheduler_t* scheduler)
 	  EMAIL_ERROR("unable to mmap email footer: %s", fname);
 	if((scheduler->default_footer = !email_notify))
 	  scheduler->email_footer = DEFAULT_FOOTER;
-	error = NULL;
+	if(fd >= 0)
+	  close(fd);
+	g_free(fname);
+	g_clear_error(&error);
 
 	/* load the email_subject */
 	scheduler->email_subject = fo_config_get(scheduler->sysconfig, "EMAILNOTIFY",
@@ -614,7 +623,7 @@ void email_init(scheduler_t* scheduler)
 	if(error && error->code == fo_missing_key)
 	  EMAIL_ERROR("email notification setting key \"subject\" missing. Using default subject");
 	scheduler->email_subject = g_strdup(scheduler->email_subject);
-	error = NULL;
+	g_clear_error(&error);
 
 	/* load the client */
 	email_notify = 1;
@@ -625,7 +634,7 @@ void email_init(scheduler_t* scheduler)
 	if(error && error->code == fo_missing_key)
 	  EMAIL_ERROR("email notification setting key \"client\" missing. Using default client");
 	scheduler->email_command = g_strdup(scheduler->email_command);
-	error = NULL;
+	g_clear_error(&error);
 }
 
 /* ************************************************************************** */
@@ -1040,8 +1049,21 @@ void database_update_job(scheduler_t* scheduler, job_t* job, job_status status)
       sql = g_strdup_printf(jobsql_restart, j_id);
       break;
     case JB_FAILED:
-      sql = g_strdup_printf(jobsql_failed, message, j_id);
+    {
+      /* Escape message to prevent SQL injection via agent EMAIL command. */
+      char* escaped = PQescapeLiteral(scheduler->db_conn, message, strlen(message));
+      if(escaped)
+      {
+        sql = g_strdup_printf(jobsql_failed, escaped, j_id);
+        PQfreemem(escaped);
+      }
+      else
+      {
+        WARNING("PQescapeLiteral failed for job %d message, using fallback", j_id);
+        sql = g_strdup_printf(jobsql_failed, "'Failed'", j_id);
+      }
       break;
+    }
     case JB_PAUSED:
       sql = g_strdup_printf(jobsql_paused, j_id);
       break;
@@ -1081,6 +1103,64 @@ void database_update_job(scheduler_t* scheduler, job_t* job, job_status status)
 }
 
 /**
+ * @brief Marks a job that is not in memory as killed, if it has not finished.
+ *
+ * Its unfinished dependents are failed too: the scheduler never starts a job
+ * whose prerequisite failed, so they would wait forever.
+ *
+ * @param scheduler  the scheduler, for its database connection
+ * @param j_id       the jq_pk of the job
+ * @param message    the kill message, stored as the job's end text
+ * @return 1 if the job was killed, 0 if it had already finished, -1 on error
+ */
+int database_kill_unfinished(scheduler_t* scheduler, int j_id, const char* message)
+{
+  PGresult* db_result;
+  gchar* sql;
+  int killed;
+  char* escaped = PQescapeLiteral(scheduler->db_conn, message, strlen(message));
+
+  if(escaped == NULL)
+    WARNING("PQescapeLiteral failed for job %d kill message, using fallback", j_id);
+  sql = g_strdup_printf(jobsql_kill_unfinished, escaped ? escaped : "'Failed'", j_id);
+  PQfreemem(escaped);
+
+  /* the kill and its cascade succeed or fail together */
+  db_result = database_exec(scheduler, "BEGIN");
+  SafePQclear(db_result);
+  db_result = database_exec(scheduler, sql);
+  g_free(sql);
+  if(PQresultStatus(db_result) != PGRES_COMMAND_OK)
+  {
+    PQ_ERROR(db_result, "failed to kill job %d", j_id);
+    goto rollback;
+  }
+  killed = atoi(PQcmdTuples(db_result)) > 0;
+  SafePQclear(db_result);
+
+  if(killed)
+  {
+    sql = g_strdup_printf(jobsql_fail_dependents, j_id);
+    db_result = database_exec(scheduler, sql);
+    g_free(sql);
+    if(PQresultStatus(db_result) != PGRES_COMMAND_OK)
+    {
+      PQ_ERROR(db_result, "failed to fail dependent jobs for jq_pk %d", j_id);
+      goto rollback;
+    }
+    SafePQclear(db_result);
+  }
+  db_result = database_exec(scheduler, "COMMIT");
+  SafePQclear(db_result);
+  return killed;
+
+rollback:
+  db_result = database_exec(scheduler, "ROLLBACK");
+  SafePQclear(db_result);
+  return -1;
+}
+
+/**
  * @brief Updates the number of items that a job queue entry has processed.
  *
  * @param j_id the id number of the job queue entry
@@ -1100,12 +1180,42 @@ void database_job_processed(int j_id, int num)
  * @param j_id the id number for the relevant job
  * @param log_name the name of the log file
  */
+static void database_job_log_event(scheduler_t* scheduler, arg_int* params)
+{
+  char* log_name = (char*)params->first;
+  int j_id = params->second;
+  const char* name = log_name ? log_name : "";
+
+  char* escaped = PQescapeLiteral(scheduler->db_conn, name, strlen(name));
+  if(!escaped)
+  {
+    WARNING("PQescapeLiteral failed for job %d log_name", j_id);
+    g_free(log_name);
+    g_free(params);
+    return;
+  }
+
+  gchar* sql = g_strdup_printf(jobsql_log, escaped, j_id);
+  PQfreemem(escaped);
+  g_free(log_name);
+  g_free(params);
+
+  PGresult* db_result = database_exec(scheduler, sql);
+  if(PQresultStatus(db_result) != PGRES_COMMAND_OK)
+  {
+    PQ_ERROR(db_result, "failed to set job log: %s", sql);
+  }
+  else
+    SafePQclear(db_result);
+  g_free(sql);
+}
+
 void database_job_log(int j_id, char* log_name)
 {
-  gchar* sql = NULL;
-
-  sql = g_strdup_printf(jobsql_log, log_name, j_id);
-  event_signal(database_exec_event, sql);
+  arg_int* params = g_new0(arg_int, 1);
+  params->first  = g_strdup(log_name);
+  params->second = j_id;
+  event_signal(database_job_log_event, params);
 }
 
 /**
@@ -1139,9 +1249,9 @@ void database_job_priority(scheduler_t* scheduler, job_t* job, int priority)
 int check_mta_support()
 {
   char cmd[] = "dpkg -s s-nail | grep -i 'Version' | awk '{print$2}' | cut -c -4";
-  char version_str[128];
+  char version_str[128] = "";
   char buf[128];
-  float version_float;
+  float version_float = 0.0;
   FILE *fp;
 
   fp = popen(cmd, "r");
@@ -1155,7 +1265,11 @@ int check_mta_support()
     strcpy(version_str,buf);
   }
   pclose(fp);
-  sscanf(version_str, "%f", &version_float);
+  /* no output if s-nail is not known to dpkg or dpkg does not exist */
+  if(sscanf(version_str, "%f", &version_float) != 1)
+  {
+    return 0;
+  }
 
   if(version_float - 14.8 > 0.0001)
   {

@@ -20,4 +20,13 @@
 void interface_init(scheduler_t* scheduler);
 void interface_destroy(scheduler_t* scheduler);
 
+/** A kill command, handed from an interface thread to the main thread. */
+typedef struct
+{
+  int    id;       ///< jq_pk of the job to kill
+  gchar* message;  ///< kill message, owned by the event
+} kill_msg_t;
+
+void interface_kill_event(scheduler_t* scheduler, kill_msg_t* msg);
+
 #endif /* INTERFACE_H_INCLUDE */

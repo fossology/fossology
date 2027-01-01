@@ -127,7 +127,6 @@ class AdminFolderSizeTest extends \PHPUnit\Framework\TestCase
   private function setDashboardProperty($propertyName, $value): void
   {
     $property = new \ReflectionProperty($this->dashboard, $propertyName);
-    $property->setAccessible(true);
     $property->setValue($this->dashboard, $value);
   }
 }

@@ -37,6 +37,7 @@ typedef struct
     gchar* pro_name;  ///< What should be printed as the process name
     pid_t  pro_pid;   ///< The pid of the process
     FILE*  log_file;  ///< The log file itself
+    gint   refs;      ///< The owner plus each queued message; freed at zero
 } log_t;
 
 // global log file
@@ -131,6 +132,8 @@ extern log_t* main_log;
 log_t* log_new(gchar* log_name, gchar* pro_name, pid_t pro_pid);
 log_t* log_new_FILE(FILE* log_file, gchar* log_name, gchar* pro_name, pid_t pro_pid);
 void log_destroy(log_t* log);
+void log_retire(log_t* log);
+void log_retired_free(void);
 
 int  lprintf (log_t* log, const char* fmt, ...);
 int  clprintf(log_t* log, char* s_name, uint16_t s_line, const char* fmt, ...);
