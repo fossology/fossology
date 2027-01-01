@@ -89,20 +89,24 @@ class AgentDao
 
   public function getCurrentAgentId($agentName, $agentDesc="", $agentRev="")
   {
-    $row = $this->dbManager->getSingleRow(
-      "SELECT agent_pk FROM agent WHERE agent_name = $1 order by agent_ts desc limit 1",
-      array($agentName), __METHOD__."select"
-    );
+    $selectSql = "SELECT agent_pk FROM agent WHERE agent_name = $1 order by agent_ts desc limit 1";
+    $row = $this->dbManager->getSingleRow($selectSql, array($agentName),
+      __METHOD__."select");
 
     if ($row === false) {
+      // Another process may register the same agent between SELECT and INSERT
       $row = $this->dbManager->getSingleRow(
-        "INSERT INTO agent(agent_name,agent_desc,agent_rev) VALUES ($1,$2,$3) RETURNING agent_pk",
+        "INSERT INTO agent(agent_name,agent_desc,agent_rev) VALUES ($1,$2,$3) "
+        . "ON CONFLICT DO NOTHING RETURNING agent_pk",
         array($agentName, $agentDesc, $agentRev), __METHOD__."insert"
       );
-      return false !== $row ? intval($row['agent_pk']) : -1;
+      if ($row === false) {
+        $row = $this->dbManager->getSingleRow($selectSql, array($agentName),
+          __METHOD__."select");
+      }
     }
 
-    return intval($row['agent_pk']);
+    return false !== $row ? intval($row['agent_pk']) : -1;
   }
 
   /**
