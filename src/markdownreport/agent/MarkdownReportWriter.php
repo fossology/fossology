@@ -219,11 +219,12 @@ class MarkdownReportWriter
 
   public function renderPatentStatements(array $data): string
   {
-    if ($this->sectionHeading($data, 'intellectualProperty') === null) {
+    $heading = $this->sectionHeading($data, 'intellectualProperty');
+    if ($heading === null) {
       return '';
     }
     $findings = $data['contents']['ipra'] ?? array();
-    return "## Patent Relevant Statements\n\n" .
+    return '## ' . $this->escapeText($heading) . "\n\n" .
       "The content of this paragraph is not the result of the evaluation of the IP\n" .
       "professionals. It contains information found by the scanner which shall be taken\n" .
       "in consideration by the IP professionals during the evaluation process.\n\n" .
