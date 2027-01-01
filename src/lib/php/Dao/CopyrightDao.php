@@ -98,10 +98,11 @@ class CopyrightDao
    * @param $textFinding
    * @param $comment
    * @param int $decision_pk
+   * @param bool|string|null $isEnabled State to restore from a decision dump. Manual edits enable the entry by default.
    * @return int decision_pk of decision
    */
   public function saveDecision($tableName, $pfileId, $userId , $clearingType,
-                               $description, $textFinding, $comment, $decision_pk=-1)
+                               $description, $textFinding, $comment, $decision_pk=-1, $isEnabled=true)
   {
     $textFinding = StringOperation::replaceUnicodeControlChar($textFinding);
     if (empty($textFinding)) {
@@ -115,7 +116,8 @@ class CopyrightDao
       'description' => $description,
       'textfinding' => $textFinding,
       'hash' => hash('sha256', $textFinding),
-      'comment'=> $comment
+      'comment'=> $comment,
+      'is_enabled' => $isEnabled
     );
 
     if ($decision_pk <= 0) {
@@ -130,7 +132,6 @@ class CopyrightDao
       return $this->dbManager->insertTableRow($tableName, $assocParams,
         __METHOD__.'Insert.'.$tableName, $primaryColumn);
     } else {
-      $assocParams['is_enabled'] = true;
       $this->dbManager->updateTableRow($tableName, $assocParams, $primaryColumn,
         $decision_pk, __METHOD__.'Update.'.$tableName);
       return $decision_pk;

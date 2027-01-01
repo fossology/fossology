@@ -348,7 +348,7 @@ class DecisionImporterDataCreator
     foreach ($decisionList as $oldId => $decisionItem) {
       $newDecision = $this->copyrightDao->saveDecision($agentName . "_decision", $decisionItem['new_pfile'],
         $this->userId, $decisionItem['clearing_decision_type_fk'], $decisionItem['description'],
-        $decisionItem['textfinding'], $decisionItem['comment']);
+        $decisionItem['textfinding'], $decisionItem['comment'], isEnabled: $decisionItem['is_enabled']);
       $decisionList[$oldId]["new_id"] = $newDecision;
       $i++;
       if ($i == DecisionImporterAgent::$UPDATE_COUNT) {

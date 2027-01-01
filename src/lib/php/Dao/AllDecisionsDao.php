@@ -221,7 +221,7 @@ class AllDecisionsDao
   public function getAllDataForGivenDecisionTableUpload($pfileTableName, $givenTableName)
   {
     $columns = "DISTINCT(".$givenTableName."_pk), ".$givenTableName.".pfile_fk, ".
-             " clearing_decision_type_fk, description, textfinding, hash, comment";
+             " clearing_decision_type_fk, description, textfinding, hash, comment, is_enabled";
     $sql = "SELECT ".$columns." FROM ".$givenTableName." ".
          " INNER JOIN ".$pfileTableName." ON ".$pfileTableName.".pfile_fk=".$givenTableName.".pfile_fk";
     $statementName = __METHOD__ . ".allLicEntries".$givenTableName."ForUpload";
