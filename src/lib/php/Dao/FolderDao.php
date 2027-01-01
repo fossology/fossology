@@ -409,6 +409,11 @@ WHERE fc.parent_fk = $1 AND fc.foldercontents_mode = " . self::MODE_UPLOAD . ";"
       if ($this->isInFolderTree($content['child_id'], $newParentId)) {
         throw new \Exception("action would cause a cycle");
       }
+      $folder = $this->getFolder($content['child_id']);
+      if ($folder !== null &&
+          $this->getFolderId($folder->getName(), $newParentId) !== null) {
+        throw new \Exception("a folder with the same name already exists in the target folder");
+      }
     } elseif ($content['foldercontents_mode'] == self::MODE_UPLOAD) {
       $uploadId = $content['child_id'];
       if (!$this->uploadDao->isEditable($uploadId, Auth::getGroupId())) {
