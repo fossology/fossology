@@ -90,6 +90,68 @@ class UploadBrowseProxyTest extends \PHPUnit\Framework\TestCase
     assertThat($updatedRow['status_fk'],equalTo($newStatus));
   }
 
+  public static function browseBlankCommentCases(): array
+  {
+    return [
+      'clear open comment' => [UploadStatus::OPEN, UploadStatus::OPEN, '', true],
+      'clear in-progress comment' => [UploadStatus::IN_PROGRESS, UploadStatus::IN_PROGRESS, " \t\n", true],
+      'clear closed comment' => [UploadStatus::CLOSED, UploadStatus::CLOSED, '', true],
+      'clear rejected comment' => [UploadStatus::REJECTED, UploadStatus::REJECTED, '', true],
+      'cannot close without comment' => [UploadStatus::OPEN, UploadStatus::CLOSED, '', false],
+      'cannot reject with whitespace comment' => [UploadStatus::IN_PROGRESS, UploadStatus::REJECTED, " \t\n", false],
+      'stale status must not be restored' => [UploadStatus::CLOSED, UploadStatus::OPEN, '', false],
+    ];
+  }
+
+  /**
+   * @dataProvider browseBlankCommentCases
+   */
+  public function testSetStatusAndCommentFromBrowseWithBlankComment($currentStatus, $submittedStatus, $commentText, $accepted)
+  {
+    $uploadId = 1;
+    $dbManager = $this->testDb->getDbManager();
+    $dbManager->insertTableRow('upload_clearing', array(
+      'upload_fk' => $uploadId,
+      'group_fk' => $this->groupId,
+      'status_fk' => $currentStatus,
+      'status_comment' => 'existing comment'
+    ));
+    $uploadBrowseProxy = new UploadBrowseProxy($this->groupId, UserDao::ADVISOR, $dbManager);
+
+    $this->assertSame($accepted, $uploadBrowseProxy->setStatusAndCommentFromBrowse($uploadId, $submittedStatus, $commentText));
+
+    $row = $dbManager->getSingleRow(
+      'SELECT status_fk, status_comment FROM upload_clearing WHERE upload_fk=$1 AND group_fk=$2',
+      array($uploadId, $this->groupId)
+    );
+    $this->assertEquals($currentStatus, $row['status_fk']);
+    $this->assertSame($accepted ? '' : 'existing comment', $row['status_comment']);
+  }
+
+  public function testSetStatusAndCommentFromBrowseWithNonblankComment()
+  {
+    $uploadId = 1;
+    $dbManager = $this->testDb->getDbManager();
+    $dbManager->insertTableRow('upload_clearing', array(
+      'upload_fk' => $uploadId,
+      'group_fk' => $this->groupId,
+      'status_fk' => UploadStatus::OPEN,
+      'status_comment' => 'existing comment'
+    ));
+    $uploadBrowseProxy = new UploadBrowseProxy($this->groupId, UserDao::ADVISOR, $dbManager);
+
+    $this->assertTrue($uploadBrowseProxy->setStatusAndCommentFromBrowse($uploadId, UploadStatus::CLOSED, 'Reviewed'));
+    $this->assertEquals(UploadStatus::CLOSED, $uploadBrowseProxy->getStatus($uploadId));
+    $this->assertTrue($uploadBrowseProxy->setStatusAndCommentFromBrowse($uploadId, UploadStatus::REJECTED, '0'));
+
+    $row = $dbManager->getSingleRow(
+      'SELECT status_fk, status_comment FROM upload_clearing WHERE upload_fk=$1 AND group_fk=$2',
+      array($uploadId, $this->groupId)
+    );
+    $this->assertEquals(UploadStatus::REJECTED, $row['status_fk']);
+    $this->assertSame('0', $row['status_comment']);
+  }
+
   public function testUpdateTableNonEditableColum()
   {
     $this->expectException(Exception::class);

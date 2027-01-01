@@ -85,6 +85,27 @@ class UploadBrowseProxy
   }
 
   /**
+   * Save a comment from the Browse modal. A blank comment may clear an
+   * existing comment, but must not change the upload status.
+   *
+   * @return bool Whether the update was accepted.
+   */
+  public function setStatusAndCommentFromBrowse($uploadId, $statusId, $commentText)
+  {
+    if (trim($commentText) !== '') {
+      $this->setStatusAndComment($uploadId, $statusId, $commentText);
+      return true;
+    }
+
+    // Only clear the comment if the submitted status is still current.
+    // Checking the status in the UPDATE avoids changing it if it has
+    // changed since the modal was opened.
+    $sql = "UPDATE upload_clearing SET status_comment=$1 WHERE group_fk=$2 AND upload_fk=$3 AND status_fk=$4 RETURNING upload_fk";
+    $row = $this->dbManager->getSingleRow($sql, array('', $this->groupId, $uploadId, $statusId), __METHOD__);
+    return $row !== false;
+  }
+
+  /**
    * Add assignee event if not already present for the upload
    *
    * @param int $uploadId Upload ID

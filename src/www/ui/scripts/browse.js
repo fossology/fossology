@@ -188,6 +188,11 @@ function submitComment( ) {
     type: "POST",
     url: "?mod=browse-processPost",
     data: post_data,
-    success: mysuccess3
+    success: mysuccess3,
+    error: function (xhr) {
+      if (xhr.status === 400) {
+        window.alert(xhr.responseText);
+      }
+    }
   });
 }

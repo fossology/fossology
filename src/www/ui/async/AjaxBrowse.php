@@ -92,9 +92,11 @@ class AjaxBrowse extends DefaultPlugin
     } else if (! empty($uploadId) && ! empty($direction)) {
       $uploadBrowseProxy = new UploadBrowseProxy($groupId, $this->userPerm, $this->dbManager);
       $uploadBrowseProxy->moveUploadToInfinity($uploadId, $direction == 'top');
-    } else if (!empty($uploadId) && !empty($commentText) && !empty($statusId)) {
+    } else if (!empty($uploadId) && isset($commentText) && !empty($statusId)) {
       $uploadBrowseProxy = new UploadBrowseProxy($groupId, $this->userPerm, $this->dbManager);
-      $uploadBrowseProxy->setStatusAndComment($uploadId, $statusId, $commentText);
+      if (!$uploadBrowseProxy->setStatusAndCommentFromBrowse($uploadId, $statusId, $commentText)) {
+        return new Response(_('A comment is required when changing the upload status.'), Response::HTTP_BAD_REQUEST);
+      }
     } else {
       return $this->respondFolderGetTableData($request);
     }
