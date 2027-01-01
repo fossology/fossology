@@ -61,9 +61,14 @@ class AdminGroupUsers extends DefaultPlugin
     $text = "";
     if ($gum_pk) {
       $perm = intval($request->get('perm'));
+      $membership = $dbManager->getSingleRow("SELECT group_fk FROM group_user_member WHERE group_user_member_pk = $1",
+        array($gum_pk), __METHOD__ . ".getGroupOfMembership");
       $atleastOneUserShouldBePart = $dbManager->getSingleRow("SELECT count(*) cnt FROM group_user_member WHERE group_fk = (SELECT group_fk FROM group_user_member WHERE group_user_member_pk = $1)",
       array($gum_pk), $stmt = __METHOD__ . ".atleastOneUserShouldBePart");
-      if ($atleastOneUserShouldBePart['cnt'] <= 1) {
+      if (empty($membership) || !array_key_exists($membership['group_fk'], $groupMap)) {
+        // gum_pk is user input, it may belong to a group the user can not manage
+        $text = _("Error: you have no permission to manage this group membership.");
+      } else if ($atleastOneUserShouldBePart['cnt'] <= 1) {
          $text = _("Error: atleast one user should be part of a group.");
       } else {
         $this->updateGUMPermission($gum_pk, $perm,$dbManager);
@@ -136,7 +141,7 @@ class AdminGroupUsers extends DefaultPlugin
 
     $vars['scripts'] = $scripts;
     if (!empty($text)) {
-      $vars['message'] .= $text;
+      $vars['message'] = $text;
     }
     return $this->render('admin_group_users.html.twig', $this->mergeWithDefault($vars));
   }
