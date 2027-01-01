@@ -34,13 +34,41 @@ static char DBConf[ARRAY_LENGTH];
 static char RepoDir[ARRAY_LENGTH];
 static char confFile[ARRAY_LENGTH];
 
+static fo_dbManager* createTestEnvironmentWith(const char* srcDirs, const char* doConnectAsAgent, GString* gString);
+
 fo_dbManager* createTestEnvironment(const char* srcDirs, const char* doConnectAsAgent, int initDbTables) {
   GString* gString = g_string_new(TESTDBDIR "/createTestEnvironment.php");
-  if (srcDirs) {
-    g_string_append_printf(gString, " -d '%s'", srcDirs);
-  }
   if (initDbTables) {
     g_string_append_printf(gString, " -f");
+  }
+  return createTestEnvironmentWith(srcDirs, doConnectAsAgent, gString);
+}
+
+/**
+ * \brief Create a test environment with the full schema and seed data
+ *
+ * Tables, views and constraints are created; the seed files are loaded
+ * before the constraints so they are checked against the foreign keys.
+ *
+ * \param srcDirs Agent directories to install, or NULL
+ * \param doConnectAsAgent Agent name to connect as, or NULL
+ * \param seedFiles NULL terminated list of SQL files (.sql or .sql.gz)
+ */
+fo_dbManager* createTestEnvironmentSeeded(const char* srcDirs, const char* doConnectAsAgent, const char** seedFiles) {
+  GString* gString = g_string_new(TESTDBDIR "/createTestEnvironment.php");
+  for (int i = 0; seedFiles && seedFiles[i]; i++) {
+    gchar* quoted = g_shell_quote(seedFiles[i]);
+    g_string_append_printf(gString, " -s %s", quoted);
+    g_free(quoted);
+  }
+  return createTestEnvironmentWith(srcDirs, doConnectAsAgent, gString);
+}
+
+static fo_dbManager* createTestEnvironmentWith(const char* srcDirs, const char* doConnectAsAgent, GString* gString) {
+  if (srcDirs) {
+    gchar* quoted = g_shell_quote(srcDirs);
+    g_string_append_printf(gString, " -d %s", quoted);
+    g_free(quoted);
   }
   gchar* cmd = g_string_free(gString, FALSE);
 
@@ -100,7 +128,11 @@ void dropTestEnvironment(fo_dbManager* dbManager, const char* srcDir, const char
 
   if (Sysconf) {
     char buffer[ARRAY_LENGTH];
-    snprintf(buffer, ARRAY_LENGTH, TESTDBDIR "/purgeTestEnvironment.php -d '%s' -c '%s'", srcDir, Sysconf);
+    if (srcDir) {
+      snprintf(buffer, ARRAY_LENGTH, TESTDBDIR "/purgeTestEnvironment.php -d '%s' -c '%s'", srcDir, Sysconf);
+    } else {
+      snprintf(buffer, ARRAY_LENGTH, TESTDBDIR "/purgeTestEnvironment.php -c '%s'", Sysconf);
+    }
     FILE* pipe = popen(buffer, "r");
 
     if (!pipe) {
@@ -110,6 +142,7 @@ void dropTestEnvironment(fo_dbManager* dbManager, const char* srcDir, const char
 
     pclose(pipe);
     free(Sysconf);
+    Sysconf = NULL;
   }
 }
 

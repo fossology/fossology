@@ -12,6 +12,7 @@
 #include "CUnit/CUnit.h"
 #include "CUnit/Automated.h"
 #include "testRun.h"
+#include "fossconfig.h"
 
 /**
  * \file
@@ -19,112 +20,79 @@
  */
 
 char *DBConfFile = NULL;
+static fo_dbManager* dbManager = NULL;
 
 extern CU_SuiteInfo suites[];
 
 /**
- * \brief Helper function to get db owner
- * \return Owner of the database
- */
-char* getUser()
-{
-  char CMD[200], *user;
-  FILE *db_conf;
-  int len;
-  memset(CMD, '\0', sizeof(CMD));
-  user = malloc(20 * sizeof(char));
-  memset(user, '\0', 20);
-
-  sprintf(CMD, "awk -F \"=\" '/user/ {print $2}' %s | tr -d '; '", DBConfFile);
-  db_conf = popen(CMD, "r");
-  if (db_conf != NULL)
-  {
-    if(fgets(user, sizeof(user)-1, db_conf) != NULL)
-    {
-      len = strlen(user);
-      user[len-1] = '\0';
-    }
-  }
-  pclose(db_conf);
-  return user;
-}
-
-/**
- * \brief initialize db
+ * \brief Create a test database with the full schema and the test data
  * \return 0 on success, -1 otherwise
  */
 int DelagentDBInit()
 {
-  char CMD[256];
-  int rc;
+  const char* seeds[] = {TESTDATA_DIR "/testdb_data.sql.gz",
+    TESTDATA_DIR "/testdb_extra.sql", TESTDATA_DIR "/upload_rows.sql", NULL};
 
-  char cwd[2048];
-  char* confDir = NULL;
-  char* user = NULL;
-  char* db_name = NULL;
-
-  if(getcwd(cwd, sizeof(cwd)) != NULL)
+  dbManager = createTestEnvironmentSeeded(AGENT_DIR, "delagent", seeds);
+  if (!dbManager)
   {
-    confDir = createTestConfDir(cwd, "delagent");
-  }
-
-  rc = create_db_repo_sysconf(0, "delagent", confDir);
-  if (rc != 0)
-  {
+    /* CUnit ignores a failed setup; stop before a test uses the default Db.conf */
     printf("Database initialize ERROR!\n");
-    DelagentClean();
-    return -1;
+    exit(1);
   }
   DBConfFile = get_dbconf();
-  user = getUser();
-  db_name = get_db_name();
-
-  memset(CMD, '\0', sizeof(CMD));
-  sprintf(CMD, "gunzip -c ../testdata/testdb_all.gz | psql -U %s -d %s >/dev/null", user, db_name);
-  rc = system(CMD);
-  if (user != NULL)
-  {
-    free(user);
-  }
-  if (WEXITSTATUS(rc) != 0)
-  {
-    printf("Database initialize ERROR!\n");
-    DelagentClean();
-    return -1;
-  }
-
   return 0;
 }
+
 /**
- * \brief clean db
+ * \brief Drop the test database, sysconf and repository
  */
 int DelagentClean()
 {
-  drop_db_repo_sysconf(get_db_name());
+  if (dbManager)
+  {
+    dropTestEnvironment(dbManager, AGENT_DIR, "delagent");
+    dbManager = NULL;
+  }
   return 0;
 }
 
 /**
- * \brief init db and repo
+ * \brief Init the database and unpack the test files into the repository
  * \return 0 on success, -1 otherwise
  */
 int DelagentInit()
 {
-  char CMD[256];
+  char CMD[1024];
+  char* repoDir;
+  GError* error = NULL;
+  fo_conf* conf;
   int rc;
 
-  if (DelagentDBInit()!=0) return -1;
+  DelagentDBInit();
 
-  memset(CMD, '\0', sizeof(CMD));
-  sprintf(CMD, "sh testInitRepo.sh %s", get_repodir());
+  conf = fo_config_load(get_confFile(), &error);
+  repoDir = conf ? fo_config_get(conf, "FOSSOLOGY", "path", &error) : NULL;
+  if (!repoDir)
+  {
+    printf("Repository Init ERROR: %s\n", error ? error->message : "no path");
+    if (conf) fo_config_free(conf);
+    DelagentClean();
+    exit(1);
+  }
+  snprintf(CMD, sizeof(CMD),
+    "mkdir -p '%s/localhost' && "
+    "tar -xf " TESTDATA_DIR "/testrepo_gold.tar.gz -C '%s/localhost' && "
+    "tar -xf " TESTDATA_DIR "/testrepo_files.tar.gz -C '%s/localhost'",
+    repoDir, repoDir, repoDir);
+  fo_config_free(conf);
   rc = system(CMD);
-  if (rc != 0)
+  if (rc == -1 || WEXITSTATUS(rc) != 0)
   {
     printf("Repository Init ERROR!\n");
     DelagentClean();
-    return -1;
+    exit(1);
   }
-
   return 0;
 }
 

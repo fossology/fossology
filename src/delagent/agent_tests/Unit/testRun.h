@@ -22,7 +22,6 @@ extern CU_TestInfo testcases_ReadParameter[];
 
 /* Database Init and Clean */
 int DelagentDBInit();
-int DelagentDBClean();
 /* Database and RepositoryInit and Clean */
 int DelagentInit();
 int DelagentClean();

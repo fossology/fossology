@@ -158,7 +158,30 @@ class TestPgDb extends TestAbstractDb
    */
   public function createConstraints($cList, $invert=FALSE)
   {
-    $this->applySchema('CONSTRAINT', $cList, $invert);
+    $coreSchemaFile = $this->dirnameRec(__FILE__, 4) . '/www/ui/core-schema.dat';
+    $Schema = array();
+    require($coreSchemaFile);
+    /* Same order as libschema: a foreign key needs the key it references. */
+    $ordered = array('PRIMARY KEY' => array(), 'UNIQUE' => array(),
+      'FOREIGN KEY' => array(), 'other' => array());
+    foreach ($Schema['CONSTRAINT'] as $name => $sql) {
+      if ($invert ^ !in_array($name, $cList)) {
+        continue;
+      }
+      $type = 'other';
+      foreach (array('PRIMARY KEY', 'UNIQUE', 'FOREIGN KEY') as $keyType) {
+        if (strpos($sql, $keyType) !== false) {
+          $type = $keyType;
+          break;
+        }
+      }
+      $ordered[$type][] = $sql;
+    }
+    foreach ($ordered as $constraints) {
+      foreach ($constraints as $sql) {
+        $this->dbManager->queryOnce($sql);
+      }
+    }
   }
 
   /**
