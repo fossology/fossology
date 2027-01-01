@@ -864,7 +864,7 @@ class UploadController extends RestController
 
     $folder_pk = intval($reqBody['folderId']);
     $upload_pk = intval($args['id']);
-    $this->uploadAccessible($upload_pk);
+    $this->uploadEditable($upload_pk);
     $allUploadsPerm = $reqBody['allUploadsPermission'] ? 1 : 0;
     $newgroup = intval($reqBody['groupId']);
     $newperm = $this->getEquivalentValueForPermission($reqBody['newPermission']);

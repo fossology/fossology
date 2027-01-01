@@ -121,6 +121,25 @@ class UploadPermissionPage extends DefaultPlugin
       if (empty($upload_pk) && !empty($UploadList)) {
         $upload_pk = $UploadList[0]['upload_pk'];
       }
+      $isMutation = !empty($perm_upload_pk)
+        || (!empty($newgroup) && !empty($newperm))
+        || $public_perm >= 0;
+      if ($isMutation) {
+        $uploadWritable = false;
+        foreach ($UploadList as $uploadEntry) {
+          if ($uploadEntry['upload_pk'] == $upload_pk) {
+            $uploadWritable = true;
+            break;
+          }
+        }
+        if (!$uploadWritable) {
+          throw new \Exception('This upload is missing or inaccessible');
+        }
+        if (!empty($perm_upload_pk) && !in_array($perm_upload_pk,
+            array_column($this->uploadPermDao->getPermissionGroups($upload_pk), 'perm_upload_pk'))) {
+          throw new \Exception('This permission entry does not belong to the selected upload');
+        }
+      }
       if (!empty($perm_upload_pk)) {
         $this->uploadPermDao->updatePermissionId($perm_upload_pk, $perm);
       } else if (!empty($newgroup) && !empty($newperm)) {
