@@ -441,14 +441,21 @@ class DecisionImporterDataCreator
     $highlightBulkList = $reportData->getHighlightBulk();
     $clearingEventList = $reportData->getClearingEventList();
 
+    // A single scan can create events for multiple files and license actions.
+    $eventIdsByLrb = [];
+    foreach ($clearingEventList as $oldEventId => $event) {
+      if (isset($event["old_lrbid"], $event["new_event"])) {
+        $eventIdsByLrb[$event["old_lrbid"]][$oldEventId] = $event["new_event"];
+      }
+    }
+
     // NOTE: Always run monkbulk on entire upload even if it was set for a folder, as it is done in reuser with bulk.
     // BulkReuser::rerunBulkAndDeciderOnUpload() ¯\_(ツ)_/¯
     $parentItem = $this->uploadDao->getUploadParent($this->uploadId);
 
     $i = 0;
     foreach ($licenseRefBulkList as $oldId => $licenseRefBulkItem) {
-      $oldEventId = $this->getClearingEventForLrb($clearingEventList, $oldId);
-      if (empty($oldEventId)) {
+      if (empty($eventIdsByLrb[$oldId])) {
         echo "No clearing event for old LRB: $oldId\n";
         continue;
       }
@@ -467,11 +474,17 @@ class DecisionImporterDataCreator
         $licenseRefBulkItem["bulk_delimiters"], $licenseRefBulkItem["scan_findings"]);
       $licenseRefBulkList[$oldId]["new_lrbid"] = $newLrbId;
       $jobId = $this->createMonkBulkJobs($newLrbId);
-      $clearingEventList[$oldEventId]["new_lrbid"] = $newLrbId;
-      $clearingEventList[$oldEventId]["job_fk"] = $jobId;
-      $i++;
-      if ($i == DecisionImporterAgent::$UPDATE_COUNT) {
-        $agentObj->heartbeat(DecisionImporterAgent::$UPDATE_COUNT);
+      $eventIds = $eventIdsByLrb[$oldId];
+      $this->dbManager->getSingleRow(
+        "UPDATE clearing_event SET job_fk = $1 WHERE clearing_event_pk = ANY($2::int[])",
+        [$jobId, '{' . implode(',', $eventIds) . '}'], __METHOD__ . ".updateCeJob");
+      foreach (array_keys($eventIds) as $oldEventId) {
+        $clearingEventList[$oldEventId]["new_lrbid"] = $newLrbId;
+        $clearingEventList[$oldEventId]["job_fk"] = $jobId;
+      }
+      $i += 1 + count($eventIds);
+      if ($i >= DecisionImporterAgent::$UPDATE_COUNT) {
+        $agentObj->heartbeat($i);
         $i = 0;
       }
     }
@@ -480,26 +493,11 @@ class DecisionImporterDataCreator
     }
 
     $i = 0;
-    foreach ($clearingEventList as $clearingEventItem) {
-      if (array_key_exists("job_fk", $clearingEventItem)) {
-        $assocParams = [
-          "job_fk" => $clearingEventItem["job_fk"]
-        ];
-        $this->dbManager->updateTableRow("clearing_event", $assocParams, "clearing_event_pk",
-          $clearingEventItem["new_event"], __METHOD__ . ".updateCeJob");
-        $i++;
-        if ($i == DecisionImporterAgent::$UPDATE_COUNT) {
-          $agentObj->heartbeat(DecisionImporterAgent::$UPDATE_COUNT);
-          $i = 0;
-        }
-      }
-    }
-    if ($i != 0) {
-      $agentObj->heartbeat($i);
-    }
-
-    $i = 0;
     foreach ($highlightBulkList as $highlightBulkItem) {
+      if (!isset($clearingEventList[$highlightBulkItem["old_ceid"]]["new_event"],
+        $licenseRefBulkList[$highlightBulkItem["old_lrbid"]]["new_lrbid"])) {
+        continue;
+      }
       $assocParams = [
         "clearing_event_fk" => $clearingEventList[$highlightBulkItem["old_ceid"]]["new_event"],
         "lrb_fk" => $licenseRefBulkList[$highlightBulkItem["old_lrbid"]]["new_lrbid"],
@@ -516,22 +514,6 @@ class DecisionImporterDataCreator
 
     $reportData->setLicenseRefBulkList($licenseRefBulkList)
       ->setClearingEventList($clearingEventList);
-  }
-
-  /**
-   * From the clearing event list, get the old clearing event id for a given license_ref_bulk id
-   * @param array $clearingEventList
-   * @param int $oldLrbId
-   * @return int|null Old clearing event id if found, null otherwise.
-   */
-  private function getClearingEventForLrb(array $clearingEventList, int $oldLrbId)
-  {
-    foreach ($clearingEventList as $index => $clearingEventId) {
-      if ($clearingEventId["old_lrbid"] == $oldLrbId) {
-        return $index;
-      }
-    }
-    return null;
   }
 
   /**
