@@ -14,7 +14,7 @@ class ReportImportHelper
 {
   /**
    * Strip the SPDX LicenseRef prefix (and the FOSSology specific variant)
-   * from a license id and URL-decode the remainder.
+   * from a license id and decode percent escapes while preserving literal '+'.
    * @param string $licenseId
    * @return string
    */
@@ -22,9 +22,9 @@ class ReportImportHelper
   {
     if (StringOperation::stringStartsWith($licenseId, LicenseRef::SPDXREF_PREFIX)) {
       if (StringOperation::stringStartsWith($licenseId, LicenseRef::SPDXREF_PREFIX_FOSSOLOGY)) {
-        return urldecode(substr($licenseId, strlen(LicenseRef::SPDXREF_PREFIX_FOSSOLOGY)));
+        return rawurldecode(substr($licenseId, strlen(LicenseRef::SPDXREF_PREFIX_FOSSOLOGY)));
       }
-      return urldecode(substr($licenseId, strlen(LicenseRef::SPDXREF_PREFIX)));
+      return rawurldecode(substr($licenseId, strlen(LicenseRef::SPDXREF_PREFIX)));
     }
     return urldecode($licenseId);
   }

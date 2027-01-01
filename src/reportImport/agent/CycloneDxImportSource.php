@@ -7,6 +7,8 @@
 
 namespace Fossology\ReportImport;
 
+use Fossology\Lib\Data\LicenseRef;
+
 require_once 'ImportSource.php';
 require_once 'ReportImportData.php';
 require_once 'ReportImportDataItem.php';
@@ -296,7 +298,7 @@ class CycloneDxImportSource implements ImportSource
    */
   private function createItem($rawId, $name = null, $text = '', $url = '')
   {
-    $isLicenseRef = strpos($rawId, \Fossology\Lib\Data\LicenseRef::SPDXREF_PREFIX) === 0;
+    $isLicenseRef = str_starts_with($rawId, LicenseRef::SPDXREF_PREFIX);
     $id = $this->stripLicenseRefPrefix($rawId);
 
     // FOSSology appends "-<md5>" to LicenseRefs carrying a custom text
@@ -321,6 +323,10 @@ class CycloneDxImportSource implements ImportSource
    */
   private function stripLicenseRefPrefix($licenseId)
   {
+    // Plain CycloneDX names can contain literal plus signs and percent sequences.
+    if (!str_starts_with($licenseId, LicenseRef::SPDXREF_PREFIX)) {
+      return $licenseId;
+    }
     return ReportImportHelper::stripLicenseRefPrefix($licenseId);
   }
 }
