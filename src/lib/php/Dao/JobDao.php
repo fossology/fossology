@@ -72,11 +72,14 @@ class JobDao
     $result = array();
     $stmt = __METHOD__;
     $this->dbManager->prepare($stmt,
-      "SELECT *
-       FROM job
+      "SELECT jobqueue.jq_pk as jq_pk,
+              jobqueue.jq_end_bits as end_bits
+       FROM jobqueue
+         INNER JOIN job
+           ON jobqueue.jq_job_fk = job.job_pk
          LEFT JOIN group_user_member gm
            ON gm.user_fk = job_user_fk
-       WHERE job_pk = $1
+       WHERE job.job_pk = $1
          AND (job_user_fk = $2
               OR gm.group_fk = $3)");
 
