@@ -42,6 +42,7 @@ class UploadVcsPage extends UploadPageBase
     $vars['passwdField'] = 'passwd';
     $vars['geturlField'] = self::GETURL_PARAM;
     $vars['branchField'] = 'branch';
+    $vars['commitField'] = 'commit';
     $vars['nameField'] = 'name';
     return $this->render("upload_vcs.html.twig", $this->mergeWithDefault($vars));
   }
@@ -80,6 +81,17 @@ class UploadVcsPage extends UploadPageBase
       $text = _("Invalid Folder.");
       return array(false, $text, $description);
     }
+    $VCSType = trim($request->get('vcstype'));
+    $VCSType = $this->basicShEscaping($VCSType);
+    $commit = trim($request->get('commit', ''));
+    if ($commit !== '') {
+      if (strcasecmp($VCSType, 'git') != 0) {
+        return array(false, _("Commit ID is only supported for Git."), $description);
+      }
+      if (preg_match('/\A(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})\z/', $commit) != 1) {
+        return array(false, _("Enter a full Git commit ID (40 or 64 hexadecimal characters)."), $description);
+      }
+    }
     $setGlobal = ($request->get('globalDecisions')) ? 1 : 0;
 
     $public = $request->get('public');
@@ -112,8 +124,6 @@ class UploadVcsPage extends UploadPageBase
       return array(false, $text, $description);
     }
 
-    $VCSType = trim($request->get('vcstype'));
-    $VCSType = $this->basicShEscaping($VCSType);
     $jq_args = "$uploadId - $getUrl $VCSType ";
 
     $Username = trim($request->get('username'));
@@ -126,6 +136,10 @@ class UploadVcsPage extends UploadPageBase
     $Passwd = $this->basicShEscaping($Passwd);
     if (!empty($Passwd)) {
       $jq_args .= "--password $Passwd ";
+    }
+
+    if ($commit !== '') {
+      $jq_args .= "--commit $commit ";
     }
 
     $Branch = trim(explode(' ',trim($request->get('branch')))[0]);

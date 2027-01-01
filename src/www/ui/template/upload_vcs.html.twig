@@ -37,6 +37,14 @@
   <input name="{{ branchField }}" type="text" size="60"/><br/>
 </li>
 <li>
+  <label for="{{ commitField }}">
+    {{ '(Optional for Git) Commit ID'| trans }}:
+  </label>
+  <br/>
+  <input id="{{ commitField }}" name="{{ commitField }}" type="text" size="64" maxlength="64" pattern="([0-9a-fA-F]{40}|[0-9a-fA-F]{64})"/><br/>
+  {{ 'Enter the full commit ID. If a branch is specified, the commit must be available in that branch. Leave empty to upload the tip of the selected branch or tag.'| trans }}
+</li>
+<li>
   <label for="{{ usernameField }}">
     {{ '(Optional) Username'| trans }}:
   </label>

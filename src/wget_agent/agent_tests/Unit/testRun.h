@@ -12,6 +12,7 @@
 /* for wget_agent.c, start */
 extern CU_TestInfo testcases_GetURL[];
 extern CU_TestInfo testcases_SetEnv[];
+extern CU_TestInfo testcases_VersionControl[];
 extern CU_TestInfo testcases_Utiliies[];
 extern CU_TestInfo testcases_DBLoadGold[];
 
