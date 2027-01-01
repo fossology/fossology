@@ -62,6 +62,10 @@ bool CompatibilityAgent::checkCompatibilityForPfile(
   bool res, resultExists;
   licenseTypes = databaseHandler.queryLicDetails(licId);
   size_t length = licenseTypes.size();
+  if (length < 2)
+  {
+    return true;
+  }
   for (size_t first = 0; first < (length - 1); ++first)
   {
     for (size_t second = (first + 1); second < length; ++second)
