@@ -133,6 +133,10 @@ class ReuserAgentPlugin extends AgentPlugin
           break;
       }
     }
+    $deciderRules = $request->get('deciderRules', []);
+    if (is_array($deciderRules) && in_array('reuseBulk', $deciderRules)) {
+      $reuseMode |= UploadDao::REUSE_BULK;
+    }
 
     $reuseSelections = $request->get(self::UPLOAD_TO_REUSE_SELECTOR_NAME);
     if (!is_array($reuseSelections)) {
