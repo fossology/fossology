@@ -28,7 +28,8 @@ function closeBulkModal() {
 // Hide backdrop for bulk modal
 $('#bulkModal').on('shown.bs.modal', function () {
   $('.modal-backdrop').css('display', 'none');
-  $('#bulkModal').css({'width': 'fit-content', 'margin': '0 auto'});
+  // Open on the right; also undo a previous drag.
+  $('#bulkModal').css({'width': 'fit-content', 'margin': '0', 'top': '0', 'left': 'auto', 'right': '2rem'});
 });
 
 function openUserDecisionModal() {
