@@ -440,7 +440,9 @@ class ui_report_conf extends FO_Plugin
 
     $submitReportConf = GetParm("submitReportConf", PARM_STRING);
 
-    if (isset($submitReportConf)) {
+    if (isset($submitReportConf) && !$this->uploadDao->isEditable($uploadId, $groupId)) {
+      $this->vars['message'] = _("You do not have write permission on this upload.");
+    } elseif (isset($submitReportConf)) {
       $applyGlobal = @$_POST["applyGlobal"];
       $applyGlobal = !empty($applyGlobal) ? 1 : 0;
       $parms = array();
