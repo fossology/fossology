@@ -5,6 +5,8 @@
 
 namespace Fossology\Lib\Application;
 
+use Fossology\Lib\Util\HttpUtils;
+
 /**
  * @file
  * @brief Helper class to get the latest release and commits from GitHub API
@@ -44,7 +46,7 @@ class RepositoryApi
     $curlopt = array(
       CURLOPT_HEADER         => true,
       CURLOPT_RETURNTRANSFER => true,
-      CURLOPT_HTTPHEADER     => array('User-Agent: fossology'),
+      CURLOPT_HTTPHEADER     => array('User-Agent: ' . HttpUtils::getUserAgent($GLOBALS['SysConf'] ?? [])),
       CURLOPT_TIMEOUT        => 2,
     );
     $request->setOptions($curlopt);

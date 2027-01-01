@@ -22,9 +22,9 @@ use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use Fossology\Lib\Auth\Auth;
 use Fossology\Lib\Dao\UserDao;
+use Fossology\Lib\Util\HttpUtils;
 use Fossology\UI\Api\Exceptions\HttpBadRequestException;
 use Fossology\UI\Api\Exceptions\HttpForbiddenException;
-use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\HttpFactory;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\HttpFoundation\Session\Session;
@@ -340,35 +340,7 @@ class AuthHelper
       $algInject = null;
     }
 
-    $proxy = [];
-
-    if (
-      array_key_exists('http_proxy', $SysConf['FOSSOLOGY']) &&
-      !empty($SysConf['FOSSOLOGY']['http_proxy'])
-    ) {
-      $proxy['http'] = $SysConf['FOSSOLOGY']['http_proxy'];
-    }
-    if (
-      array_key_exists('https_proxy', $SysConf['FOSSOLOGY']) &&
-      !empty($SysConf['FOSSOLOGY']['https_proxy'])
-    ) {
-      $proxy['https'] = $SysConf['FOSSOLOGY']['https_proxy'];
-    }
-    if (
-      array_key_exists('no_proxy', $SysConf['FOSSOLOGY']) &&
-      !empty($SysConf['FOSSOLOGY']['no_proxy'])
-    ) {
-      $proxy['no'] = explode(',', $SysConf['FOSSOLOGY']['no_proxy']);
-    }
-
-    $version = $SysConf['BUILD']['VERSION'];
-    $headers = ['User-Agent' => "fossology/$version"];
-
-    $guzzleClient = new Client([
-      'http_errors' => false,
-      'proxy' => $proxy,
-      'headers' => $headers
-    ]);
+    $guzzleClient = HttpUtils::getGuzzleClient($SysConf);
 
     $httpFactory = new HttpFactory();
 
