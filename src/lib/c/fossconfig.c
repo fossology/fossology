@@ -284,11 +284,9 @@ fo_conf* fo_config_load(char* rawname, GError** error)
     return NULL;
 
   if (fo_conf_parse == NULL)
-    fo_conf_parse = g_regex_new(fo_conf_pattern,
-      G_REGEX_EXTENDED | G_REGEX_OPTIMIZE, 0, NULL);
+    fo_conf_parse = g_regex_new(fo_conf_pattern, G_REGEX_EXTENDED, 0, NULL);
   if (fo_conf_replace == NULL)
-    fo_conf_replace = g_regex_new(fo_conf_variable,
-      G_REGEX_EXTENDED | G_REGEX_OPTIMIZE, 0, NULL);
+    fo_conf_replace = g_regex_new(fo_conf_variable, G_REGEX_EXTENDED, 0, NULL);
 
   if ((fd = fopen(rawname, "r")) == NULL)
   throw_error(error, PARSE_ERROR, fo_missing_file,
