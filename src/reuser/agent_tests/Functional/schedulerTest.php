@@ -458,24 +458,10 @@ class SchedulerTest extends \PHPUnit\Framework\TestCase
   }
 
   /**
-   * @brief Reusing an irrelevant decision on an irrelevant file keeps its
-   * copyrights deactivated
-   * @test
-   * -# Change one line of the file in the new upload, so enhanced reuse
-   *    applies, and give it a copyright finding
-   * -# Mark that file irrelevant with its copyright deactivated
-   * -# Mark the file irrelevant in the reused upload
-   * -# Run enhanced reuse and check the finding stays deactivated
+   * @brief Change one line in target item 43, keeping the name of source item 23.
    */
-  public function testReuserIrrelevantOnIrrelevantKeepsCopyrightsDeactivated()
+  private function changeTargetFile(): int
   {
-    $this->setUpTables();
-    $this->setUpRepo();
-    $this->testDb->createPlainTables(array('copyright', 'copyright_event'), false);
-    $this->testDb->createSequences(array('copyright_event_pk_seq'), false);
-    $this->testDb->alterTables(array('copyright_event'), false);
-    $this->testDb->createInheritedArsTables(array('copyright'));
-
     $repoFiles = $this->testDb->getFossSysConf() . '/repo/files/';
     $lines = explode("\n", file_get_contents($repoFiles .
       '04621571bcbabce75c4dd1c6445b87dec0995734.59cacdfce5051cd8a1d8a1f2dcce40a5.12320'));
@@ -491,7 +477,46 @@ class SchedulerTest extends \PHPUnit\Framework\TestCase
       'pfile_size' => $size));
     $this->dbManager->getSingleRow("UPDATE uploadtree_a SET pfile_fk = $1
       WHERE uploadtree_pk = 43", array($changedPfile), __METHOD__ . '.changePfile');
+    return $changedPfile;
+  }
 
+  public function testEnhancedReusePreservesDoNotUseOnChangedFile()
+  {
+    $this->setUpTables();
+    $this->setUpRepo();
+    $this->changeTargetFile();
+    $this->uploadDao->addReusedUpload(3, 2, $this->groupId, $this->groupId, UploadDao::REUSE_ENHANCED);
+    $this->insertDecisionFromTwoEvents(DecisionScopes::ITEM, 23);
+
+    // The changed file is eligible until the target has its own decision.
+    list($success, $output, $retCode) = $this->runnerCli->run(3, $this->userId, $this->groupId);
+    $this->assertTrue($success);
+    $this->assertSame(0, $retCode, $output);
+    $this->assertTrue($this->clearingDao->isDecisionCheck(43, $this->groupId, DecisionTypes::IDENTIFIED));
+
+    $this->clearingDao->createDecisionFromEvents(43, $this->userId, $this->groupId,
+      DecisionTypes::DO_NOT_USE, DecisionScopes::ITEM, array());
+    list($success, $output, $retCode) = $this->runnerCli->run(3, $this->userId, $this->groupId);
+    $this->assertTrue($success);
+    $this->assertSame(0, $retCode, $output);
+    $this->assertTrue($this->clearingDao->isDecisionCheck(43, $this->groupId, DecisionTypes::DO_NOT_USE));
+
+    $this->rmRepo();
+  }
+
+  /**
+   * @brief Preserve the existing irrelevant decision and its deactivated copyrights.
+   */
+  public function testReuserIrrelevantOnIrrelevantKeepsCopyrightsDeactivated()
+  {
+    $this->setUpTables();
+    $this->setUpRepo();
+    $this->testDb->createPlainTables(array('copyright', 'copyright_event'), false);
+    $this->testDb->createSequences(array('copyright_event_pk_seq'), false);
+    $this->testDb->alterTables(array('copyright_event'), false);
+    $this->testDb->createInheritedArsTables(array('copyright'));
+
+    $changedPfile = $this->changeTargetFile();
     $copyrightAgentId = 8;
     $this->dbManager->insertTableRow('copyright', array('copyright_pk' => 1,
       'agent_fk' => $copyrightAgentId, 'pfile_fk' => $changedPfile,
@@ -521,8 +546,8 @@ class SchedulerTest extends \PHPUnit\Framework\TestCase
     $decisions = $this->dbManager->getRows("SELECT decision_type FROM clearing_decision
       WHERE uploadtree_fk = 43 AND group_fk = $1 ORDER BY clearing_decision_pk",
       array($this->groupId), __METHOD__ . '.decisions');
-    assertThat($decisions, is(arrayWithSize(2)));
-    assertThat(intval($decisions[1]['decision_type']), equalTo(DecisionTypes::IRRELEVANT));
+    $this->assertCount(1, $decisions);
+    $this->assertSame(DecisionTypes::IRRELEVANT, intval($decisions[0]['decision_type']));
 
     $events = $this->dbManager->getRows("SELECT is_enabled, scope FROM copyright_event
       WHERE upload_fk = 3 AND uploadtree_fk = 43 AND copyright_fk = 1");
