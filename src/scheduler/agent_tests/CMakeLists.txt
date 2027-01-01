@@ -108,6 +108,13 @@ endforeach()
 
 add_test(scheduler_unit_test test_scheduler)
 
+add_test(NAME scheduler_stress_test
+    COMMAND /usr/bin/python3 -u ${CMAKE_CURRENT_LIST_DIR}/Stress/stress.py
+        --gen=${CMAKE_CURRENT_BINARY_DIR}/gen/agents
+        --scheduler-dir=${CMAKE_CURRENT_BINARY_DIR}/..
+        --testdb=${FO_TESTDIR}/db)
+set_tests_properties(scheduler_stress_test PROPERTIES TIMEOUT 600)
+
 add_test(NAME scheduler_functional_test
     COMMAND /usr/bin/python3 -u ${CMAKE_CURRENT_LIST_DIR}/Functional/Functional.py
         --tests=${CMAKE_CURRENT_LIST_DIR}/Functional/Functional.xml

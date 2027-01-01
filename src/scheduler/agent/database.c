@@ -1103,6 +1103,64 @@ void database_update_job(scheduler_t* scheduler, job_t* job, job_status status)
 }
 
 /**
+ * @brief Marks a job that is not in memory as killed, if it has not finished.
+ *
+ * Its unfinished dependents are failed too: the scheduler never starts a job
+ * whose prerequisite failed, so they would wait forever.
+ *
+ * @param scheduler  the scheduler, for its database connection
+ * @param j_id       the jq_pk of the job
+ * @param message    the kill message, stored as the job's end text
+ * @return 1 if the job was killed, 0 if it had already finished, -1 on error
+ */
+int database_kill_unfinished(scheduler_t* scheduler, int j_id, const char* message)
+{
+  PGresult* db_result;
+  gchar* sql;
+  int killed;
+  char* escaped = PQescapeLiteral(scheduler->db_conn, message, strlen(message));
+
+  if(escaped == NULL)
+    WARNING("PQescapeLiteral failed for job %d kill message, using fallback", j_id);
+  sql = g_strdup_printf(jobsql_kill_unfinished, escaped ? escaped : "'Failed'", j_id);
+  PQfreemem(escaped);
+
+  /* the kill and its cascade succeed or fail together */
+  db_result = database_exec(scheduler, "BEGIN");
+  SafePQclear(db_result);
+  db_result = database_exec(scheduler, sql);
+  g_free(sql);
+  if(PQresultStatus(db_result) != PGRES_COMMAND_OK)
+  {
+    PQ_ERROR(db_result, "failed to kill job %d", j_id);
+    goto rollback;
+  }
+  killed = atoi(PQcmdTuples(db_result)) > 0;
+  SafePQclear(db_result);
+
+  if(killed)
+  {
+    sql = g_strdup_printf(jobsql_fail_dependents, j_id);
+    db_result = database_exec(scheduler, sql);
+    g_free(sql);
+    if(PQresultStatus(db_result) != PGRES_COMMAND_OK)
+    {
+      PQ_ERROR(db_result, "failed to fail dependent jobs for jq_pk %d", j_id);
+      goto rollback;
+    }
+    SafePQclear(db_result);
+  }
+  db_result = database_exec(scheduler, "COMMIT");
+  SafePQclear(db_result);
+  return killed;
+
+rollback:
+  db_result = database_exec(scheduler, "ROLLBACK");
+  SafePQclear(db_result);
+  return -1;
+}
+
+/**
  * @brief Updates the number of items that a job queue entry has processed.
  *
  * @param j_id the id number of the job queue entry
