@@ -298,9 +298,10 @@ FROM $tableName WHERE $idRowName = $1", [$id],
     return "WITH job_with_status_cte AS (
       SELECT j.job_pk, j.job_queued, j.job_name, j.job_upload_fk, j.job_user_fk, j.job_group_fk,
         CASE
-          WHEN COUNT(CASE WHEN jq.jq_endtext = 'Failed' THEN 1 END) > 0 THEN 'Failed'
-          WHEN COUNT(CASE WHEN jq.jq_endtext in ('Started', 'Restarted', 'Paused') THEN 1 END) > 0 THEN 'Processing'
-          WHEN COUNT(CASE WHEN jq.jq_endtext IS NULL THEN 1 END) > 0 THEN 'Queued'
+          WHEN COUNT(CASE WHEN (jq.jq_end_bits & 2) <> 0 THEN 1 END) > 0 THEN 'Failed'
+          WHEN COUNT(CASE WHEN jq.jq_end_bits = 0 AND jq.jq_endtime IS NULL
+            AND (jq.jq_starttime IS NOT NULL OR jq.jq_endtext IN ('Started', 'Restarted', 'Paused')) THEN 1 END) > 0 THEN 'Processing'
+          WHEN COUNT(CASE WHEN jq.jq_end_bits = 0 AND jq.jq_endtime IS NULL THEN 1 END) > 0 THEN 'Queued'
           ELSE 'Completed'
         END AS job_status
       FROM job j
