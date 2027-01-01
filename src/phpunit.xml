@@ -52,6 +52,7 @@
       <directory suffix="Test.php">clixml/agent_tests</directory>
       <directory suffix="Test.php">readmeoss/agent_tests</directory>
       <directory suffix="Test.php">reportImport/agent_tests</directory>
+      <directory suffix="Test.php">srac/agent_tests</directory>
     </testsuite>
   </testsuites>
 </phpunit>
