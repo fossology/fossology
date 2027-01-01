@@ -14,7 +14,6 @@ use Fossology\Lib\Agent\Agent;
 use Fossology\Lib\Dao\AgentDao;
 use Fossology\Lib\Dao\LicenseDao;
 use Fossology\Lib\Dao\SoftwareHeritageDao;
-use Fossology\Lib\Dao\UploadDao;
 use Fossology\Lib\Db\DbManager;
 use Fossology\Lib\Util\HttpUtils;
 use GuzzleHttp\Psr7;
@@ -30,11 +29,6 @@ include_once(__DIR__ . "/version.php");
  */
 class softwareHeritageAgent extends Agent
 {
-  /** @var UploadDao $uploadDao
-   * UploadDao object
-   */
-  private $uploadDao;
-
   /** @var LicenseDao $licenseDao
    * LicenseDao object
    */
@@ -72,7 +66,6 @@ class softwareHeritageAgent extends Agent
   {
     global $SysConf;
     parent::__construct(SOFTWARE_HERITAGE_AGENT_NAME, AGENT_VERSION, AGENT_REV);
-    $this->uploadDao = $this->container->get('dao.upload');
     $this->licenseDao = $this->container->get('dao.license');
     $this->dbManeger = $this->container->get('db.manager');
     $this->agentDao = $this->container->get('dao.agent');
@@ -98,16 +91,12 @@ class softwareHeritageAgent extends Agent
    */
   function processUploadId($uploadId)
   {
-    $itemTreeBounds = $this->uploadDao->getParentItemBounds($uploadId);
-    $pfileFileDetails = $this->uploadDao->getPFileDataPerFileName($itemTreeBounds);
-    $pfileFks = $this->softwareHeritageDao->getSoftwareHeritagePfileFk($uploadId);
+    $pfiles = $this->softwareHeritageDao->getUncheckedPfiles($uploadId);
     $agentId = $this->agentDao->getCurrentAgentId("softwareHeritage");
     $maxTime = $this->configuration['maxtime'];
     $maxTime = ($maxTime < 2) ? 2 : $maxTime;
-    foreach ($pfileFileDetails as $pfileDetail) {
-      if (!in_array($pfileDetail['pfile_pk'], array_column($pfileFks, 'pfile_fk'))) {
-        $this->processEachPfileForSWH($pfileDetail, $agentId, $maxTime);
-      }
+    foreach ($pfiles as $pfile) {
+      $this->processEachPfileForSWH($pfile, $agentId, $maxTime);
       $this->heartbeat(1);
     }
     return true;
@@ -116,13 +105,14 @@ class softwareHeritageAgent extends Agent
   /**
    * @brief process each pfile for software heritage
    * and wait till the reset time
-   * @param int $pfileDetail
+   * @param array $pfileDetail Row with keys pfile_pk and pfile_sha256
+   * @param int $agentId
    * @param int $maxTime
    * @return bool
    */
   function processEachPfileForSWH($pfileDetail, $agentId, $maxTime)
   {
-    list ($currentStatus, $currentResult) = $this->getSoftwareHeritageLicense($pfileDetail['sha256']);
+    list ($currentStatus, $currentResult) = $this->getSoftwareHeritageLicense($pfileDetail['pfile_sha256']);
     if (SoftwareHeritageDao::SWH_RATELIMIT_EXCEED == $currentStatus) {
       $this->heartbeat(0); //Fake heartbeat to keep the agent alive.
       $timeToReset = $currentResult - time();
