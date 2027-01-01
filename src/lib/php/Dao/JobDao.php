@@ -67,6 +67,26 @@ class JobDao
     return $result;
   }
 
+  /**
+   * @brief Check if the upload has a reportImport job which is not finished yet
+   * @param int $uploadId Upload to check
+   * @return bool True if a reportImport job is queued or running
+   */
+  public function hasPendingReportImport($uploadId)
+  {
+    $row = $this->dbManager->getSingleRow(
+      "SELECT jq_pk
+       FROM jobqueue
+         INNER JOIN job
+           ON jobqueue.jq_job_fk = job.job_pk
+       WHERE job.job_upload_fk = $1
+         AND jobqueue.jq_type = $2
+         AND jobqueue.jq_endtime IS NULL
+       LIMIT 1", array($uploadId, 'reportImport'), __METHOD__);
+
+    return !empty($row);
+  }
+
   public function hasActionPermissionsOnJob($jobId, $userId, $groupId)
   {
     $result = array();

@@ -106,8 +106,7 @@ class OsselotController extends RestController
       }
 
       $jobDao = $this->restHelper->getJobDao();
-      if (method_exists($jobDao, 'hasPendingReportImport') &&
-          $jobDao->hasPendingReportImport($uploadId)) {
+      if ($jobDao->hasPendingReportImport($uploadId)) {
           $err = new Info(409, "An import job is already in progress for this upload", InfoType::ERROR);
           return $response->withJson($err->getArray(), $err->getCode());
       }
