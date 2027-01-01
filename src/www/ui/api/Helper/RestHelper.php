@@ -20,6 +20,7 @@ use Fossology\Lib\Dao\UploadPermissionDao;
 use Fossology\Lib\Dao\UserDao;
 use Fossology\Lib\Plugin\Plugin;
 use Fossology\UI\Api\Exceptions\HttpBadRequestException;
+use Fossology\UI\Api\Exceptions\HttpConflictException;
 use Fossology\UI\Api\Exceptions\HttpForbiddenException;
 use Fossology\UI\Api\Models\Info;
 use Fossology\UI\Api\Models\InfoType;
@@ -189,15 +190,17 @@ class RestHelper
   }
 
   /**
-   * Copy/move a given upload id to a new folder id.
-   * @param integer $uploadId Upload to copy/move
+   * Copy/move/link a given upload id to a new folder id.
+   * @param integer $uploadId Upload to copy/move/link
    * @param integer $newFolderId New folder id
-   * @param boolean $isCopy Set true to perform copy, false to move
+   * @param boolean $isCopy Set true to perform copy/link, false to move
+   * @param string $action Action to perform (copy, move or link)
    * @return Fossology::UI::Api::Models::Info
    * @throws HttpForbiddenException If upload or folder is not accessible
    * @throws HttpBadRequestException If folder id is not a positive integer
+   * @throws HttpConflictException If upload is already in the target folder
    */
-  public function copyUpload($uploadId, $newFolderId, $isCopy)
+  public function copyUpload($uploadId, $newFolderId, $isCopy, $action = "")
   {
     if (! is_numeric($newFolderId) || $newFolderId <= 0) {
       throw new HttpBadRequestException("Folder id should be a positive integer");
@@ -208,6 +211,11 @@ class RestHelper
     if (!$this->uploadPermissionDao->isAccessible($uploadId, $this->getGroupId())) {
       throw new HttpForbiddenException("Upload is not accessible.");
     }
+    if ($this->folderDao->isContentInFolder($uploadId,
+        $this->folderDao::MODE_UPLOAD, $newFolderId)) {
+      throw new HttpConflictException(
+        "Upload $uploadId is already in folder $newFolderId");
+    }
     $uploadContentId = $this->folderDao->getFolderContentsId($uploadId,
       $this->folderDao::MODE_UPLOAD);
     /** @var \AdminContentMove $contentMove */
@@ -215,8 +223,12 @@ class RestHelper
 
     $errors = $contentMove->copyContent([$uploadContentId], $newFolderId, $isCopy);
     if (empty($errors)) {
-      $action = $isCopy ? "copied" : "moved";
-      $info = new Info(202, "Upload $uploadId will be $action to folder $newFolderId",
+      if (strtolower($action) === "link") {
+        $actionLabel = "linked";
+      } else {
+        $actionLabel = $isCopy ? "copied" : "moved";
+      }
+      $info = new Info(202, "Upload $uploadId will be $actionLabel to folder $newFolderId",
         InfoType::INFO);
     } else {
       $info = new Info(202, "Exceptions occurred: $errors",
