@@ -44,11 +44,9 @@ class AllDecisionsDao
    */
   public function getAllJobTypeForUpload($uploadId)
   {
-    $extendedQuery = " AND jq_type LIKE 'nomos' OR jq_type LIKE 'monk'".
-                     " OR jq_type LIKE 'ojo' OR jq_type LIKE 'copyright'".
-                     " OR jq_type LIKE 'ecc' OR jq_type LIKE 'ipra'";
-    $sql = "SELECT DISTINCT(jq_type) FROM jobqueue INNER JOIN job ON jq_job_fk=job_pk " .
-      "WHERE jq_end_bits ='1'".$extendedQuery." AND job_upload_fk=$1;";
+    $sql = "SELECT DISTINCT jq_type FROM jobqueue INNER JOIN job ON jq_job_fk = job_pk
+      WHERE job_upload_fk = $1 AND jq_end_bits = 1
+        AND jq_type IN ('nomos', 'monk', 'ojo', 'copyright', 'ecc', 'ipra')";
     $statementName = __METHOD__ . ".getAllFinishedJobsForUploadId";
     $rows = $this->dbManager->getRows($sql, array($uploadId), $statementName);
 
@@ -85,7 +83,8 @@ class AllDecisionsDao
     $sql = "WITH latestResultsPfile AS (".$allLicEntries->getDbViewQuery().")".
          "SELECT pfile_fk, pfile_sha1 || '.' || pfile_md5 || '.' || pfile_size AS pfilehash FROM latestResultsPfile LSP".
          " INNER JOIN pfile p ON LSP.pfile_fk = p.pfile_pk " ;
-    $statementName = __METHOD__ . ".allLicEntrieslatestResultsPfile." . $skip;
+    // UploadTreeProxy embeds the upload, group and successful agent IDs in the SQL.
+    $statementName = __METHOD__ . ".$skip." . md5($sql);
     $rows = $this->dbManager->getRows($sql, array(), $statementName);
     return array_column($rows,'pfilehash','pfile_fk');
   }
@@ -273,27 +272,15 @@ class AllDecisionsDao
    */
   public function getAllAgentPfileIdsForUpload($uploadId, $groupId, $userId)
   {
-    $licensePfile = array();
-    $copyrightPfile = array();
-    $eccPfile = array();
-    $ipPfile = array();
-    $licenseAgentNames = array('nomos','monk','ojo');
+    // The noLicense filter also selects files cleared manually without a scan.
+    $pfiles = $this->getSqlQueryDataPfile($uploadId, $groupId, $userId);
     $executedAgents = $this->getAllJobTypeForUpload($uploadId);
-    foreach ($executedAgents as $agent) {
-      if (in_array($agent,$licenseAgentNames)) {
-        $executedAgents = array_diff($executedAgents,$licenseAgentNames);
-        $licensePfile = $this->getSqlQueryDataPfile($uploadId, $groupId, $userId);
-      } else if ($agent == 'copyright') {
-        $executedAgents = array_diff($executedAgents,array('copyright'));
-        $copyrightPfile = $this->getSqlQueryDataPfile($uploadId, $groupId, $userId, 'noCopyright');
-      } else if ($agent == 'ecc') {
-        $executedAgents = array_diff($executedAgents,array('ecc'));
-        $eccPfile = $this->getSqlQueryDataPfile($uploadId, $groupId, $userId, 'noEcc');
-      } else if ($agent == 'ipra') {
-        $executedAgents = array_diff($executedAgents,array('ipra'));
-        $ipPfile = $this->getSqlQueryDataPfile($uploadId, $groupId, $userId, 'noIpra');
+    $filters = ['copyright' => 'noCopyright', 'ecc' => 'noEcc', 'ipra' => 'noIpra'];
+    foreach ($filters as $agent => $skip) {
+      if (in_array($agent, $executedAgents, true)) {
+        $pfiles += $this->getSqlQueryDataPfile($uploadId, $groupId, $userId, $skip);
       }
     }
-    return $licensePfile + $copyrightPfile + $eccPfile + $ipPfile;
+    return $pfiles;
   }
 }
