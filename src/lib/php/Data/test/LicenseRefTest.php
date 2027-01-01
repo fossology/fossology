@@ -45,6 +45,39 @@ class LicenseRefTest extends \PHPUnit\Framework\TestCase
     assertThat($this->licenseRef->getSpdxId(), is($this->spdxId));
   }
 
+  public function testGetSpdxIdPreservesIdentifierHyphens()
+  {
+    $identifier = "PS-or-PDF-font-exception-20170817";
+    $licenseRef = new LicenseRef($this->id, $identifier, $this->fullName, $identifier);
+    $this->assertSame($identifier, $licenseRef->getSpdxId());
+  }
+
+  public function testGetSpdxIdPreservesExceptionIdentifierInExpression()
+  {
+    $expression = "AGPL-3.0-only WITH PS-or-PDF-font-exception-20170817";
+    $licenseRef = new LicenseRef($this->id, $this->shortName, $this->fullName, $expression);
+    $this->assertSame($expression, $licenseRef->getSpdxId());
+  }
+
+  public function testGetSpdxIdPreservesSpacedOperators()
+  {
+    $expression = "MIT OR (Apache-2.0 AND BSD-2-Clause)";
+    $licenseRef = new LicenseRef($this->id, $this->shortName, $this->fullName, $expression);
+    $this->assertSame($expression, $licenseRef->getSpdxId());
+  }
+
+  public function testGetSpdxIdPreservesLegacySpaceNormalization()
+  {
+    $licenseRef = new LicenseRef($this->id, $this->shortName, $this->fullName, "Custom License");
+    $this->assertSame("Custom-License", $licenseRef->getSpdxId());
+  }
+
+  public function testGetSpdxIdPreservesLegacyOrLaterNormalization()
+  {
+    $licenseRef = new LicenseRef($this->id, $this->shortName, $this->fullName, "GPL 2.0 or later");
+    $this->assertSame("GPL-2.0-or-later", $licenseRef->getSpdxId());
+  }
+
   public function testDefaultSpdxId()
   {
     $licenseRef = new LicenseRef($this->id, $this->shortName, $this->fullName, "");

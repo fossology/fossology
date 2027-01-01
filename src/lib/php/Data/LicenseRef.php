@@ -132,14 +132,16 @@ class LicenseRef
   }
 
   /**
-   * Replace all spaces with '-' if they are not surrounding 'AND', 'WITH' or
-   * 'OR'
-   * @param string $licenseName SPDX expression
-   * @return string SPDX expression with space replaced with dash
+   * Replace spaces outside of SPDX expression operators with hyphens.
+   * @param string $licenseName SPDX identifier or expression
+   * @return string SPDX identifier or expression with normalized spaces
    */
   public static function replaceSpaces($licenseName): string
   {
-    $licenseName = str_replace(' ', '-', $licenseName);
-    return preg_replace('/-(OR|AND|WITH)-(?!later)/i', ' $1 ', $licenseName);
+    // Match operators in the original text so hyphenated identifiers stay intact.
+    // Treat 'or later' as part of the identifier.
+    return preg_replace_callback('/\h+(?:AND|OR(?!\h+later(?:\h|$))|WITH)\h+| /i',
+      static fn(array $match): string => $match[0] === ' ' ? '-' : $match[0],
+      $licenseName);
   }
 }
