@@ -91,6 +91,11 @@ class XpClearedGetterTest extends TestCase
 
     $this->mockSuccessfulAgent('copyright', $uploadId, 7);
     $this->mockSuccessfulAgent('reso', $uploadId, 9);
+    $this->agentDao
+      ->shouldReceive('arsTableExists')
+      ->with('scancode')
+      ->once()
+      ->andReturn(false);
 
     $this->copyrightDao
       ->shouldReceive('getAllEntriesReport')
@@ -242,7 +247,7 @@ class XpClearedGetterTest extends TestCase
     $this->assertSame(array('statements' => array()), $getter->getCleared(32, null, $groupId, true, 'ecc'));
   }
 
-  public function testCopyrightTableReturnsEmptyWhenOnlyResoHasRun()
+  public function testCopyrightTableReturnsEditedEntriesWhenOnlyResoHasRun()
   {
     $uploadId = 33;
     $tableName = 'uploadtree_a';
@@ -258,15 +263,189 @@ class XpClearedGetterTest extends TestCase
       ->once()
       ->andReturn(false);
     $this->mockSuccessfulAgent('reso', $uploadId, 9);
+    $this->agentDao
+      ->shouldReceive('arsTableExists')
+      ->with('scancode')
+      ->once()
+      ->andReturn(false);
     $this->copyrightDao->shouldNotReceive('getAllEntriesReport');
+    $this->copyrightDao->shouldNotReceive('getScannerEntries');
+    $this->copyrightDao
+      ->shouldReceive('getEditedEntries')
+      ->with('copyright_decision', $tableName, $uploadId, DecisionTypes::IDENTIFIED)
+      ->once()
+      ->andReturn(array(
+        array(
+          'uploadtree_pk' => 61,
+          'description' => 'Manual',
+          'textfinding' => 'Copyright 2026 Manual Only',
+          'comments' => ''
+        )
+      ));
     $this->treeDao
       ->shouldReceive('getMinimalCoveringItem')
       ->with($uploadId, $tableName)
       ->once()
       ->andReturn(1);
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(61, $tableName, 1)
+      ->once()
+      ->andReturn('src/manual.c');
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(61)
+      ->once()
+      ->andReturn(array('sha1' => 'deadbeef'));
 
     $getter = new XpClearedGetter('copyright', 'statement');
-    $this->assertSame(array('statements' => array()),
-      $getter->getCleared($uploadId, null, 2, true, 'copyright'));
+    $cleared = $getter->getCleared($uploadId, null, 2, true, 'copyright');
+    $contents = array_column($cleared['statements'], 'content');
+    $this->assertContains('Copyright 2026 Manual Only', $contents);
+  }
+
+  public function testCopyrightTableIncludesScancodeAndEditedEntriesWhenOnlyScancodeHasRun()
+  {
+    $uploadId = 34;
+    $groupId = 2;
+    $tableName = 'uploadtree_a';
+
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn($tableName);
+    $this->agentDao
+      ->shouldReceive('arsTableExists')
+      ->with('copyright')
+      ->once()
+      ->andReturn(false);
+    $this->agentDao
+      ->shouldReceive('arsTableExists')
+      ->with('reso')
+      ->once()
+      ->andReturn(false);
+    $this->mockSuccessfulAgent('scancode', $uploadId, 20);
+
+    $this->copyrightDao->shouldNotReceive('getAllEntriesReport');
+    $this->copyrightDao
+      ->shouldReceive('getScannerEntries')
+      ->with('scancode_copyright', $tableName, $uploadId, 'scancode_statement', ' agent_fk IN (20)')
+      ->once()
+      ->andReturn(array(
+        array(
+          'uploadtree_pk' => 41,
+          'content' => 'Copyright (c) 2026 ScanCode Corp',
+          'comments' => ''
+        )
+      ));
+    $this->copyrightDao
+      ->shouldReceive('getEditedEntries')
+      ->with('copyright_decision', $tableName, $uploadId, DecisionTypes::IDENTIFIED)
+      ->once()
+      ->andReturn(array(
+        array(
+          'uploadtree_pk' => 41,
+          'description' => 'Manual',
+          'textfinding' => 'Copyright (c) 2026 Manual Corp',
+          'comments' => ''
+        )
+      ));
+
+    $this->treeDao
+      ->shouldReceive('getMinimalCoveringItem')
+      ->with($uploadId, $tableName)
+      ->once()
+      ->andReturn(1);
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(41, $tableName, 1)
+      ->once()
+      ->andReturn('src/scancode.c');
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(41)
+      ->once()
+      ->andReturn(array('sha1' => 'aabbccdd'));
+
+    $getter = new XpClearedGetter('copyright', 'statement');
+    $cleared = $getter->getCleared($uploadId, null, $groupId, true, 'copyright', false);
+
+    $contents = array_column($cleared['statements'], 'content');
+    $this->assertContains('Copyright (c) 2026 ScanCode Corp', $contents);
+    $this->assertContains('Copyright (c) 2026 Manual Corp', $contents);
+  }
+
+  public function testCopyrightTableMergesCopyrightAndScancodeEntries()
+  {
+    $uploadId = 35;
+    $groupId = 2;
+    $tableName = 'uploadtree_a';
+
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn($tableName);
+    $this->mockSuccessfulAgent('copyright', $uploadId, 7);
+    $this->agentDao
+      ->shouldReceive('arsTableExists')
+      ->with('reso')
+      ->once()
+      ->andReturn(false);
+    $this->mockSuccessfulAgent('scancode', $uploadId, 20);
+
+    $this->copyrightDao
+      ->shouldReceive('getAllEntriesReport')
+      ->with('copyright', $uploadId, $tableName, 'statement', false, DecisionTypes::IDENTIFIED, ' agent_fk IN (7)', $groupId)
+      ->once()
+      ->andReturn(array(
+        array('uploadtree_pk' => 51, 'content' => 'Copyright 2026 Shared', 'comments' => '')
+      ));
+    $this->copyrightDao
+      ->shouldReceive('getScannerEntries')
+      ->with('scancode_copyright', $tableName, $uploadId, 'scancode_statement', ' agent_fk IN (20)')
+      ->once()
+      ->andReturn(array(
+        array('uploadtree_pk' => 51, 'content' => 'Copyright 2026 Shared', 'comments' => ''),
+        array('uploadtree_pk' => 52, 'content' => 'Copyright 2026 ScanCode Extra', 'comments' => '')
+      ));
+    $this->copyrightDao->shouldNotReceive('getEditedEntries');
+
+    $this->treeDao
+      ->shouldReceive('getMinimalCoveringItem')
+      ->with($uploadId, $tableName)
+      ->once()
+      ->andReturn(1);
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(51, $tableName, 1)
+      ->once()
+      ->andReturn('src/a.c');
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(51)
+      ->once()
+      ->andReturn(array('sha1' => '1111'));
+    $this->treeDao
+      ->shouldReceive('getFullPath')
+      ->with(52, $tableName, 1)
+      ->once()
+      ->andReturn('src/b.c');
+    $this->treeDao
+      ->shouldReceive('getItemHashes')
+      ->with(52)
+      ->once()
+      ->andReturn(array('sha1' => '2222'));
+
+    $getter = new XpClearedGetter('copyright', 'statement');
+    $cleared = $getter->getCleared($uploadId, null, $groupId, true, 'copyright', false);
+
+    $byContent = array();
+    foreach ($cleared['statements'] as $stmt) {
+      $byContent[$stmt['content']] = $stmt['files'];
+    }
+    $this->assertSame(array('src/a.c'), $byContent['Copyright 2026 Shared']);
+    $this->assertSame(array('src/b.c'), $byContent['Copyright 2026 ScanCode Extra']);
   }
 }

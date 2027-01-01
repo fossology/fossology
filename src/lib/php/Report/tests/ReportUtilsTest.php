@@ -267,7 +267,7 @@ class ReportUtilsTest extends TestCase
     $this->assertTrue($licensesInDocument[$noLicKey]->isListedLicense());
   }
 
-  public function testAddCopyrightResultsReturnsEarlyWithoutCopyrightAgent()
+  public function testAddCopyrightResultsAttachesEditedEntriesWithoutScannerAgents()
   {
     $uploadId = 8;
     $filesWithLicenses = array();
@@ -275,13 +275,28 @@ class ReportUtilsTest extends TestCase
     $this->agentDao
       ->shouldReceive('arsTableExists')
       ->andReturn(false);
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn('uploadtree_a');
     $this->copyrightDao->shouldNotReceive('getScannerEntries');
-    $this->copyrightDao->shouldNotReceive('getEditedEntries');
+    $this->copyrightDao
+      ->shouldReceive('getEditedEntries')
+      ->with('copyright_decision', 'uploadtree_a', $uploadId, null)
+      ->once()
+      ->andReturn(array(
+        array('uploadtree_pk' => 151, 'textfinding' => 'Manual User Copyright 2026')
+      ));
 
     $utils = new ReportUtils();
     $utils->addCopyrightResults($filesWithLicenses, $uploadId);
 
-    $this->assertSame(array(), $filesWithLicenses);
+    $this->assertArrayHasKey(151, $filesWithLicenses);
+    $this->assertSame(
+      array('Manual User Copyright 2026'),
+      $filesWithLicenses[151]->getCopyrights()
+    );
   }
 
   public function testAddCopyrightResultsAttachesScannerAndEditedEntries()
@@ -333,6 +348,126 @@ class ReportUtilsTest extends TestCase
     $this->assertSame(
       array('Copyright 2026 Acme', 'Edited Copyright 2026'),
       $filesWithLicenses[201]->getCopyrights()
+    );
+  }
+
+  public function testAddCopyrightResultsUsesScancodeWhenCopyrightAgentHasNotRun()
+  {
+    $uploadId = 10;
+    $filesWithLicenses = array();
+
+    $this->agentDao
+      ->shouldReceive('arsTableExists')
+      ->andReturnUsing(function ($agentName) {
+        return $agentName === 'scancode';
+      });
+    $this->agentDao
+      ->shouldReceive('getSuccessfulAgentEntries')
+      ->with('scancode', $uploadId)
+      ->once()
+      ->andReturn(array(array('agent_id' => 20, 'agent_rev' => '1.0')));
+    $this->agentDao
+      ->shouldReceive('getCurrentAgentRef')
+      ->with('scancode')
+      ->once()
+      ->andReturn(new AgentRef(20, 'scancode', '1.0'));
+
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn('uploadtree_a');
+
+    $this->copyrightDao
+      ->shouldReceive('getScannerEntries')
+      ->with('scancode_copyright', 'uploadtree_a', $uploadId, 'scancode_statement', ' agent_fk IN (20)')
+      ->once()
+      ->andReturn(array(
+        array('uploadtree_pk' => 301, 'content' => 'Copyright 2026 ScanCode Corp')
+      ));
+    $this->copyrightDao
+      ->shouldReceive('getEditedEntries')
+      ->with('copyright_decision', 'uploadtree_a', $uploadId, null)
+      ->once()
+      ->andReturn(array(
+        array('uploadtree_pk' => 301, 'textfinding' => 'User Copyright 2026')
+      ));
+
+    $utils = new ReportUtils();
+    $utils->addCopyrightResults($filesWithLicenses, $uploadId);
+
+    $this->assertArrayHasKey(301, $filesWithLicenses);
+    $this->assertSame(
+      array('Copyright 2026 ScanCode Corp', 'User Copyright 2026'),
+      $filesWithLicenses[301]->getCopyrights()
+    );
+  }
+
+  public function testAddCopyrightResultsMergesAndDeduplicatesCopyrightAndScancode()
+  {
+    $uploadId = 11;
+    $filesWithLicenses = array();
+
+    $this->agentDao
+      ->shouldReceive('arsTableExists')
+      ->andReturnUsing(function ($agentName) {
+        return in_array($agentName, array('copyright', 'scancode'), true);
+      });
+    $this->agentDao
+      ->shouldReceive('getSuccessfulAgentEntries')
+      ->with('copyright', $uploadId)
+      ->once()
+      ->andReturn(array(array('agent_id' => 12, 'agent_rev' => '2.0')));
+    $this->agentDao
+      ->shouldReceive('getCurrentAgentRef')
+      ->with('copyright')
+      ->once()
+      ->andReturn(new AgentRef(12, 'copyright', '2.0'));
+    $this->agentDao
+      ->shouldReceive('getSuccessfulAgentEntries')
+      ->with('scancode', $uploadId)
+      ->once()
+      ->andReturn(array(array('agent_id' => 20, 'agent_rev' => '1.0')));
+    $this->agentDao
+      ->shouldReceive('getCurrentAgentRef')
+      ->with('scancode')
+      ->once()
+      ->andReturn(new AgentRef(20, 'scancode', '1.0'));
+
+    $this->uploadDao
+      ->shouldReceive('getUploadtreeTableName')
+      ->with($uploadId)
+      ->once()
+      ->andReturn('uploadtree_a');
+
+    $this->copyrightDao
+      ->shouldReceive('getScannerEntries')
+      ->with('copyright', 'uploadtree_a', $uploadId, 'statement', ' agent_fk IN (12)')
+      ->once()
+      ->andReturn(array(
+        array('uploadtree_pk' => 401, 'content' => 'Copyright 2026 Shared Corp')
+      ));
+    $this->copyrightDao
+      ->shouldReceive('getScannerEntries')
+      ->with('scancode_copyright', 'uploadtree_a', $uploadId, 'scancode_statement', ' agent_fk IN (20)')
+      ->once()
+      ->andReturn(array(
+        array('uploadtree_pk' => 401, 'content' => 'Copyright 2026 Shared Corp'),
+        array('uploadtree_pk' => 401, 'content' => 'Copyright 2026 ScanCode Only')
+      ));
+    $this->copyrightDao
+      ->shouldReceive('getEditedEntries')
+      ->with('copyright_decision', 'uploadtree_a', $uploadId, null)
+      ->once()
+      ->andReturn(array());
+
+    $utils = new ReportUtils();
+    $utils->addCopyrightResults($filesWithLicenses, $uploadId);
+
+    $this->assertArrayHasKey(401, $filesWithLicenses);
+    $this->assertSame(
+      array('Copyright 2026 Shared Corp', 'Copyright 2026 ScanCode Only'),
+      $filesWithLicenses[401]->getCopyrights()
     );
   }
 

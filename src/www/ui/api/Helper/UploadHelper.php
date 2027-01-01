@@ -612,15 +612,38 @@ class UploadHelper
     $itemTreeBounds = $uploadDao->getParentItemBounds($uploadId,
       $uploadTreeTableName);
     $scanProx = new ScanJobProxy($agentDao, $uploadId);
-    $scanProx->createAgentStatus([$agentName]);
+    $scanProx->createAgentStatus([$agentName, 'scancode']);
     $agents = $scanProx->getLatestSuccessfulAgentIds();
-    $copyrightCount = 0;
-    if (array_key_exists($agentName, $agents) && ! empty($agents[$agentName])) {
-      $copyrightCount = count(
+    $entries = [];
+    $hasCopyright = array_key_exists($agentName, $agents) && ! empty($agents[$agentName]);
+    $hasScancode = array_key_exists('scancode', $agents) && ! empty($agents['scancode']);
+    if ($hasCopyright) {
+      $entries = array_merge($entries,
         $copyrightDao->getAllEntriesReport($agentName, $uploadId,
           $uploadTreeTableName, null, false, null, "C.agent_fk = " .
           $agents[$agentName], $groupId));
     }
+    if ($hasScancode) {
+      $entries = array_merge($entries,
+        $copyrightDao->getScannerEntries('scancode_copyright',
+          $uploadTreeTableName, $uploadId, 'scancode_statement',
+          "C.agent_fk = " . $agents['scancode']));
+    }
+    if (! $hasCopyright) {
+      $entries = array_merge($entries,
+        $copyrightDao->getEditedEntries('copyright_decision',
+          $uploadTreeTableName, $uploadId, null));
+    }
+    $seenCopyrights = [];
+    foreach ($entries as $entry) {
+      $text = array_key_exists('content', $entry)
+        ? $entry['content']
+        : ($entry['textfinding'] ?? '');
+      if ($text !== '' && $text !== null) {
+        $seenCopyrights[$entry['uploadtree_pk'] . "\0" . $text] = true;
+      }
+    }
+    $copyrightCount = count($seenCopyrights);
 
     $mainLicenses = $this->getMainLicenses($dbManager, $uploadId, $groupId);
 

@@ -38,28 +38,64 @@ class XpClearedGetter extends ClearedGetterCommon
   protected function getStatements($uploadId, $uploadTreeTableName, $groupId = null)
   {
     $agentName = $this->tableName;
+    $baseExtraWhere = $this->extrawhere;
+    $this->extrawhere = null;
+
     $scanJobProxy = new ScanJobProxy($GLOBALS['container']->get('dao.agent'), $uploadId);
     if ($agentName == "copyright") {
-      $scanJobProxy->createAgentStatus(array($agentName, 'reso'));
+      $scanJobProxy->createAgentStatus(array($agentName, 'reso', 'scancode'));
     } else {
       $scanJobProxy->createAgentStatus(array($agentName));
     }
     $selectedScanners = $scanJobProxy->getLatestSuccessfulAgentIds();
-    if (!array_key_exists($agentName, $selectedScanners)) {
+    $hasPrimary = array_key_exists($agentName, $selectedScanners);
+    $hasScancode = ($agentName == "copyright") && array_key_exists('scancode', $selectedScanners);
+    if ($agentName != "copyright" && !$hasPrimary) {
       return array();
     }
-    $latestXpAgentId[] = $selectedScanners[$agentName];
-    if (array_key_exists('reso', $selectedScanners)) {
-      $latestXpAgentId[] = $selectedScanners['reso'];
-    }
-    $ids = implode(',', $latestXpAgentId);
-    if (!empty($this->extrawhere)) {
-      $this->extrawhere .= ' AND';
-    }
-    $this->extrawhere .= ' agent_fk IN ('.$ids.')';
 
-    $result = $this->copyrightDao->getAllEntriesReport($this->tableName, $uploadId, $uploadTreeTableName, $this->type, $this->getOnlyCleared, DecisionTypes::IDENTIFIED, $this->extrawhere, $groupId);
-    $this->extrawhere = null;
+    $result = array();
+    if ($hasPrimary) {
+      $latestXpAgentId = array($selectedScanners[$agentName]);
+      if (array_key_exists('reso', $selectedScanners)) {
+        $latestXpAgentId[] = $selectedScanners['reso'];
+      }
+      $ids = implode(',', $latestXpAgentId);
+      $extraWhere = $baseExtraWhere;
+      if (!empty($extraWhere)) {
+        $extraWhere .= ' AND';
+      }
+      $extraWhere .= ' agent_fk IN ('.$ids.')';
+      $result = $this->copyrightDao->getAllEntriesReport($this->tableName, $uploadId, $uploadTreeTableName, $this->type, $this->getOnlyCleared, DecisionTypes::IDENTIFIED, $extraWhere, $groupId);
+    }
+
+    if ($hasScancode) {
+      $scancodeType = ($this->type === 'statement') ? 'scancode_statement' : $this->type;
+      $scancodeExtraWhere = $baseExtraWhere;
+      if (!empty($scancodeExtraWhere)) {
+        $scancodeExtraWhere .= ' AND';
+      }
+      $scancodeExtraWhere .= ' agent_fk IN ('.$selectedScanners['scancode'].')';
+      $scancodeEntries = $this->copyrightDao->getScannerEntries(
+        'scancode_copyright',
+        $uploadTreeTableName,
+        $uploadId,
+        $scancodeType,
+        $scancodeExtraWhere
+      );
+      $result = array_merge($result, $scancodeEntries);
+    }
+
+    if ($agentName == "copyright" && !$hasPrimary) {
+      $editedEntries = $this->copyrightDao->getEditedEntries(
+        'copyright_decision',
+        $uploadTreeTableName,
+        $uploadId,
+        DecisionTypes::IDENTIFIED
+      );
+      $result = array_merge($result, $editedEntries);
+    }
+
     return $result;
   }
 }
