@@ -415,3 +415,96 @@ button.custom-text-delete-btn {
   line-height: 1;
   font-weight: bold;
 }
+
+/* License histogram: keep the length menu and the search box on one line. */
+#lichistogram_wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+#lichistogram_wrapper > * {
+  flex: 0 0 100%;
+}
+
+#lichistogram_wrapper > #lichistogram_length,
+#lichistogram_wrapper > #lichistogram_info {
+  flex: 0 0 auto;
+}
+
+#lichistogram_wrapper > #lichistogram_filter,
+#lichistogram_wrapper > #lichistogram_paginate {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+#lichistogram_filter label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+#lichistogram_filter input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 4em;
+  max-width: 12em;
+}
+
+/* DataTables 1.13 draws its loading indicator as four empty divs; give them dots.
+   Scoped to the table wrapper: some pages reuse the class for a "Loading..." box. */
+.dataTables_wrapper > .dataTables_processing {
+  height: auto;
+  margin-top: 0;
+  padding: 8px 0;
+  border: 0;
+  background-color: transparent;
+}
+
+.dataTables_wrapper > .dataTables_processing > div:last-child {
+  position: relative;
+  width: 80px;
+  height: 14px;
+  margin: 0 auto;
+}
+
+.dataTables_wrapper > .dataTables_processing > div:last-child > div {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #6c757d;
+  animation: fo-dt-loading 1.2s infinite ease-in-out;
+}
+
+.dataTables_wrapper > .dataTables_processing > div:last-child > div:nth-child(1) {
+  left: 3px;
+}
+
+.dataTables_wrapper > .dataTables_processing > div:last-child > div:nth-child(2) {
+  left: 23px;
+  animation-delay: .15s;
+}
+
+.dataTables_wrapper > .dataTables_processing > div:last-child > div:nth-child(3) {
+  left: 43px;
+  animation-delay: .3s;
+}
+
+.dataTables_wrapper > .dataTables_processing > div:last-child > div:nth-child(4) {
+  left: 63px;
+  animation-delay: .45s;
+}
+
+@keyframes fo-dt-loading {
+  0%, 80%, 100% {
+    opacity: .25;
+    transform: scale(.6);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
