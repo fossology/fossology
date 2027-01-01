@@ -148,14 +148,14 @@ class SpdxAgent extends Agent
    * List of licenses found in the document.
    */
   private $licensesInDocument = [];
-    /** @var bool[] $deduplicatedLicenseIndexes
-     * Indexes of licenses already processed by deduplicateLicenseList().
-     */
-    private $deduplicatedLicenseIndexes = [];
-    /** @var string[] $canonicalLicenseIndexes
-     * Index of the license keeping its short name, by SPDX id.
-     */
-    private $canonicalLicenseIndexes = [];
+  /** @var bool[] $deduplicatedLicenseIndexes
+   * Indexes of licenses already processed by deduplicateLicenseList().
+   */
+  private $deduplicatedLicenseIndexes = [];
+  /** @var string[] $canonicalLicenseIndexes
+   * Index of the license keeping its short name, by SPDX id.
+   */
+  private $canonicalLicenseIndexes = [];
   /** @var string $outputFormat
    * Output format of the report
    */
@@ -1026,14 +1026,14 @@ class SpdxAgent extends Agent
           $b->getLicenseObj()->getSpdxId() . $b->getLicenseObj()->getShortName());
       }
     );
-      foreach ($localList as $licenseInfo) {
-        $spdxId = $licenseInfo->getLicenseObj()->getSpdxId();
-        if (! $licenseInfo->isCustomText() &&
-            ! isset($this->canonicalLicenseIndexes[$spdxId])) {
-          $this->canonicalLicenseIndexes[$spdxId] =
-            $licenseInfo->getLicenseObj()->getId() . '-' .
-            md5($licenseInfo->getLicenseObj()->getText());
-        }
+    foreach ($localList as $licenseInfo) {
+      $spdxId = $licenseInfo->getLicenseObj()->getSpdxId();
+      if (! $licenseInfo->isCustomText() &&
+          ! isset($this->canonicalLicenseIndexes[$spdxId])) {
+        $this->canonicalLicenseIndexes[$spdxId] =
+          $licenseInfo->getLicenseObj()->getId() . '-' .
+          md5($licenseInfo->getLicenseObj()->getText());
+      }
     }
     for ($i = 0; $i < count($localList) - 1; $i++) {
       if ((! $localList[$i]->isCustomText() && ! $localList[$i + 1]->isCustomText()) &&
