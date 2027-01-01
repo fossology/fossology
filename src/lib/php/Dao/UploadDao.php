@@ -108,7 +108,7 @@ class UploadDao
    * Get the first entry for uploadtree_pk for a given pfile in a given upload.
    * @param integer $uploadFk Upload id
    * @param integer $pfileFk  Pfile id
-   * @return integer Uploadtree_pk
+   * @return integer Uploadtree_pk, 0 if the pfile is not in the upload
    */
   public function getUploadtreeIdFromPfile($uploadFk, $pfileFk)
   {
@@ -118,7 +118,7 @@ class UploadDao
       "FROM $uploadTreeTableName " .
       "WHERE upload_fk = $1 AND pfile_fk = $2",
       array($uploadFk, $pfileFk), $stmt);
-    return intval($uploadEntry['uploadtree_pk']);
+    return $uploadEntry ? intval($uploadEntry['uploadtree_pk']) : 0;
   }
 
   /**

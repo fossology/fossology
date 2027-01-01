@@ -74,10 +74,21 @@ class ReuseFileDiffViewPlugin extends DefaultPlugin
     }
 
     $groupId = Auth::getGroupId();
-    if (!$this->uploadDao->isAccessible($uploadId, $groupId)) {
+    if (!$this->uploadDao->isAccessible($uploadId, $groupId) ||
+        !$this->uploadDao->isAccessible($reuseId, $groupId)) {
       return new Response(
         '<div class="alert alert-danger">' . _("Permission Denied") . '</div>',
         Response::HTTP_FORBIDDEN
+      );
+    }
+
+    /* Both files must be part of the uploads checked above */
+    $fileItem = $this->uploadDao->getUploadtreeIdFromPfile($uploadId, $currentPfile);
+    $reusedItem = $this->uploadDao->getUploadtreeIdFromPfile($reuseId, $reusedPfile);
+    if (empty($fileItem) || empty($reusedItem)) {
+      return new Response(
+        '<div class="alert alert-danger">' . _("File not found") . '</div>',
+        Response::HTTP_NOT_FOUND
       );
     }
 
@@ -145,12 +156,6 @@ class ReuseFileDiffViewPlugin extends DefaultPlugin
     ksort($allLicenses);
 
     $tableName = $this->uploadDao->getUploadtreeTableName($uploadId);
-
-    /* Look up the actual file's uploadtree_pk for the breadcrumb path */
-    $fileItem = $this->uploadDao->getUploadtreeIdFromPfile($uploadId, $currentPfile);
-    if (empty($fileItem)) {
-      $fileItem = $item;
-    }
 
     $micromenu = Dir2Browse("license", $fileItem, null, 0, "View",
       -1, '', '', $tableName);
