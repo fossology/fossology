@@ -14,6 +14,11 @@ extern CU_TestInfo testcases_GetURL[];
 extern CU_TestInfo testcases_SetEnv[];
 extern CU_TestInfo testcases_Utiliies[];
 extern CU_TestInfo testcases_DBLoadGold[];
+extern CU_TestInfo testcases_VcsAuth[];
+
+/* VcsAuth */
+extern int VcsAuthInit();
+extern int VcsAuthClean();
 
 /* GetURL */
 extern int GetURLInit();
