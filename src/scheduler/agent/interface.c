@@ -95,15 +95,36 @@ static void interface_conn_destroy(interface_connection* inter)
   g_free(inter);
 }
 
-typedef struct { int id; gchar* message; } kill_msg_t;
-
-/** Fails a job that is not in memory; runs on the main thread, where db_conn may be used. */
-static void interface_kill_event(scheduler_t* scheduler, kill_msg_t* msg)
+/**
+ * @brief Kills a job on the main thread, where job_list and db_conn may be used.
+ *
+ * The interface thread only parses the command and posts the job id, so the
+ * job is looked up here: it may have been loaded, finished or freed since.
+ * A completed job is left alone, like a finished one in the database.
+ *
+ * @param scheduler  the scheduler
+ * @param msg        the job id and kill message, freed here
+ */
+void interface_kill_event(scheduler_t* scheduler, kill_msg_t* msg)
 {
-  char* escaped = PQescapeLiteral(scheduler->db_conn, msg->message, strlen(msg->message));
-  database_exec_event(scheduler, g_strdup_printf(jobsql_failed, escaped ? escaped : "'Failed'", msg->id));
-  PQfreemem(escaped);
-  g_free(msg->message);
+  job_t* job = g_tree_lookup(scheduler->job_list, &msg->id);
+
+  if(job != NULL && job->status == JB_COMPLETE)
+  {
+    V_INTERFACE("INTERFACE: job %d already completed, kill ignored\n", msg->id);
+    g_free(msg->message);
+  }
+  else if(job != NULL)
+  {
+    g_free(job->message);
+    job->message = msg->message;
+    job_fail_event(scheduler, job);
+  }
+  else
+  {
+    database_kill_unfinished(scheduler, msg->id, msg->message);
+    g_free(msg->message);
+  }
   g_free(msg);
 }
 
@@ -254,19 +275,13 @@ void interface_thread(interface_connection* conn, scheduler_t* scheduler)
         cmd = g_strdup_printf("Invalid kill command: \"%s\"\n", buffer);
         g_output_stream_write(conn->ostr, cmd, strlen(cmd), NULL, NULL);
       }
-      else if((job = g_tree_lookup(scheduler->job_list, &i)) == NULL)
+      else
       {
+        /* the main thread looks the job up; it may change before then */
         kill_msg_t* msg = g_new(kill_msg_t, 1);
         msg->id = i;
         msg->message = g_strdup(arg2);
         event_signal(interface_kill_event, msg);
-      }
-      else
-      {
-        if(job->message)
-          g_free(job->message);
-        job->message = strdup(((arg2 == NULL) ? "no message" : arg2));
-        event_signal(job_fail_event, job);
       }
 
       g_free(arg1);
