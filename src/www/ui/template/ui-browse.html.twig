@@ -50,7 +50,13 @@
         <table class="semibordered" id="browsetbl" width="100%" cellpadding="0">
         <thead>
          <tr>
-           <th id="insert_browsetbl_filter"></th>
+           <th>
+             <div id="insert_browsetbl_filter"></div>
+             <label class="mb-0 mt-1 font-weight-normal" style="font-size:0.85rem;">
+               <input type="checkbox" id="includeSubfolders" onchange="filterSubfolders();" />
+               {{ 'Include subfolders'|trans }}
+             </label>
+           </th>
            <th></th>
            <th>
              <select id="statusSelector" class="form-control-sm" onchange="filterStatus();">

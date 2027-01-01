@@ -3,7 +3,7 @@
    SPDX-License-Identifier: FSFAP
 #}
 tableColumns = [
-  {"sTitle": "{{ "Upload Name and Description"|trans }}", "sClass": "left", "sSearchPlaceholder": "Search Name"},
+  {"sTitle": "{{ "Upload Name and Description"|trans }}", "sClass": "left", "sSearchPlaceholder": "Search Name or Description"},
   {"sTitle": "{{ "Action"|trans }}", "sClass": "center", "bSortable": false, "bSearchable": false},
   {"sTitle": "{{ "Status"|trans }}", "sClass": "center", "bSortable": false, "bSearchable": false},
   {"sTitle": "{{ "Comment"|trans }}", "sClass": "center cc", "bSortable": false, "bSearchable": false, "mRender": function(data) {
@@ -58,7 +58,7 @@ var browseTable;
 dataTableConfig =
     {
       "oLanguage": {
-        "sSearchPlaceholder": "Search..."
+        "sSearchPlaceholder": "Name or description..."
       },
       "bServerSide": true,
       "sAjaxSource": "?mod=browse-processPost",
@@ -67,6 +67,7 @@ dataTableConfig =
           aoData.push({"name": "show", "value": "{{ show }}"});
         aoData.push({"name": "assigneeSelected", "value": assigneeSelected});
         aoData.push({"name": "statusSelected", "value": statusSelected});
+        aoData.push({"name": "includeSubfolders", "value": includeSubfolders});
         $.getJSON(sSource, aoData, fnCallback).fail(failed);
       },
       "sPaginationType": "listbox",

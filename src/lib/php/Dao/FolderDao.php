@@ -243,6 +243,24 @@ class FolderDao
   }
 
   /**
+   * Get IDs of a folder and all its descendant subfolders.
+   * @param int|null $parentId
+   * @return int[]
+   */
+  public function getSubfolderIds($parentId = null)
+  {
+    $statementName = __METHOD__ . ($parentId ? '.relativeToParent' : '');
+    $parameters = $parentId ? array(intval($parentId)) : array();
+    $this->dbManager->prepare($statementName, $this->getFolderTreeCte($parentId)
+      . " SELECT folder_pk FROM folder_tree");
+    $res = $this->dbManager->execute($statementName, $parameters);
+    $rows = $this->dbManager->fetchAll($res);
+    $this->dbManager->freeResult($res);
+
+    return array_map('intval', array_column($rows, 'folder_pk'));
+  }
+
+  /**
    * @param int $parentId
    * @param string[] $userGroupMap map groupId=>groupName
    * @return array  of array(group_id,count,group_name)
