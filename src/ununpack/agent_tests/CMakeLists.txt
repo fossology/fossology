@@ -24,6 +24,20 @@ foreach(TEST_FILES "fossI16L335U29.tar.bz2" "fossI16L518.7z")
 		DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/testdata/)
 endforeach()
 
+# Needs neither a database nor the scheduler
+add_executable(test_ununpack_ufilename ${FO_CWD}/Unit/test_SanitizeUfileName.c)
+target_compile_definitions(test_ununpack_ufilename PRIVATE _FILE_OFFSET_BITS=64)
+target_include_directories(test_ununpack_ufilename PRIVATE
+    ${FO_TESTDIR}/lib/c
+    ${FO_CWD}/../agent
+    ${FO_CLIB_SRC}
+    ${cunit_INCLUDE_DIRS}
+    ${glib_INCLUDE_DIRS}
+    ${PostgreSQL_INCLUDE_DIRS})
+target_link_libraries(test_ununpack_ufilename
+    PRIVATE focunit ${cunit_LIBRARIES} ununpack fossology magic)
+add_test(NAME ununpack_ufilename_test COMMAND test_ununpack_ufilename)
+
 # FIXME: Unit tests failing
 # Run the setupDb.sh, testit.sh and dropDb.sh before runing the unit test
 # add_executable(test_ununpack "")

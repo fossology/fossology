@@ -43,13 +43,13 @@ foreach(FO_UNP_LIB ununpack ununpack_cov ununpack-sa)
             PRIVATE
             ${FO_CWD}/standalone.c
         )
-        target_link_libraries(${FO_UNP_LIB} PRIVATE gcrypt)
+        target_link_libraries(${FO_UNP_LIB} PRIVATE gcrypt ${glib_LIBRARIES})
         target_compile_definitions(${FO_UNP_LIB}
             PRIVATE
             STANDALONE=1
         )
     else()
-        target_link_libraries(${FO_UNP_LIB} PRIVATE fossology gcrypt)
+        target_link_libraries(${FO_UNP_LIB} PRIVATE fossology gcrypt ${glib_LIBRARIES})
     endif()
 endforeach()
 

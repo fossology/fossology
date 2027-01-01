@@ -12,6 +12,7 @@
 #include "ununpack.h"
 #include "externs.h"
 #include "regex.h"
+#include <glib.h>
 
 /**
  * \brief File mode BITS
@@ -1425,6 +1426,36 @@ int TestSCMData(char *sourcefilename)
 } /* TestSCMData() */
 
 /**
+ * @brief Make a file name safe to store in uploadtree.ufile_name.
+ *
+ * Names in any language are kept as they are. Only the bytes which can not be
+ * stored or displayed are replaced by '~': invalid UTF-8, control characters,
+ * slashes and backslashes. The length of the name does not change.
+ * @param[in,out] Name Null terminated file name
+ **/
+void SanitizeUfileName(char *Name)
+{
+  const gchar *Invalid;
+  char *cp;
+  char *Next;
+
+  /* The database is UTF-8 and rejects anything else */
+  cp = Name;
+  while (!g_utf8_validate(cp, -1, &Invalid))
+  {
+    cp = (char *)Invalid;
+    *cp = '~';
+  }
+
+  for (cp = Name; *cp; cp = Next)
+  {
+    Next = g_utf8_next_char(cp);
+    if (g_unichar_iscntrl(g_utf8_get_char(cp)) || (*cp=='/') || (*cp=='\\'))
+      memset(cp, '~', Next - cp);
+  }
+} /* SanitizeUfileName() */
+
+/**
  * @brief Insert an UploadTree record.
  *
  * If the tree is a duplicate, then we need to replicate
@@ -1437,9 +1468,8 @@ int TestSCMData(char *sourcefilename)
 int	DBInsertUploadTree	(ContainerInfo *CI, int Mask)
 {
   char UfileName[1024];
-  char *cp;
   PGresult *result;
-  char EscBuf[1024];
+  char EscBuf[2*sizeof(UfileName)+1]; /* size needed by PQescapeStringConn() */
   int  error;
 
   if (!Upload_Pk) return(-1); /* should never happen */
@@ -1480,14 +1510,15 @@ int	DBInsertUploadTree	(ContainerInfo *CI, int Mask)
     strncpy(CI->Partname,UfileName,sizeof(CI->Partname)-1);
   }
 
-  PQescapeStringConn(pgConn, EscBuf, CI->Partname, strlen(CI->Partname), &error);
+  memset(UfileName,'\0',sizeof(UfileName));
+  strncpy(UfileName, CI->Partname, sizeof(UfileName)-1);
+  SanitizeUfileName(UfileName);
+
+  PQescapeStringConn(pgConn, EscBuf, UfileName, strlen(UfileName), &error);
   if (error)
   {
       LOG_WARNING("Error escaping filename with multibyte character set (%s).", CI->Partname);
-  }
-  else
-  {
-    strncpy(UfileName, EscBuf, sizeof(UfileName));
+      EscBuf[0] = '\0';
   }
 
   /*
@@ -1498,11 +1529,6 @@ int	DBInsertUploadTree	(ContainerInfo *CI, int Mask)
   */
   if(ReunpackSwitch && ((IgnoreSCMData && !TestSCMData(CI->Source)) || !IgnoreSCMData))
   {
-    /* postgres 8.3 seems to have a problem escaping binary characters
-     * (it works in 8.4).  So manually substitute '~' for any unprintable and slash chars.
-     */
-    for (cp=UfileName; *cp; cp++) if (!isprint(*cp) || (*cp=='/') || (*cp=='\\')) *cp = '~';
-
     /* Get the parent ID */
     /* Two cases -- depending on if the parent exists */
     memset(SQL,'\0',MAXSQL);
@@ -1511,7 +1537,7 @@ int	DBInsertUploadTree	(ContainerInfo *CI, int Mask)
       /* Prepare to insert child */
       snprintf(SQL,MAXSQL,"INSERT INTO %s (parent,pfile_fk,ufile_mode,ufile_name,upload_fk) VALUES (%ld,%ld,%ld,E'%s',%s);",
           uploadtree_tablename, CI->PI.uploadtree_pk, CI->pfile_pk, CI->ufile_mode,
-          UfileName, Upload_Pk);
+          EscBuf, Upload_Pk);
       result =  PQexec(pgConn, SQL); /* INSERT INTO uploadtree */
       if (fo_checkPQcommand(pgConn, result, SQL, __FILE__ ,__LINE__))
       {
@@ -1522,7 +1548,7 @@ int	DBInsertUploadTree	(ContainerInfo *CI, int Mask)
     else /* No parent!  This is the first upload! */
     {
       snprintf(SQL,MAXSQL,"INSERT INTO %s (upload_fk,pfile_fk,ufile_mode,ufile_name) VALUES (%s,%ld,%ld,E'%s');",
-          uploadtree_tablename, Upload_Pk, CI->pfile_pk, CI->ufile_mode, UfileName);
+          uploadtree_tablename, Upload_Pk, CI->pfile_pk, CI->ufile_mode, EscBuf);
       result =  PQexec(pgConn, SQL); /* INSERT INTO uploadtree */
       if (fo_checkPQcommand(pgConn, result, SQL, __FILE__ ,__LINE__)) SafeExit(19);
       PQclear(result);

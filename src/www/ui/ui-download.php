@@ -206,6 +206,8 @@ class ui_download extends FO_Plugin
     $filenameFallback = str_replace('%','_',$filename);
     $filenameFallback = str_replace('/','_',$filenameFallback);
     $filenameFallback = str_replace('\\','_',$filenameFallback);
+    // The fallback may contain only ASCII, browsers get $filename as UTF-8 too
+    $filenameFallback = preg_replace('/[^\x20-\x7e]/', '_', $filenameFallback);
 
     $response = new BinaryFileResponse($path);
     $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $filename, $filenameFallback);
