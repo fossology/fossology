@@ -3,6 +3,9 @@
 
    SPDX-License-Identifier: FSFAP
 #}
+{% set jsonFlags = constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_INVALID_UTF8_SUBSTITUTE') %}
+{% set uri = uri|json_encode(jsonFlags)|slice(1, -1) %}
+{% set userName = userName|json_encode(jsonFlags)|slice(1, -1) %}
 {% set fileIds = concludedLicenseFileIds | merge(declaredLicenseFileIds) %}
 [
   {
@@ -27,7 +30,7 @@
     "type": "SpdxDocument",
     "spdxId": "https://spdx.org/rdf/3.0.0/terms/Core/SpdxDocument#SpdxRef-DOCUMENT",
     "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
-    "name": "{{ documentName|e}}",
+    "name": {{ documentName|json_encode(jsonFlags) }},
     "profileConformance": [
       "core",
       "software",
@@ -76,13 +79,13 @@
   },{% endif %}{% for licenseData in licenseList %}{% if licenseData.licenseObj.spdxId starts with 'LicenseRef-' or licenseData.licenseObj.shortName starts with 'LicenseRef-' %}
   {
     "type": "expandedlicensing_CustomLicense",
-    "spdxId": "{{ uri }}#{{ licenseData.licenseObj.spdxId|replace({' ': '-'})|e }}",
+    "spdxId": "{{ uri }}#{{ licenseData.licenseObj.spdxId|replace({' ': '-'})|json_encode(jsonFlags)|slice(1, -1) }}",
     "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
-    "name": "{{ licenseData.licenseObj.fullName|e }}",{{ "\n" }}{% if licenseData.licenseObj.url is not empty %}
+    "name": {{ (licenseData.licenseObj.fullName ~ '')|json_encode(jsonFlags) }},{{ "\n" }}{% if licenseData.licenseObj.url is not empty %}
     "expandedlicensing_seeAlso": [
-      "{{ licenseData.licenseObj.url }}"
+      {{ licenseData.licenseObj.url|json_encode(jsonFlags) }}
     ],{{ "\n" }}{% endif %}
-    "simplelicensing_licenseText": "<text>{{ licenseData.licenseObj.text|replace({'<text>':'&lt;text&gt;', '</text>':'&lt;/text&gt;'})|replace({'\f':'','"':"'", '\n':''}) }}</text>"
+    "simplelicensing_licenseText": {{ ('<text>' ~ licenseData.licenseObj.text|replace({'<text>':'&lt;text&gt;', '</text>':'&lt;/text&gt;'})|replace({'\f':'','"':"'", '\n':''}) ~ '</text>')|json_encode(jsonFlags) }}
   },{{ "\n" }}{% endif %}{% endfor %}
   {{ packageNodes }}{% if concludedLicenseFileIds is not empty %}{% for packageId in packageIds %}
   {

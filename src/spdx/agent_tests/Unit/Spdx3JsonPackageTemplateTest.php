@@ -97,4 +97,57 @@ class Spdx3JsonPackageTemplateTest extends \PHPUnit\Framework\TestCase
     $this->assertEquals(['pkg:npm/pkg@1.0'],
       $packages[0]['externalRef'][0]['locator']);
   }
+
+  public static function formats()
+  {
+    return ['json' => ['spdx3json'], 'json-ld' => ['spdx3jsonld']];
+  }
+
+  /**
+   * @dataProvider formats
+   */
+  public function testSpecialCharactersAreEscaped($format)
+  {
+    $name = 'up\\"q.tar.gz';
+    $text = "a.\tb\\c é";
+    $uri = 'http://localhost/repo/a\$b"c.json';
+    $this->licenseList['LicenseRef-Tab'] = (new SpdxLicenseInfo())->setLicenseObj(
+      new License(1, 'LicenseRef-Tab', 'Tab "\\" license', 0, $text,
+        'http://a/"b\\c', '', 'Tab"\\'));
+    $package = $this->twig->render("$format-package.twig", [
+      'packageId' => 7, 'uri' => $uri, 'packageName' => $name, 'mainLicenses' => [],
+      'packageVersion' => $name, 'componentType' => 'purl', 'componentId' => $name,
+      'licenseComments' => $text, 'generalAssessment' => $text,
+      'obligations' => ["one \"two\"\n$text"], 'licenseList' => $this->licenseList,
+    ]);
+    $report = json_decode($this->twig->render("$format-document.twig", [
+      'documentName' => $name, 'uri' => $uri,
+      'userName' => 'CORP\\sam "x"',
+      'packageIds' => [7], 'packageNodes' => $package,
+      'concludedLicenseFileIds' => [1], 'declaredLicenseFileIds' => [],
+      'licenseList' => $this->licenseList,
+    ]), true);
+    $this->assertIsArray($report, json_last_error_msg());
+
+    $elements = $report['@graph'] ?? $report;
+    $byType = array_column($elements, null, 'type');
+    $this->assertSame($name, $byType['SpdxDocument']['name']);
+    $this->assertSame($name, $byType['software_Package']['name']);
+    $this->assertSame($name, $byType['software_Package']['software_packageVersion']);
+    $this->assertSame([$name],
+      $byType['software_Package']['externalRef'][0]['locator']);
+    $this->assertSame("<text> $text </text>", $byType['software_Package']['comment']);
+    $this->assertSame(["<text> one \"two\"\n$text </text>"],
+      $byType['software_Package']['software_attributionText']);
+    $licenses = array_column($elements, null, 'name');
+    $license = $licenses['Tab "\\" license'];
+    $this->assertStringEndsWith('Tab"\\', $license['spdxId']);
+    $this->assertSame("<text>$text</text>", $license['simplelicensing_licenseText']);
+    $this->assertSame(['http://a/"b\\c'], $license['expandedlicensing_seeAlso']);
+    $this->assertStringContainsString('CORP\\sam "x"', $byType['Person']['spdxId']);
+    $this->assertContains("<text> $text </text>",
+      array_column(array_filter($elements, function ($element) {
+        return $element['type'] === 'Annotation';
+      }), 'comment'));
+  }
 }

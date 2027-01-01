@@ -75,18 +75,21 @@ class Spdx3JsonFileTemplateTest extends \PHPUnit\Framework\TestCase
    * @param string $template
    * @param FileNode[] $files File nodes keyed by file id
    * @param bool $licenseCommentState Whether file comments are written
+   * @param string $fileName File name prefix
+   * @param string $uri Document URI
    * @return array[] Decoded elements
    */
-  private function render($template, array $files, $licenseCommentState = false)
+  private function render($template, array $files, $licenseCommentState = false,
+    $fileName = 'dir/file', $uri = 'http://localhost/repo/test.json')
   {
     $content = '';
     foreach ($files as $fileId => $fileData) {
       $content .= $this->twig->render($template, [
-        'fileId' => $fileId, 'fileName' => "dir/file$fileId",
+        'fileId' => $fileId, 'fileName' => $fileName . $fileId,
         'sha1' => 'a9993e364706816aba3e25717850c26c9cd0d89d',
         'md5' => '900150983cd24fb0d6963f7d28e17f72',
         'sha256' => 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
-        'uri' => 'http://localhost/repo/test.json', 'fileData' => $fileData,
+        'uri' => $uri, 'fileData' => $fileData,
         'licenseList' => $this->licenseList,
         'licenseCommentState' => $licenseCommentState,
       ]);
@@ -175,5 +178,63 @@ class Spdx3JsonFileTemplateTest extends \PHPUnit\Framework\TestCase
       $files[0]['software_attributionText']);
     $this->assertStringEndsWith('-concludedLicense#MIT',
       $this->conclusion($elements, $filePrefix . 1)['spdxId']);
+  }
+
+  /**
+   * @dataProvider templates
+   */
+  public function testSpecialCharactersAreEscaped($template, $filePrefix)
+  {
+    $this->licenseList['Tab'] = (new SpdxLicenseInfo())->setLicenseObj(new License(
+      1, 'Tab', 'Tab "\\" license', 0, "a.\tb\\c <d> & 'e'", 'http://a/"b\\c', '', 'Tab"\\'));
+    $this->licenseList['Ref'] = (new SpdxLicenseInfo())->setLicenseObj(new License(
+      1, 'LicenseRef-a"b\\c', 'Ref', 0, '', '', '', 'LicenseRef-Ref'));
+    // The invalid UTF-8 byte becomes U+FFFD.
+    $file = $this->cleared(['Tab'], ['Tab'])
+      ->addComment("one \"two\"\nthree")
+      ->addCopyright("Foo\\Bar\tLtd. \xE9")
+      ->addAcknowledgement("Thanks\tto C:\\authors");
+    $name = 'Tab "\\" license';
+    $files = [
+      1 => $file,
+      2 => $this->cleared(['Tab', 'MIT'], []),
+      3 => $this->cleared(['MIT'], ['Tab', 'Ref']),
+      4 => $this->cleared(['Ref'], []),
+      5 => $this->cleared(['Ref', 'MIT'], []),
+    ];
+    $elements = $this->render($template, $files, true, 'dir/q"uo\\te',
+      'http://localhost/a\$b"c');
+
+    $byId = array_column($elements, null, 'spdxId');
+    $written = $byId[$filePrefix . 1];
+    $this->assertSame('dir/q"uo\\te1', $written['name']);
+    $this->assertSame("<text> one \"two\"\nthree </text>", $written['comment']);
+    $this->assertSame("<text> Foo\\Bar\tLtd. \u{FFFD} </text>",
+      $written['software_copyrightText']);
+    $this->assertSame("<text> Thanks\tto C:\\authors </text>",
+      $written['software_attributionText']);
+
+    $text = "<text> a.\tb\\c <d> & 'e' </text>";
+    $concluded = $this->conclusion($elements, $filePrefix . 1);
+    $this->assertSame([$name, $text],
+      [$concluded['name'], $concluded['simplelicensing_licenseText']]);
+    $this->assertSame(['http://a/"b\\c'], $concluded['expandedlicensing_seeAlso']);
+    $members = $this->conclusion($elements, $filePrefix . 2)['expandedlicensing_member'];
+    $this->assertSame($text,
+      array_column($members, 'simplelicensing_licenseText', 'name')[$name]);
+    $this->assertSame(['http://a/"b\\c'],
+      array_column($members, 'expandedlicensing_seeAlso', 'name')[$name]);
+    $this->assertContains($filePrefix . '3#LicenseRef-a"b\\c', array_keys($byId));
+    $this->assertContains($filePrefix . '3#Tab"\\', array_keys($byId));
+    $this->assertSame("SPDX 2.X LicenseInfoInFiles: $text",
+      array_column($elements, 'statement', 'name')[$name]);
+
+    // Only the name is written once the license text was printed.
+    $this->licenseList['Tab']->setTextPrinted(true);
+    $elements = $this->render($template, $files);
+    $this->assertContains($filePrefix . '3#Tab"\\', array_column($elements, 'spdxId'));
+    $this->assertSame($name, $this->conclusion($elements, $filePrefix . 1)['name']);
+    $this->assertContains($name, array_column(
+      $this->conclusion($elements, $filePrefix . 2)['expandedlicensing_member'], 'name'));
   }
 }
