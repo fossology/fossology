@@ -394,11 +394,11 @@ class CycloneDXAgent extends Agent
         $lastValue = $filesProceeded;
       }
 
-      [$licenseIds, $isConcluded] = ReportUtils::licensesToReport($licenses);
-
-      if ($stateWoInfos && empty($licenseIds) && empty($licenses->getCopyrights())) {
+      if ($stateWoInfos && !ReportUtils::hasReportableInfo($licenses)) {
         continue;
       }
+
+      [$licenseIds, $isConcluded] = ReportUtils::licensesToReport($licenses);
 
       $hashes = $treeDao->getItemHashes($fileId);
       $serializedhash = array();

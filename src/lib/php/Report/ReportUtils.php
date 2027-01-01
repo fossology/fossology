@@ -119,6 +119,22 @@ class ReportUtils
   }
 
   /**
+   * @brief Whether a file has any license or copyright to report.
+   *
+   * Used by the "Ignore files with no info" option. It looks at the licenses
+   * that will really be reported, so an uncleared file whose only licenses are
+   * unverified conclusions counts as having no license information.
+   *
+   * @param FileNode $fileNode the file and its clearing/scan state
+   * @return bool true if the file has something to report
+   */
+  public static function hasReportableInfo(FileNode $fileNode): bool
+  {
+    [$licenseIds, ] = self::licensesToReport($fileNode);
+    return !empty($licenseIds) || !empty($fileNode->getCopyrights());
+  }
+
+  /**
    * @brief Ids of the licenses that some cleared file concludes.
    *
    * For a package level license list a license counts as concluded when at
