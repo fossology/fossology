@@ -134,7 +134,7 @@ class ReportImportAgent extends Agent
     return $this->uploadDao->getItemTreeBounds($uploadtree_pk, $uploadtreeTablename);
   }
 
-  static private function getEntries($fileId, $fileName, &$pfilePerFileName, &$hashMap=NULL, &$pfilesPerHash=NULL, $hashAlgo="sha1")
+  static private function getEntries($fileId, $fileName, &$pfilePerFileName, &$hashMap=NULL, &$pfilesPerHash=NULL)
   {
     $pfilesByFilename = self::getEntriesForFilename($fileName, $pfilePerFileName);
 
@@ -145,7 +145,9 @@ class ReportImportAgent extends Agent
         $pfiles = array();
         foreach ($pfilesByFilename as $pfile)
         {
-          if (strtolower($pfile[$hashAlgo]) !== strtolower($hashMap[$hashAlgo]))
+          $algo = ReportImportHelper::getCommonHashAlgo($pfile, $hashMap);
+          if ($algo !== null &&
+            strtolower($pfile[$algo]) !== strtolower($hashMap[$algo]))
           {
             print "INFO: the file with fileName=[$fileName] does not match the hash of pfile_pk=[" . $pfile['pfile_pk'] . "] and uploadtree_pk=[" . $pfile['uploadtree_pk'] . "]\n";
           }
@@ -290,7 +292,7 @@ class ReportImportAgent extends Agent
 
       $pfiles = self::getEntries($fileId,
         $fileName, $pfilePerFileName,
-        $hashMap, $pfilesPerHash, 'sha1');
+        $hashMap, $pfilesPerHash);
 
       if ($pfiles === null || sizeof($pfiles) === 0) {
         print "WARN: no match for fileId=[".$fileId."] with filename=[".$fileName."]\n";

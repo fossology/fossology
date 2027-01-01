@@ -29,6 +29,23 @@ class ReportImportHelper
     return urldecode($licenseId);
   }
 
+  /**
+   * Pick a hash algorithm that both the uploaded file and the report entry
+   * have, so the two can be compared.
+   * @param array $pfile   File data with md5, sha1 and sha256 keys
+   * @param array $hashMap Hashes from the report, keyed by algorithm
+   * @return string|null Algorithm to compare, null if there is none in common
+   */
+  public static function getCommonHashAlgo($pfile, $hashMap)
+  {
+    foreach (array('sha1', 'sha256', 'md5') as $algo) {
+      if (!empty($pfile[$algo]) && !empty($hashMap[$algo])) {
+        return $algo;
+      }
+    }
+    return null;
+  }
+
   private static function getTokensFromlicenseExpression($licenseExpr) // TODO
   {
     return array_filter(explode(' ', str_replace(array("(",")"), " ", $licenseExpr)));
