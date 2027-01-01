@@ -193,8 +193,6 @@ class UploadSrvPage extends UploadPageBase
    */
   protected function handleUpload(Request $request)
   {
-    global $Plugins;
-
     define("UPLOAD_ERR_INVALID_FOLDER_PK", 100);
     define("UPLOAD_ERR_RESEND", 200);
     $uploadErrors = array(
@@ -309,24 +307,8 @@ class UploadSrvPage extends UploadPageBase
       return array(false, $text, $description);
     }
 
-    $ErrorMsg = "";
-
-    /* schedule agents */
-    $unpackplugin = &$Plugins[plugin_find_id("agent_unpack")];
-    $unpackargs = intval($request->get('scm') == 1) ? '-I' : '';
-    $ununpack_jq_pk = $unpackplugin->AgentAdd($jobpk, $uploadId, $ErrorMsg, array("wget_agent"), $unpackargs);
-    if ($ununpack_jq_pk < 0) {
-      return array(false, $text, _($ErrorMsg));
-    }
-
-    $adj2nestplugin = &$Plugins[plugin_find_id("agent_adj2nest")];
-    $adj2nest_jq_pk = $adj2nestplugin->AgentAdd($jobpk, $uploadId, $ErrorMsg, array());
-    if ($adj2nest_jq_pk < 0) {
-      return array(false, $text, _($ErrorMsg));
-    }
-
-    $message = $this->postUploadAddJobs($request, $Name, $uploadId, $jobpk);
-    return array(true, $message.$keep, $description, $uploadId);
+    $message = $this->postUploadAddJobs($request, $shortName, $uploadId, $jobpk, true);
+    return array(true, $message, $description, $uploadId);
   }
 }
 register_plugin(new UploadSrvPage());
