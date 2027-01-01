@@ -5,6 +5,27 @@
 #}
 {% extends "include/base.html.twig" %}
 
+{% block styles %}
+  {{ parent() }}
+  <style>
+    {# select2 sizes the empty search field once at load; keep both filters readable. #}
+    #scanFilter + .select2-container,
+    #conFilter + .select2-container {
+      min-width: 14em;
+    }
+    #scanFilter + .select2-container .select2-search__field:placeholder-shown:not([placeholder=""]),
+    #conFilter + .select2-container .select2-search__field:placeholder-shown:not([placeholder=""]) {
+      width: auto !important;
+    }
+    #scanFilter + .select2-container .select2-search__field,
+    #conFilter + .select2-container .select2-search__field,
+    #scanFilter + .select2-container .select2-selection__choice,
+    #conFilter + .select2-container .select2-selection__choice {
+      font-size: .875rem;
+    }
+  </style>
+{% endblock %}
+
 {% block content %}
   {% include 'change_license_modal.html.twig' %}
   {% include 'ui-clearing-view_bulk.html.twig' %}

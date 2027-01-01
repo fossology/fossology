@@ -50,6 +50,15 @@ $(document).ready(function () {
     select.val(select.prop('multiple') ? saved : (saved[0] || '0'));
     select.trigger('change.select2');
     select.change(function () { filterScan($(this).val(), keyword); });
+    // Removing a license with its x button should not open the dropdown.
+    select.on('select2:unselecting', function () {
+      select.data('unselecting', true);
+    }).on('select2:opening', function (e) {
+      if (select.data('unselecting')) {
+        select.removeData('unselecting');
+        e.preventDefault();
+      }
+    });
   });
 
   var openFilter = getCookie('openFilter');
