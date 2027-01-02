@@ -92,12 +92,15 @@ class MarkdownReportWriterTest extends \PHPUnit\Framework\TestCase
     $data = $this->reportData();
     $data['unifiedColumns']['acknowledgements'] = array('Acknowledgements' => false);
     $data['unifiedColumns']['notes'] = array('Remarks' => true);
+    $data['unifiedColumns']['intellectualProperty'] = array('Patent notes for release' => true);
 
     $markdown = $this->writer->render($data);
 
     $this->assertStringNotContainsString('## Acknowledgements', $markdown);
     $this->assertStringNotContainsString("## Notes\n", $markdown);
     $this->assertStringContainsString("## Remarks\n", $markdown);
+    $this->assertStringNotContainsString("## Patent Relevant Statements\n", $markdown);
+    $this->assertStringContainsString("## Patent notes for release\n", $markdown);
   }
 
   /**
