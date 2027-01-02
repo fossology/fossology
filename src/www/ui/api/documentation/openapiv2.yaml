@@ -2692,16 +2692,7 @@ paths:
 
         default:
           $ref: '#/components/responses/defaultResponse'
-  /users/tokens/{type}:
-    parameters:
-      - name: type
-        required: true
-        in: path
-        schema:
-          type: string
-          enum:
-            - active
-            - expired
+  /users/tokens/{pathParam}:
     get:
       operationId: getTokensByType
       tags:
@@ -2710,6 +2701,16 @@ paths:
       summary: Get all the REST API tokens (active | expired)
       description: >
         Get all the REST API tokens (active | expired)
+      parameters:
+        - name: pathParam
+          required: true
+          in: path
+          description: Type of the tokens to list
+          schema:
+            type: string
+            enum:
+              - active
+              - expired
       responses:
         '200':
           description: Success
@@ -2729,6 +2730,47 @@ paths:
               schema:
                 $ref: '#/components/schemas/Info'
 
+        default:
+          $ref: '#/components/responses/defaultResponse'
+    delete:
+      operationId: revokeRestApiToken
+      tags:
+        - User
+      summary: Revoke a REST API Token
+      description: >
+        Revoke (mark inactive) a REST API Token of the current user. The
+        revoked token can no longer be used and is listed with the expired
+        tokens.
+      parameters:
+        - name: pathParam
+          required: true
+          in: path
+          description: >
+            Id of the token to revoke, as returned in the `id` field when
+            listing the tokens, in the form `<tokenId>.<userId>`
+          schema:
+            type: string
+            example: "12.3"
+      responses:
+        '200':
+          description: Token revoked successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        '400':
+          description: Invalid token id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        '404':
+          description: >
+            Token not found, or the token belongs to another user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
         default:
           $ref: '#/components/responses/defaultResponse'
 
