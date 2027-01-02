@@ -2698,7 +2698,11 @@
   $Schema["CONSTRAINT"]["group_user_member_user_group_ukey"] = "ALTER TABLE \"group_user_member\" ADD CONSTRAINT \"group_user_member_user_group_ukey\" UNIQUE (\"user_fk\",\"group_fk\");";
   $Schema["CONSTRAINT"]["group_group_name_key"] = "ALTER TABLE \"groups\" ADD CONSTRAINT \"group_group_name_key\" UNIQUE (\"group_name\");";
   $Schema["CONSTRAINT"]["group_pkey"] = "ALTER TABLE \"groups\" ADD CONSTRAINT \"group_pkey\" PRIMARY KEY (\"group_pk\");";
+  $Schema["CONSTRAINT"]["highlight_bulk_clearing_event_fk_fkey"] = "ALTER TABLE \"highlight_bulk\" ADD CONSTRAINT \"highlight_bulk_clearing_event_fk_fkey\" FOREIGN KEY (\"clearing_event_fk\") REFERENCES \"clearing_event\" (\"clearing_event_pk\") ON UPDATE NO ACTION ON DELETE CASCADE;";
+  $Schema["CONSTRAINT"]["highlight_bulk_lrb_fk_fkey"] = "ALTER TABLE \"highlight_bulk\" ADD CONSTRAINT \"highlight_bulk_lrb_fk_fkey\" FOREIGN KEY (\"lrb_fk\") REFERENCES \"license_ref_bulk\" (\"lrb_pk\") ON UPDATE NO ACTION ON DELETE CASCADE;";
+  $Schema["CONSTRAINT"]["highlight_fl_fk_fkey"] = "ALTER TABLE \"highlight\" ADD CONSTRAINT \"highlight_fl_fk_fkey\" FOREIGN KEY (\"fl_fk\") REFERENCES \"license_file\" (\"fl_pk\") ON UPDATE NO ACTION ON DELETE CASCADE;";
   $Schema["CONSTRAINT"]["highlight_keyword_pfile_fk_fkey"] = "ALTER TABLE \"highlight_keyword\" ADD CONSTRAINT \"highlight_keyword_pfile_fk_fkey\" FOREIGN KEY (\"pfile_fk\") REFERENCES \"pfile\" (\"pfile_pk\") ON UPDATE NO ACTION ON DELETE CASCADE;";
+  $Schema["CONSTRAINT"]["highlight_kotoba_clearing_event_fk_fkey"] = "ALTER TABLE \"highlight_kotoba\" ADD CONSTRAINT \"highlight_kotoba_clearing_event_fk_fkey\" FOREIGN KEY (\"clearing_event_fk\") REFERENCES \"clearing_event\" (\"clearing_event_pk\") ON UPDATE NO ACTION ON DELETE CASCADE;";
   $Schema["CONSTRAINT"]["job_pkey"] = "ALTER TABLE \"job\" ADD CONSTRAINT \"job_pkey\" PRIMARY KEY (\"job_pk\");";
   $Schema["CONSTRAINT"]["job_job_folder_fk_fkey"] = "ALTER TABLE \"job\" ADD CONSTRAINT \"job_job_folder_fk_fkey\" FOREIGN KEY (\"job_folder_fk\") REFERENCES \"folder\" (\"folder_pk\") ON UPDATE NO ACTION ON DELETE NO ACTION;";
   $Schema["CONSTRAINT"]["jdep_depends_jq_fk"] = "ALTER TABLE \"jobdepends\" ADD CONSTRAINT \"jdep_depends_jq_fk\" FOREIGN KEY (\"jdep_jq_depends_fk\") REFERENCES \"jobqueue\" (\"jq_pk\") ON UPDATE NO ACTION ON DELETE CASCADE;";

@@ -473,6 +473,28 @@ int deleteUpload (long uploadId, int userId, int userPerm)
     uploadtree_tablename, uploadId);
   PQexecCheckClear("Deleting from clearing_decision", SQL, __FILE__, __LINE__);
 
+  /* delete clearing events of this upload that no decision uses (edits never
+     concluded); events of global decisions are linked and therefore kept. */
+  snprintf(SQL, MAXSQL, "DELETE FROM clearing_event ce "
+    "WHERE ce.uploadtree_fk IN "
+      "(SELECT uploadtree_pk FROM %s WHERE upload_fk = %ld) "
+    "AND NOT EXISTS (SELECT 1 FROM clearing_decision_event cde "
+      "WHERE cde.clearing_event_fk = ce.clearing_event_pk);",
+    uploadtree_tablename, uploadId);
+  PQexecCheckClear("Deleting unused clearing events", SQL, __FILE__, __LINE__);
+
+  /* The upload row is kept for the job history, so rows that would cascade
+     from it are deleted here. upload_clearing is left: the browse view
+     recreates it for every upload row (UploadBrowseProxy::sanity()). */
+  const char *uploadTables[] = {"author_event", "copyright_event", "ecc_event",
+    "ipra_event", "keyword_event", "upload_reuse"};
+  for (size_t i = 0; i < sizeof(uploadTables) / sizeof(uploadTables[0]); i++)
+  {
+    snprintf(SQL, MAXSQL, "DELETE FROM %s WHERE upload_fk = %ld;",
+      uploadTables[i], uploadId);
+    PQexecCheckClear("Deleting upload rows", SQL, __FILE__, __LINE__);
+  }
+
   /* delete from license_ref_bulk table. */
   snprintf(SQL, MAXSQL, "DELETE FROM license_ref_bulk "
     "WHERE uploadtree_fk IN "
