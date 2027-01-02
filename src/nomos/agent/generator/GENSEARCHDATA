@@ -25,6 +25,8 @@ STR_HIST=strings.HISTOGRAM
 SPDX_INTRO='(licen[cs]e(exception ?id|id|[- ]identifier| name)?[: ]|spdxorg/licen[cs]es/|opensourceorg/licen[cs]es/|choosealicensecom/licen[cs]es/)'
 # =SPDXOP= an operand and operator before the license in an expression
 SPDX_OPERAND='( *[a-z0-9._+-]+ +(WITH +[a-z0-9._+-]+ +)?(AND|OR) +){1,4}'
+# =SPDXEND= the identifier stops here, so a short id never matches a longer one
+SPDX_END='([.]?html?)?[.]?([^-a-z0-9._]|$)'
 
 # CDB? trap "rm -rf $TMPDIR" 0
 trap 'echo INTERRUPT!; exit 1' 1 2 3 15
@@ -75,7 +77,7 @@ licSpec_t licSpec[NFOOTPRINTS] = {
 cat > _STRFILTER <<- @EOF@
 sed -e 's/ =FEW= /.{0,30}/g' -e 's/ =SOME= /.{0,60}/g' -e 's/ =ANY= /.*/g' \
     -e 's/=YEAR=/(19|20)[0-9][0-9][ ,-]+/g' \
-    -e 's#=SPDXOP=#${SPDX_OPERAND}#g' -e 's#=SPDXID=#${SPDX_INTRO}#g'
+    -e 's#=SPDXOP=#${SPDX_OPERAND}#g' -e 's#=SPDXID=#${SPDX_INTRO}#g' -e 's#=SPDXEND=#${SPDX_END}#g'
 @EOF@
 chmod 755 _STRFILTER
 ## awk --lint '
