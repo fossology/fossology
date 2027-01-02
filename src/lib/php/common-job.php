@@ -160,6 +160,7 @@ function JobQueueAdd($job_pk, $jq_type, $jq_args, $jq_runonpfile, $Depends, $hos
   $jq_args = pg_escape_string($jq_args);
   $jq_cmd_args = pg_escape_string($jq_cmd_args);
 
+  $depIds = array();
   /* Make sure all dependencies exist */
   if (is_array($Depends)) {
     foreach ($Depends as $Dependency) {
@@ -171,6 +172,10 @@ function JobQueueAdd($job_pk, $jq_type, $jq_args, $jq_runonpfile, $Depends, $hos
       $result = pg_query($PG_CONN, $sql);
       DBCheckResult($result, $sql, __FILE__, __LINE__);
       $MissingDep = (pg_num_rows($result) == 0);
+      if (!$MissingDep) {
+        $row = pg_fetch_row($result);
+        $depIds[] = intval($row[0]);
+      }
       pg_free_result($result);
 
       if ($MissingDep) {
@@ -178,18 +183,54 @@ function JobQueueAdd($job_pk, $jq_type, $jq_args, $jq_runonpfile, $Depends, $hos
       }
     }
   }
+  $depIds = array_values(array_unique($depIds));
 
   $sqlBegin = "BEGIN";
   $result = pg_query($PG_CONN, $sqlBegin);
   DBCheckResult($result, $sqlBegin, __FILE__, __LINE__);
   pg_free_result($result);
 
+  /* Lock dependencies and their ancestors in ascending jq_pk order so a
+   * concurrent failure either finishes before this read (and fails this row
+   * immediately) or waits until this transaction commits (so the scheduler's
+   * cascade sees the new jobdepends rows). Depth matches jobsql_fail_dependents. */
+  $depFailed = false;
+  if (!empty($depIds)) {
+    $depArray = '{' . implode(',', $depIds) . '}';
+    $sql = "WITH RECURSIVE ancestors(jq_pk, depth) AS ("
+         . " SELECT jq_pk, 0 FROM jobqueue WHERE jq_pk = ANY($1::int[])"
+         . " UNION"
+         . " SELECT jd.jdep_jq_depends_fk, ancestors.depth + 1"
+         . " FROM jobdepends jd"
+         . " INNER JOIN ancestors ON ancestors.jq_pk = jd.jdep_jq_fk"
+         . " WHERE ancestors.depth < 20"
+         . ")"
+         . " SELECT jq.jq_endtime, jq.jq_end_bits"
+         . " FROM jobqueue jq"
+         . " WHERE jq.jq_pk IN (SELECT jq_pk FROM ancestors)"
+         . " ORDER BY jq.jq_pk"
+         . " FOR SHARE";
+    $result = pg_query_params($PG_CONN, $sql, array($depArray));
+    DBCheckResult($result, $sql, __FILE__, __LINE__);
+    while ($row = pg_fetch_assoc($result)) {
+      if ($row['jq_endtime'] !== null && intval($row['jq_end_bits']) >= 2) {
+        $depFailed = true;
+        break;
+      }
+    }
+    pg_free_result($result);
+  }
+
   /* Add the job */
   $sql = "INSERT INTO jobqueue ";
-  $sql.= "(jq_job_fk,jq_type,jq_args,jq_runonpfile,jq_starttime,jq_endtime,jq_end_bits,jq_host,jq_cmd_args) VALUES ";
+  $sql.= "(jq_job_fk,jq_type,jq_args,jq_runonpfile,jq_starttime,jq_endtime,jq_end_bits,jq_endtext,jq_host,jq_cmd_args) VALUES ";
   $sql.= "('$job_pk','$jq_type','$jq_args',";
   $sql .= (empty($jq_runonpfile)) ? "NULL" : "'$jq_runonpfile'";
-  $sql.= ",NULL,NULL,0,";
+  if ($depFailed) {
+    $sql .= ",NULL,now(),2,'dependency failed',";
+  } else {
+    $sql .= ",NULL,NULL,0,NULL,";
+  }
   $sql .= $host ? "'$host'," : "NULL,";
   $sql .= $jq_cmd_args ? "'$jq_cmd_args')" : "NULL)";
 
