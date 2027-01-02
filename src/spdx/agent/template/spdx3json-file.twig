@@ -3,6 +3,7 @@
 
    SPDX-License-Identifier: FSFAP
 #}
+{% import 'spdx3json-licensing.twig' as licensing %}
 {% set fileRef = "https://spdx.org/rdf/3.0.0/terms/Software/File#SPDXRef-item" ~ fileId %}{% set conclusionRef = fileRef ~ "-concludedLicense" %}
 {% set dualLicense = false %}{% set textPrintedList = [] %}
 {% if fileData.concludedLicenses|length > 2 %}
@@ -112,6 +113,7 @@
     "spdxId": "{{ conclusionRef }}#NoAssertionLicense",
     "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1"
   },{% endif %}{# End license conclusion block #}
+{{ licensing.declaredLicense(fileRef, 'https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1', uri ~ '#', fileData.scanners, licenseList) }}
 {#- One relationship per file states its conclusion. #}
   {
     "type": "Relationship",
