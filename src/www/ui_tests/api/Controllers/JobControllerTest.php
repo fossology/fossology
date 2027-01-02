@@ -351,6 +351,60 @@ class JobControllerTest extends \PHPUnit\Framework\TestCase
 
   /**
    * @test
+   * -# Test JobController::getJobs() with a single job id excluded by status
+   *    filter (regression test for #4310)
+   * -# Check if HttpNotFoundException is thrown instead of returning 200 null
+   */
+  public function testGetJobFromIdFilteredOutByStatus()
+  {
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["job", "job_pk", 2])->andReturn(true);
+    $this->dbHelper->shouldReceive('getJobs')
+      ->withArgs([2, 'Completed', 'ASC', 0, 1, null])->andReturn([[], 0]);
+
+    $requestHeaders = new Headers();
+    $body = $this->streamFactory->createStream();
+    $request = (new Request("GET", new Uri("HTTP", "localhost"),
+      $requestHeaders, [], [], $body))
+      ->withAttribute(ApiVersion::ATTRIBUTE_NAME, ApiVersion::V2)
+      ->withQueryParams(['status' => 'Completed']);
+    $response = new ResponseHelper();
+    $userId = 2;
+    $this->restHelper->shouldReceive('getUserId')->andReturn($userId);
+    $this->expectException(HttpNotFoundException::class);
+
+    $this->jobController->getJobs($request, $response, ["id" => 2]);
+  }
+
+  /**
+   * @test
+   * -# Test JobController::getJobs() with a single job id excluded by
+   *    limit/page pagination (regression test for #4310)
+   * -# Check if HttpNotFoundException is thrown instead of returning 200 null
+   */
+  public function testGetJobFromIdFilteredOutByPage()
+  {
+    $this->dbHelper->shouldReceive('doesIdExist')
+      ->withArgs(["job", "job_pk", 2])->andReturn(true);
+    $this->dbHelper->shouldReceive('getJobs')
+      ->withArgs([2, null, 'ASC', 1, 2, null])->andReturn([[], 1]);
+
+    $requestHeaders = new Headers();
+    $body = $this->streamFactory->createStream();
+    $request = (new Request("GET", new Uri("HTTP", "localhost"),
+      $requestHeaders, [], [], $body))
+      ->withAttribute(ApiVersion::ATTRIBUTE_NAME, ApiVersion::V2)
+      ->withQueryParams(['limit' => '1', 'page' => '2']);
+    $response = new ResponseHelper();
+    $userId = 2;
+    $this->restHelper->shouldReceive('getUserId')->andReturn($userId);
+    $this->expectException(HttpNotFoundException::class);
+
+    $this->jobController->getJobs($request, $response, ["id" => 2]);
+  }
+
+  /**
+   * @test
    * -# Test JobController::getJobs() with single upload
    * -# Check if response is 200
    */

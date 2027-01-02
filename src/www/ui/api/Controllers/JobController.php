@@ -272,13 +272,17 @@ class JobController extends RestController
    * @param integer $page    Page number required
    * @param integer $apiVersion API version
    * @return ResponseHelper
-   * @throws HttpErrorException If a specific job id is requested and its
-   *         upload does not exist or is not accessible to the caller
+   * @throws HttpErrorException If a specific job id is requested and no
+   *         matching job is found, or its upload does not exist or is not
+   *         accessible to the caller
    */
   private function getAllResults($id, $status, $request, $response, $sort, $limit, $page, $apiVersion)
   {
     list($jobs, $count) = $this->dbHelper->getJobs($id, $status, $sort, $limit, $page, null);
-    if ($id !== null && !empty($jobs)) {
+    if ($id !== null) {
+      if (empty($jobs)) {
+        throw new HttpNotFoundException("Job id " . $id . " not found");
+      }
       /* A specific job was requested, make sure the caller can access the
        * upload it belongs to before returning any of its data. */
       $this->uploadAccessible($jobs[0]->getUploadId());
