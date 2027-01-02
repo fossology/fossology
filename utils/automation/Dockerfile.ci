@@ -10,9 +10,12 @@
 
 FROM debian:trixie-slim AS builder
 
+ARG APT_REFRESH_ID=0
+
 WORKDIR /fossology
 
-RUN DEBIAN_FRONTEND=noninteractive apt-get update \
+RUN echo "APT refresh id: ${APT_REFRESH_ID}" \
+ && DEBIAN_FRONTEND=noninteractive apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     git \
     lsb-release \
@@ -33,7 +36,8 @@ COPY ./src/copyright/mod_deps ./src/copyright/
 RUN mkdir -p /fossology/dependencies-for-runtime \
  && cp -R /fossology/src /fossology/utils /fossology/dependencies-for-runtime/
 
-RUN DEBIAN_FRONTEND=noninteractive apt-get update \
+RUN echo "APT refresh id: ${APT_REFRESH_ID}" \
+ && DEBIAN_FRONTEND=noninteractive apt-get update \
  && DEBIAN_FRONTEND=noninteractive /fossology/utils/fo-installdeps --build --offline -y \
  && rm -rf /var/lib/apt/lists/*
 
@@ -53,6 +57,8 @@ RUN dpkg-shlibdeps -Orun-deps -ebuild/src/nomos/agent/nomossa \
  && sed -E -i -e 's/(shlibs:Depends=)|(\(>=?[ 0-9a-z:.~+-]*\))|(,)//ig' run-deps
 
 FROM debian:trixie-slim
+
+ARG APT_REFRESH_ID=0
 
 LABEL org.opencontainers.image.authors="Fossology <fossology@fossology.org>"
 LABEL org.opencontainers.image.url="https://fossology.org"
@@ -75,6 +81,7 @@ COPY ./utils/automation/ScanDeps /bin/ScanDeps
 COPY ./utils/automation/requirements.txt /bin/
 
 RUN echo 'APT::Install-Recommends "0" ; APT::Install-Suggests "0" ;' >> /etc/apt/apt.conf \
+ && echo "APT refresh id: ${APT_REFRESH_ID}" \
  && DEBIAN_FRONTEND=noninteractive apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install --yes \
  --no-install-recommends $(cat /opt/run-deps) dpkg dpkg-dev python3 python3-pip \

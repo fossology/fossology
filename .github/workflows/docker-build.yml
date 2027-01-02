@@ -6,7 +6,7 @@ name: Docker images - master
 
 concurrency:
   group: docker-${{ github.head_ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 permissions:
   contents: read
@@ -18,11 +18,23 @@ on:
   release:
     types:
       - published
+  schedule:
+    - cron: '17 3 * * 1'
   workflow_dispatch:
+    inputs:
+      refreshPackages:
+        description: Refresh Debian packages instead of reusing cached package layers
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   docker-build:
     runs-on: ubuntu-latest
+    env:
+      # Scheduled runs and explicitly requested refreshes must bypass the
+      # cached package layers so that Debian security updates are installed.
+      REFRESH_PACKAGES: ${{ (github.event_name == 'schedule' || inputs.refreshPackages) && 'true' || 'false' }}
     steps:
     - name: Checkout
       uses: actions/checkout@v5
@@ -50,8 +62,11 @@ jobs:
       uses: docker/build-push-action@v7
       with:
         push: true
+        pull: ${{ env.REFRESH_PACKAGES == 'true' }}
         tags: fossology/fossology:latest
         context: .
+        build-args: |
+          APT_REFRESH_ID=${{ env.REFRESH_PACKAGES == 'true' && format('{0}-{1}', github.run_id, github.run_attempt) || '0' }}
         cache-from: type=gha
         cache-to: type=gha,mode=max
         labels: |
@@ -61,8 +76,11 @@ jobs:
       uses: docker/build-push-action@v7
       with:
         push: true
+        pull: ${{ env.REFRESH_PACKAGES == 'true' }}
         tags: fossology/fossology:scanner
         file: utils/automation/Dockerfile.ci
+        build-args: |
+          APT_REFRESH_ID=${{ env.REFRESH_PACKAGES == 'true' && format('{0}-{1}', github.run_id, github.run_attempt) || '0' }}
         cache-from: type=gha
         cache-to: type=gha,mode=max
         labels: |
