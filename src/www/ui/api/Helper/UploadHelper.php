@@ -192,7 +192,7 @@ class UploadHelper
     } else {
       $applyGlobal = 0;
     }
-    if ($excludefolder) {
+    if (filter_var($excludefolder, FILTER_VALIDATE_BOOLEAN)) {
       // If configured folder should be ignored
       $excludefolder = 1;
     } else {

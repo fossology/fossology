@@ -121,7 +121,9 @@ abstract class UploadPageBase extends DefaultPlugin
 
     // Only process exclude folders if checkbox is checked
     if (intval($request->get('excludefolder')) === 1) {
-      $userExclude = $request->get('excludefolderSpecific');
+      // The REST API sends no folder list, so use the configured one
+      $userExclude = $request->get('excludefolderSpecific',
+        $SysConf['SYSCONFIG']['ExcludeFolders'] ?? '');
       if ($userExclude) {
         $sanitized = $this->sanitizeExcludePatterns($userExclude);
         if ($sanitized !== '') {
