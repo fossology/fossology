@@ -10,6 +10,10 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/SetDefaults.cmake)
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/agent)
 
+if(TESTING)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/agent_tests)
+endif()
+
 generate_version()
 
 install(DIRECTORY ui

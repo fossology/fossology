@@ -29,6 +29,7 @@ typedef struct {
   char* agent_dir;  ///< The location on the host machine where the executables are
   int max;          ///< The max number of agents that can run on this host
   int running;      ///< The number of agents currently running on this host
+  int refs;         ///< Agents that point to this host, kept by the event loop
 } host_t;
 
 /* ************************************************************************** */

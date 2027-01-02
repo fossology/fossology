@@ -13,6 +13,10 @@
 
 /* scheduler includes */
 #include <scheduler.h>
+#include <logging.h>
+#include <event.h>
+#include <string.h>
+#include <unistd.h>
 #include <utils.h>
 
 /**
@@ -122,6 +126,81 @@ void test_scheduler_clear_config()
 
   scheduler_destroy(scheduler);
 }
+
+/**
+ * \brief Test that a config reload keeps the meta agent and host of live agents
+ * \test
+ * -# Create a meta agent and a host, an agent registered in scheduler->agents
+ *    and an agent that is still starting (counted but not registered yet)
+ * -# Call scheduler_clear_config() twice, like two reloads in a row
+ * -# Check that both agents can still use their meta agent and host
+ * -# Destroy the agents and check that the retired objects are released
+ */
+void test_scheduler_clear_config_keeps_live_agent_objects()
+{
+  scheduler_t* scheduler;
+  meta_agent_t* ma;
+  host_t* host;
+  agent_t* registered;
+  agent_t* starting;
+
+  scheduler = scheduler_init(testdb, NULL);
+  add_meta_agent(scheduler->meta_agents, "copyright", "copyright", 1, 0);
+  ma = g_tree_lookup(scheduler->meta_agents, "copyright");
+  host = host_init("localhost", "localhost", "/tmp", 10);
+  host_insert(host, scheduler);
+
+  /* two agents as agent_init() leaves them: counted on their meta agent and host */
+  registered = g_new0(agent_t, 1);
+  registered->type = ma;
+  registered->host = host;
+  registered->pid = 424242;
+  registered->from_parent = -1;
+  registered->to_parent = -1;
+  starting = g_new0(agent_t, 1);
+  starting->type = ma;
+  starting->host = host;
+  starting->from_parent = -1;
+  starting->to_parent = -1;
+  ma->refs = 2;
+  host->refs = 2;
+  /* only one has reached agent_create_event() */
+  g_tree_insert(scheduler->agents, &registered->pid, registered);
+
+  scheduler_clear_config(scheduler);
+  FO_ASSERT_EQUAL(g_tree_nnodes(scheduler->meta_agents), 0);
+  FO_ASSERT_EQUAL(g_tree_nnodes(scheduler->host_list), 0);
+  FO_ASSERT_EQUAL(g_list_length(scheduler->retired_meta_agents), 1);
+  FO_ASSERT_EQUAL(g_list_length(scheduler->retired_hosts), 1);
+
+  /* a second reload while both agents still exist */
+  add_meta_agent(scheduler->meta_agents, "copyright", "copyright", 1, 0);
+  host_insert(host_init("localhost", "localhost", "/tmp", 10), scheduler);
+  scheduler_clear_config(scheduler);
+  FO_ASSERT_EQUAL(g_list_length(scheduler->retired_meta_agents), 1);
+  FO_ASSERT_EQUAL(g_list_length(scheduler->retired_hosts), 1);
+
+  /* what agent_death_event() does with an agent's objects */
+  FO_ASSERT_STRING_EQUAL(starting->type->name, "copyright");
+  FO_ASSERT_STRING_EQUAL(registered->host->name, "localhost");
+  registered->type->valid = 0;
+  host_decrease_load(registered->host);
+
+  g_tree_remove(scheduler->agents, &registered->pid);
+  scheduler_release_retired(scheduler);
+  /* the agent that is still starting keeps them alive */
+  FO_ASSERT_EQUAL(g_list_length(scheduler->retired_meta_agents), 1);
+  FO_ASSERT_EQUAL(g_list_length(scheduler->retired_hosts), 1);
+  FO_ASSERT_STRING_EQUAL(starting->host->name, "localhost");
+
+  agent_destroy(starting);
+  scheduler_release_retired(scheduler);
+  FO_ASSERT_PTR_NULL(scheduler->retired_meta_agents);
+  FO_ASSERT_PTR_NULL(scheduler->retired_hosts);
+
+  scheduler_destroy(scheduler);
+}
+
 /*
 void test_database_update_job()
 {
@@ -230,12 +309,130 @@ void test_email_notify()
 /* **** suite declaration *************************************************** */
 /* ************************************************************************** */
 
+extern event_loop_t* event_loop_get();
+
+static gpointer log_from_thread(gpointer log)
+{
+  con_printf((log_t*)log, "line from another thread\n");
+  return NULL;
+}
+
+/* Runs the queued log events for one log; other events stay queued in order. */
+static int run_log_events_for(log_t* log)
+{
+  GQueue keep = G_QUEUE_INIT;
+  event_t* e;
+  int ran = 0;
+
+  while((e = g_async_queue_try_pop(event_loop_get()->queue)) != NULL)
+  {
+    /* log_event's argument starts with the log pointer */
+    if(e->name && strcmp(e->name, "log_event") == 0 && *(log_t**)e->argument == log)
+    {
+      e->func(NULL, e->argument);
+      event_destroy(e);
+      ran++;
+    }
+    else
+      g_queue_push_tail(&keep, e);
+  }
+  while((e = g_queue_pop_head(&keep)) != NULL)
+    g_async_queue_push(event_loop_get()->queue, e);
+  return ran;
+}
+
+static log_t* temp_log(gchar** path)
+{
+  gint fd = g_file_open_tmp("fo_log_XXXXXX", path, NULL);
+  close(fd);
+  return log_new_FILE(fopen(*path, "w"), "test", "test", 0);
+}
+
+static int file_has_line(const gchar* path)
+{
+  gchar* text = NULL;
+  int found = g_file_get_contents(path, &text, NULL, NULL) &&
+      strstr(text, "line from another thread") != NULL;
+  g_free(text);
+  return found;
+}
+
+/**
+ * \brief A line queued by another thread outlives the log's owner
+ * \test
+ * -# Queue a line for a job log from a second thread, as agent threads do
+ * -# Destroy the log, as job_destroy() does, before the line is written
+ * -# Run the queued event: the line is written to that log's file
+ */
+void test_log_outlives_owner()
+{
+  gchar* path = NULL;
+  log_t* log = temp_log(&path);
+  GThread* t;
+  int ran;
+
+  main_thread = g_thread_self();
+  t = g_thread_new("logger", log_from_thread, log);
+  g_thread_join(t);
+
+  log_destroy(log);
+  /* the macro evaluates its argument twice, so call once */
+  ran = run_log_events_for(log);
+  FO_ASSERT_EQUAL(ran, 1);
+  FO_ASSERT_TRUE(file_has_line(path));
+
+  unlink(path);
+  g_free(path);
+  main_thread = NULL;
+}
+
+/**
+ * \brief A line queued for a retired main log goes to the new main log
+ * \test
+ * -# Queue a line for the main log from a second thread
+ * -# Retire the main log, as a reload does, and install a new one
+ * -# Run the queued event: the line is written to the new main log
+ */
+void test_log_retired_main_log()
+{
+  gchar* old_path = NULL;
+  gchar* new_path = NULL;
+  log_t* saved = main_log;
+  log_t* old_log = temp_log(&old_path);
+  GThread* t;
+  int ran;
+
+  main_thread = g_thread_self();
+  t = g_thread_new("logger", log_from_thread, old_log);
+  g_thread_join(t);
+
+  log_retire(old_log);
+  main_log = temp_log(&new_path);
+  ran = run_log_events_for(old_log);
+  FO_ASSERT_EQUAL(ran, 1);
+  fflush(main_log->log_file);
+  FO_ASSERT_TRUE(file_has_line(new_path));
+  FO_ASSERT_FALSE(file_has_line(old_path));
+
+  log_destroy(main_log);
+  main_log = saved;
+  log_retired_free();
+  unlink(old_path);
+  unlink(new_path);
+  g_free(old_path);
+  g_free(new_path);
+  main_thread = NULL;
+}
+
 CU_TestInfo tests_scheduler[] =
 {
     {"Test scheduler_sig_handle",       test_scheduler_sig_handle       },
     {"Test string is number",       test_string_is_num       },
 //TODO not working  {"Test scheduler_daemonize",       test_scheduler_daemonize       },
     {"Test scheduler_clear_config",       test_scheduler_clear_config       },
+    {"Test scheduler_clear_config keeps live agent objects", test_scheduler_clear_config_keeps_live_agent_objects },
+    {"Test a queued log line outlives the log owner", test_log_outlives_owner },
+    {"Test a queued line for a retired main log", test_log_retired_main_log },
     CU_TEST_INFO_NULL
 };
 

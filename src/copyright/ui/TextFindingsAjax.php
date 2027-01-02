@@ -231,7 +231,8 @@ class TextFindingsAjax
       return '';
     }
     $filterParams[] = "%$searchPattern%";
-    return ' AND CP.content ilike $' . count($filterParams) . ' ';
+    $operator = GetParm('isInverse', PARM_STRING) == 'true' ? 'NOT ILIKE' : 'ILIKE';
+    return " AND cp.textfinding $operator $" . count($filterParams) . ' ';
   }
 
   /**

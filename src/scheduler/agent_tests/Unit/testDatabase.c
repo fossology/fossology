@@ -13,6 +13,8 @@
 
 /* scheduler includes */
 #include <database.h>
+#include <interface.h>
+#include <job.h>
 #include <scheduler.h>
 
 /* library includes */
@@ -328,6 +330,181 @@ void test_database_job()
 }
 
 /**
+ * \brief Test for database_kill_unfinished()
+ * \test
+ * -# Create a jobqueue entry and a second entry that depends on it
+ * -# Mark the first entry completed and kill it
+ * -# Check it is still completed and the dependent is still waiting
+ * -# Reset the first entry to unfinished and kill it again
+ * -# Check it is killed with the message intact and the dependent failed
+ */
+void test_database_kill_unfinished()
+{
+  scheduler_t* scheduler;
+  PGresult* db_result;
+  gchar* sql;
+  int jq_pk, dep_pk = -1, rc;
+  const char* message = "Killed by O'Brien";
+
+  scheduler = scheduler_init(testdb, NULL);
+
+  FO_ASSERT_PTR_NULL(scheduler->db_conn);
+  database_init(scheduler);
+  FO_ASSERT_PTR_NOT_NULL(scheduler->db_conn);
+
+  jq_pk = Prepare_Testing_Data(scheduler);
+
+  /* a second entry of the same job that waits for the first */
+  sql = g_strdup_printf("INSERT INTO jobqueue (jq_pk, jq_job_fk, jq_type, jq_end_bits) "
+      "SELECT nextval('jobqueue_jq_pk_seq'), jq_job_fk, 'dependent', 0 "
+      "FROM jobqueue WHERE jq_pk = %d RETURNING jq_pk", jq_pk);
+  db_result = database_exec(scheduler, sql);
+  g_free(sql);
+  FO_ASSERT_EQUAL(PQntuples(db_result), 1);
+  if (PQntuples(db_result) == 1)
+    dep_pk = atoi(PQgetvalue(db_result, 0, 0));
+  PQclear(db_result);
+  sql = g_strdup_printf("INSERT INTO jobdepends (jdep_jq_fk, jdep_jq_depends_fk) "
+      "VALUES (%d, %d)", dep_pk, jq_pk);
+  PQclear(database_exec(scheduler, sql));
+  g_free(sql);
+
+  /* a completed entry must not be relabelled by a late kill */
+  sql = g_strdup_printf("UPDATE jobqueue SET jq_endtime = now(), "
+      "jq_end_bits = 1, jq_endtext = 'Completed' WHERE jq_pk = %d", jq_pk);
+  PQclear(database_exec(scheduler, sql));
+  g_free(sql);
+
+  /* the macro evaluates its argument twice, so call once */
+  rc = database_kill_unfinished(scheduler, jq_pk, message);
+  FO_ASSERT_EQUAL(rc, 0);
+
+  sql = g_strdup_printf("SELECT jq_pk, jq_end_bits, jq_endtext FROM jobqueue "
+      "WHERE jq_pk IN (%d, %d) ORDER BY jq_pk", jq_pk, dep_pk);
+  db_result = database_exec(scheduler, sql);
+  g_free(sql);
+  FO_ASSERT_EQUAL(PQntuples(db_result), 2);
+  if (PQntuples(db_result) == 2)
+  {
+    FO_ASSERT_EQUAL(atoi(PQget(db_result, 0, "jq_end_bits")), 1);
+    FO_ASSERT_STRING_EQUAL(PQget(db_result, 0, "jq_endtext"), "Completed");
+    FO_ASSERT_EQUAL(atoi(PQget(db_result, 1, "jq_end_bits")), 0);
+  }
+  PQclear(db_result);
+
+  /* an entry that has not finished is killed and its dependent failed */
+  sql = g_strdup_printf("UPDATE jobqueue SET jq_endtime = NULL, "
+      "jq_end_bits = 0, jq_endtext = NULL WHERE jq_pk = %d", jq_pk);
+  PQclear(database_exec(scheduler, sql));
+  g_free(sql);
+
+  /* the macro evaluates its argument twice, so call once */
+  rc = database_kill_unfinished(scheduler, jq_pk, message);
+  FO_ASSERT_EQUAL(rc, 1);
+
+  sql = g_strdup_printf("SELECT jq_pk, jq_end_bits, jq_endtext FROM jobqueue "
+      "WHERE jq_pk IN (%d, %d) ORDER BY jq_pk", jq_pk, dep_pk);
+  db_result = database_exec(scheduler, sql);
+  g_free(sql);
+  FO_ASSERT_EQUAL(PQntuples(db_result), 2);
+  if (PQntuples(db_result) == 2)
+  {
+    FO_ASSERT_EQUAL(atoi(PQget(db_result, 0, "jq_end_bits")), 2);
+    FO_ASSERT_STRING_EQUAL(PQget(db_result, 0, "jq_endtext"), message);
+    FO_ASSERT_EQUAL(atoi(PQget(db_result, 1, "jq_end_bits")), 2);
+    FO_ASSERT_STRING_EQUAL(PQget(db_result, 1, "jq_endtext"), "dependency failed");
+  }
+  PQclear(db_result);
+
+  sql = g_strdup_printf("DELETE FROM jobdepends WHERE jdep_jq_fk = %d", dep_pk);
+  PQclear(database_exec(scheduler, sql));
+  g_free(sql);
+  database_reset_queue(scheduler);
+  scheduler_destroy(scheduler);
+}
+
+/**
+ * \brief Kill a job given by id, routed on the main thread
+ * \test
+ * -# A completed job still in memory is left alone
+ * -# A running job in memory is failed with the kill message
+ * -# A job not in memory is killed in the database
+ */
+static void kill_by_id(scheduler_t* scheduler, int jq_pk, const char* message)
+{
+  kill_msg_t* msg = g_new(kill_msg_t, 1);
+  msg->id = jq_pk;
+  msg->message = g_strdup(message);
+  interface_kill_event(scheduler, msg);
+}
+
+static void set_row(scheduler_t* scheduler, int jq_pk, int finished)
+{
+  gchar* sql = finished
+      ? g_strdup_printf("UPDATE jobqueue SET jq_endtime = now(), jq_end_bits = 1, "
+            "jq_endtext = 'Completed' WHERE jq_pk = %d", jq_pk)
+      : g_strdup_printf("UPDATE jobqueue SET jq_endtime = NULL, jq_end_bits = 0, "
+            "jq_endtext = NULL WHERE jq_pk = %d", jq_pk);
+  PQclear(database_exec(scheduler, sql));
+  g_free(sql);
+}
+
+static void check_row(scheduler_t* scheduler, int jq_pk, int bits, const char* text)
+{
+  gchar* sql = g_strdup_printf("SELECT jq_end_bits, jq_endtext FROM jobqueue "
+      "WHERE jq_pk = %d", jq_pk);
+  PGresult* db_result = database_exec(scheduler, sql);
+  g_free(sql);
+  FO_ASSERT_EQUAL(PQntuples(db_result), 1);
+  if (PQntuples(db_result) == 1)
+  {
+    FO_ASSERT_EQUAL(atoi(PQget(db_result, 0, "jq_end_bits")), bits);
+    FO_ASSERT_STRING_EQUAL(PQget(db_result, 0, "jq_endtext"), text);
+  }
+  PQclear(db_result);
+}
+
+void test_interface_kill_event()
+{
+  scheduler_t* scheduler;
+  job_t* job;
+  int jq_pk;
+  const char* message = "Killed by O'Brien";
+
+  scheduler = scheduler_init(testdb, NULL);
+  database_init(scheduler);
+  email_init(scheduler);
+  FO_ASSERT_PTR_NOT_NULL(scheduler->db_conn);
+
+  jq_pk = Prepare_Testing_Data(scheduler);
+  job = job_init(scheduler->job_list, scheduler->job_queue, "ununpack", "localhost",
+      jq_pk, 0, 0, 0, 0, NULL);
+
+  /* completed but still in memory: a late kill changes nothing */
+  set_row(scheduler, jq_pk, 1);
+  job->status = JB_COMPLETE;
+  kill_by_id(scheduler, jq_pk, message);
+  FO_ASSERT_EQUAL(job->status, JB_COMPLETE);
+  check_row(scheduler, jq_pk, 1, "Completed");
+
+  /* running in memory: failed through the job, with the message */
+  set_row(scheduler, jq_pk, 0);
+  job->status = JB_STARTED;
+  kill_by_id(scheduler, jq_pk, message);
+  FO_ASSERT_EQUAL(job->status, JB_FAILED);
+  check_row(scheduler, jq_pk, 2, message);
+
+  /* no longer in memory: killed in the database */
+  g_tree_remove(scheduler->job_list, &jq_pk);
+  set_row(scheduler, jq_pk, 0);
+  kill_by_id(scheduler, jq_pk, message);
+  check_row(scheduler, jq_pk, 2, message);
+
+  database_reset_queue(scheduler);
+  scheduler_destroy(scheduler);
+}
+
+/**
  * \brief Test for email_notification()
  * \test
  * -# Initialize scheduler, DB and email
@@ -368,6 +545,8 @@ CU_TestInfo tests_database[] =
     {"Test database_update_event excludes known",  test_database_update_event_excludes_known },
     {"Test database_update_job",                   test_database_update_job                  },
     {"Test database_job",                          test_database_job                         },
+    {"Test database kill unfinished",              test_database_kill_unfinished             },
+    {"Test interface kill event",                  test_interface_kill_event               },
     CU_TEST_INFO_NULL
 };
 
