@@ -6,6 +6,7 @@
 */
 
 use Fossology\Lib\Auth\Auth;
+use Fossology\Lib\Dao\FolderDao;
 use Fossology\Lib\Dao\UploadPermissionDao;
 use Fossology\Lib\Test\Reflectory;
 use Mockery as M;
@@ -14,6 +15,13 @@ require_once(dirname(dirname(dirname(__DIR__))) . '/lib/php/Test/Reflectory.php'
 require_once(dirname(dirname(dirname(__DIR__))) . '/lib/php/Plugin/FO_Plugin.php');
 require_once(dirname(dirname(dirname(__DIR__))) . '/lib/php/common-plugin.php');
 require_once(dirname(dirname(dirname(__DIR__))) . '/lib/php/common-menu.php');
+
+if (!function_exists('FolderListUploads_perm')) {
+  function FolderListUploads_perm($folderId, $perm)
+  {
+    return $GLOBALS['__test_upload_list'] ?? [];
+  }
+}
 
 /**
  * @class UploadPermissionPageTest
@@ -134,5 +142,104 @@ class UploadPermissionPageTest extends \PHPUnit\Framework\TestCase
     $this->expectExceptionMessage('This upload is missing or inaccessible');
 
     $this->page->insertPermission(4, 12, Auth::PERM_ADMIN, []);
+  }
+
+  private function setUpEditPermissionsPage(array $editableUploads)
+  {
+    $GLOBALS['SysConf']['auth'][Auth::USER_ID] = 2;
+    $GLOBALS['__test_upload_list'] = $editableUploads;
+
+    $rootFolder = new class {
+      public function getId()
+      {
+        return 1;
+      }
+    };
+    $folderDao = M::mock(FolderDao::class);
+    $folderDao->shouldReceive('getRootFolder')->with(2)->andReturn($rootFolder);
+    Reflectory::setObjectsProperty($this->page, 'folderDao', $folderDao);
+  }
+
+  /**
+   * @test
+   * -# Call editPermissionsForUpload() with a perm_upload_pk for an upload not
+   *    present in the user's editable upload list.
+   * -# Check that updatePermissionId() is never called and an exception is thrown.
+   */
+  public function testEditPermissionsRejectsUpdateForUneditableUpload()
+  {
+    $this->setUpEditPermissionsPage($this->accessibleUploadList());
+
+    $uploadPermDao = M::mock(UploadPermissionDao::class);
+    $uploadPermDao->shouldNotReceive('updatePermissionId');
+    Reflectory::setObjectsProperty($this->page, 'uploadPermDao', $uploadPermDao);
+
+    $this->expectException(\Exception::class);
+    $this->expectExceptionMessage('This upload is missing or inaccessible');
+
+    $this->page->editPermissionsForUpload(true, 1, 999, 0, 77, Auth::PERM_ADMIN, 0, 0, -1);
+  }
+
+  /**
+   * @test
+   * -# Call editPermissionsForUpload() with an editable upload but a perm_upload_pk
+   *    that does not belong to that upload.
+   * -# Check that updatePermissionId() is never called and an exception is thrown.
+   */
+  public function testEditPermissionsRejectsMismatchedPermUploadId()
+  {
+    $this->setUpEditPermissionsPage($this->accessibleUploadList());
+
+    $uploadPermDao = M::mock(UploadPermissionDao::class);
+    $uploadPermDao->shouldReceive('getPermissionGroups')->with(12)->once()->andReturn([
+      4 => ['perm_upload_pk' => 55, 'perm' => Auth::PERM_READ],
+    ]);
+    $uploadPermDao->shouldNotReceive('updatePermissionId');
+    Reflectory::setObjectsProperty($this->page, 'uploadPermDao', $uploadPermDao);
+
+    $this->expectException(\Exception::class);
+    $this->expectExceptionMessage('This permission entry does not belong to the selected upload');
+
+    $this->page->editPermissionsForUpload(true, 1, 12, 0, 999, Auth::PERM_ADMIN, 0, 0, -1);
+  }
+
+  /**
+   * @test
+   * -# Call editPermissionsForUpload() to change public_perm on an upload not
+   *    present in the user's editable upload list.
+   * -# Check that setPublicPermission() is never called and an exception is thrown.
+   */
+  public function testEditPermissionsRejectsPublicPermForUneditableUpload()
+  {
+    $this->setUpEditPermissionsPage($this->accessibleUploadList());
+
+    $uploadPermDao = M::mock(UploadPermissionDao::class);
+    $uploadPermDao->shouldNotReceive('setPublicPermission');
+    Reflectory::setObjectsProperty($this->page, 'uploadPermDao', $uploadPermDao);
+
+    $this->expectException(\Exception::class);
+    $this->expectExceptionMessage('This upload is missing or inaccessible');
+
+    $this->page->editPermissionsForUpload(true, 1, 999, 0, 0, 0, 0, 0, Auth::PERM_ADMIN);
+  }
+
+  /**
+   * @test
+   * -# Call editPermissionsForUpload() with an editable upload and matching perm_upload_pk.
+   * -# Check that updatePermissionId() is called with the expected arguments.
+   */
+  public function testEditPermissionsAllowsUpdateForEditableUpload()
+  {
+    $this->setUpEditPermissionsPage($this->accessibleUploadList());
+
+    $uploadPermDao = M::mock(UploadPermissionDao::class);
+    $uploadPermDao->shouldReceive('getPermissionGroups')->with(12)->once()->andReturn([
+      4 => ['perm_upload_pk' => 55, 'perm' => Auth::PERM_READ],
+    ]);
+    $uploadPermDao->shouldReceive('updatePermissionId')->withArgs([55, Auth::PERM_ADMIN])->once();
+    Reflectory::setObjectsProperty($this->page, 'uploadPermDao', $uploadPermDao);
+
+    $res = $this->page->editPermissionsForUpload(true, 1, 12, 0, 55, Auth::PERM_ADMIN, 0, 0, -1);
+    $this->assertEquals(12, $res['upload_pk']);
   }
 }
