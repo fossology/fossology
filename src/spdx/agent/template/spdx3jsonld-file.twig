@@ -3,6 +3,7 @@
 
    SPDX-License-Identifier: FSFAP
 #}
+{% set jsonFlags = constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_INVALID_UTF8_SUBSTITUTE') %}
 {% set fileRef = "File:SPDXRef-item" ~ fileId %}{% set conclusionRef = fileRef ~ "-concludedLicense" %}
 {% set dualLicense = false %}
 {% set textPrintedList = [] %}
@@ -17,18 +18,18 @@
       "type": "software_File",
       "spdxId": "File:SPDXRef-item{{ fileId }}",
       "creationInfo":"creationInfo:creationInfo1",
-      "name": "{{ fileName|e }}",{{ "\n" }}{% if licenseCommentState %}{% if fileData.comments is empty %}
+      "name": {{ fileName|json_encode(jsonFlags) }},{{ "\n" }}{% if licenseCommentState %}{% if fileData.comments is empty %}
       "comment": "NOASSERTION",{{ "\n" }}{%~ else %}
-      "comment": "<text> {{ fileData.comments|join('\n')
+      "comment": {{ ('<text> ' ~ fileData.comments|join('\n')
       |replace({'<text>':'&lt;text&gt;','</text>':'&lt;/text&gt;'})
-      |replace({'\f':''}) }} </text>",{{ "\n" }}{% endif %}{% endif %}{% if fileData.copyrights|default is empty %}
+      |replace({'\f':''}) ~ ' </text>')|json_encode(jsonFlags) }},{{ "\n" }}{% endif %}{% endif %}{% if fileData.copyrights|default is empty %}
       "software_copyrightText": "NOASSERTION",{{ "\n" }}{% else %}
-      "software_copyrightText": "<text> {{ fileData.copyrights|join('\n')
+      "software_copyrightText": {{ ('<text> ' ~ fileData.copyrights|join('\n')
         |replace({'<text>':'&lt;text&gt;','</text>':'&lt;/text&gt;'})
-        |replace({'\f':'','"':"'", '\n':''}) }} </text>",{{ "\n" }}{% endif %}{% if fileData.acknowledgements|default is not empty %}
-      "software_attributionText": "<text> {{ fileData.acknowledgements|join('\n')
+        |replace({'\f':'','"':"'", '\n':''}) ~ ' </text>')|json_encode(jsonFlags) }},{{ "\n" }}{% endif %}{% if fileData.acknowledgements|default is not empty %}
+      "software_attributionText": {{ ('<text> ' ~ fileData.acknowledgements|join('\n')
       |replace({'<text>':'&lt;text&gt;','</text>':'&lt;/text&gt;'})
-      |replace({'\f':'','"':"'", '\n':''}) }} </text>",{{ "\n" }}{% endif %}
+      |replace({'\f':'','"':"'", '\n':''}) ~ ' </text>')|json_encode(jsonFlags) }},{{ "\n" }}{% endif %}
       "verifiedUsing": [
         {
           "type": "Hash",
@@ -68,17 +69,17 @@
           "creationInfo": "creationInfo:creationInfo1",
           "spdxId": "{{ conclusionRef }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|url_encode }}",{{ "\n" }}{% if licenseList[res].licenseObj.url is not empty %}{% if '&' in licenseList[res].licenseObj.url %}
           "expandedlicensing_seeAlso": ["{{ licenseList[res].licenseObj.url|url_encode }}"],{% else %}
-          "expandedlicensing_seeAlso": ["{{ licenseList[res].licenseObj.url }}"],{% endif %}{% endif %}
-          "simplelicensing_licenseText": "<text> {{ licenseList[res].licenseObj.text
+          "expandedlicensing_seeAlso": [{{ licenseList[res].licenseObj.url|json_encode(jsonFlags) }}],{% endif %}{% endif %}
+          "simplelicensing_licenseText": {{ ('<text> ' ~ licenseList[res].licenseObj.text
             |replace({'<text>': '&lt;text&gt;', '</text>': '&lt;/text&gt;'}) 
-            |replace({'\f': '', '"': "'", '\n': ''})|e }} </text>",
-          "name": "{{ licenseList[res].licenseObj.fullName|e }}"
+            |replace({'\f': '', '"': "'", '\n': ''}) ~ ' </text>')|json_encode(jsonFlags) }},
+          "name": {{ (licenseList[res].licenseObj.fullName ~ '')|json_encode(jsonFlags) }}
         }{% if not loop.last %},{{ "\n" }}{% endif %}{{ "\n" }}{%~ else %}{# License already printed #}
         {
           "type": "simplelicensing_AnyLicenseInfo",
           "creationInfo": "creationInfo:creationInfo1",
           "spdxId": "{{ conclusionRef }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|url_encode }}",
-          "name": "{{ licenseList[res].licenseObj.fullName|e }}"
+          "name": {{ (licenseList[res].licenseObj.fullName ~ '')|json_encode(jsonFlags) }}
         }{% if not loop.last %},{{ "\n" }}{% endif %}{%~ endif %}{%~ endif %}{# End printing license conclusion #}{{ "\n" }}{%~ endfor %}
       ]
     },{%~ elseif fileData.concludedLicenses|length == 1 %}{%- set res = fileData.concludedLicenses[0] %}{%- if licenseList[res].licenseObj.spdxId starts with 'LicenseRef-' or licenseList[res].licenseObj.shortName starts with 'LicenseRef-' %}{%- set licId = licenseList[res].licenseObj.spdxId %}{% if licenseList[res].licenseObj.shortName starts with 'LicenseRef-' %}{% set licId = licenseList[res].licenseObj.shortName %}{%- endif %}
@@ -95,18 +96,18 @@
       "{{ licenseList[res].licenseObj.url|url_encode }}"
       ],{{ "\n" }}{% else %}
     "expandedlicensing_seeAlso": [
-      "{{ licenseList[res].licenseObj.url }}"
+      {{ licenseList[res].licenseObj.url|json_encode(jsonFlags) }}
       ],{{ "\n" }}{% endif %}{% endif %}
-    "simplelicensing_licenseText": "<text> {{ licenseList[res].licenseObj.text
+    "simplelicensing_licenseText": {{ ('<text> ' ~ licenseList[res].licenseObj.text
       |replace({'<text>': '&lt;text&gt;', '</text>': '&lt;/text&gt;'}) 
-      |replace({'\f': '', '"': "'", '\n': ''})|e }} </text>",
-    "name": "{{ licenseList[res].licenseObj.fullName|e }}"
+      |replace({'\f': '', '"': "'", '\n': ''}) ~ ' </text>')|json_encode(jsonFlags) }},
+    "name": {{ (licenseList[res].licenseObj.fullName ~ '')|json_encode(jsonFlags) }}
     },{%~ else %}
     {
       "type": "simplelicensing_AnyLicenseInfo",
       "creationInfo": "creationInfo:creationInfo1",
       "spdxId": "{{ conclusionRef }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|url_encode }}",
-      "name": "{{ licenseList[res].licenseObj.fullName|e }}"
+      "name": {{ (licenseList[res].licenseObj.fullName ~ '')|json_encode(jsonFlags) }}
     },{% endif %} {%~ endif %}{# End printing single conclusion #}{%~ endif %}{%~ else %}{# No concluded licenses #}
     {
       "type": "expandedlicensing_IndividualLicensingInfo",
@@ -147,7 +148,7 @@
     },{{ "\n" }}{%~ else %}{%~ for res in fileData.scanners %}{%~ if licenseList[res].licenseObj.spdxId starts with 'LicenseRef-' or licenseList[res].licenseObj.shortName starts with 'LicenseRef-' %}{%- set licId=licenseList[res].licenseObj.spdxId %}{% if licenseList[res].licenseObj.shortName starts with 'LicenseRef-' %}{% set licId=licenseList[res].licenseObj.shortName %}{%- endif ~%}
     {
       "type": "Annotation",
-      "spdxId": "File:SPDXRef-item{{ fileId }}#{{ licId|replace({' ': '-'}) }}",
+      "spdxId": "File:SPDXRef-item{{ fileId }}#{{ licId|replace({' ': '-'})|json_encode(jsonFlags)|slice(1, -1) }}",
       "creationInfo": "creationInfo:creationInfo1",
       "annotationType": "other",
       "subject": "File:SPDXRef-item{{ fileId }}",
@@ -155,18 +156,18 @@
     },{%~ else %}{%~ if res not in textPrintedList and not licenseList[res].isTextPrinted() ~%}{# License to be printed #}{%~ set textPrintedList = textPrintedList|merge([res]) %}
     {
       "type": "Annotation",
-      "spdxId": "File:SPDXRef-item{{ fileId }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|e }}",
+      "spdxId": "File:SPDXRef-item{{ fileId }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|json_encode(jsonFlags)|slice(1, -1) }}",
       "creationInfo": "creationInfo:creationInfo1",
       "annotationType": "other",
       "subject": "File:SPDXRef-item{{ fileId }}",
-      "name":"{{ licenseList[res].licenseObj.fullName|e }}",
-      "statement": "SPDX 2.X LicenseInfoInFiles: <text> {{ licenseList[res].licenseObj.text
+      "name":{{ (licenseList[res].licenseObj.fullName ~ '')|json_encode(jsonFlags) }},
+      "statement": {{ ('SPDX 2.X LicenseInfoInFiles: <text> ' ~ licenseList[res].licenseObj.text
                       |replace({'<text>': '&lt;text&gt;', '</text>': '&lt;/text&gt;'}) 
-                      |replace({'\f': '', '"': "'", '\n': ''}) }} </text>"
+                      |replace({'\f': '', '"': "'", '\n': ''}) ~ ' </text>')|json_encode(jsonFlags) }}
     },{%~ else %}
     {
       "type": "Annotation",
-      "spdxId": "File:SPDXRef-item{{ fileId }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'}) }}",
+      "spdxId": "File:SPDXRef-item{{ fileId }}#{{ licenseList[res].licenseObj.spdxId|replace({' ': '-'})|json_encode(jsonFlags)|slice(1, -1) }}",
       "creationInfo": "creationInfo:creationInfo1",
       "annotationType": "other",
       "subject": "File:SPDXRef-item{{ fileId }}",

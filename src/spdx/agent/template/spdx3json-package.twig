@@ -3,6 +3,8 @@
 
    SPDX-License-Identifier: FSFAP
 #}
+{% set jsonFlags = constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_INVALID_UTF8_SUBSTITUTE') %}
+{% set uri = uri|json_encode(jsonFlags)|slice(1, -1) %}
 {%- set dualLicense = false -%}
 {% if mainLicenses|length > 2 %}
   {% for res in mainLicenses %}
@@ -15,23 +17,23 @@
     "type": "software_Package",
     "spdxId": "https://spdx.org/rdf/3.0.0/terms/Software/Package#SPDXRef-upload{{ packageId }}",
     "creationInfo":"https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
-    "name": "{{ packageName }}",{{ "\n" }}{% if licenseComments %}
-    "comment": "<text> {{ licenseComments|replace({'<text>':'&lt;text&gt;','</text>':'&lt;/text&gt;'})| replace({'\f':'','"':"'", '\n':''})}} </text>",{{ "\n" }}{% endif %}
+    "name": {{ packageName|json_encode(jsonFlags) }},{{ "\n" }}{% if licenseComments %}
+    "comment": {{ ('<text> ' ~ licenseComments|replace({'<text>':'&lt;text&gt;','</text>':'&lt;/text&gt;'})| replace({'\f':'','"':"'", '\n':''}) ~ ' </text>')|json_encode(jsonFlags) }},{{ "\n" }}{% endif %}
     "software_downloadLocation": "NOASSERTION",{% if packageVersion is not empty %}
-    "software_packageVersion": "{{ packageVersion }}",{{ "\n" }}{% endif %}{% if releaseDate is not empty %}
+    "software_packageVersion": {{ packageVersion|json_encode(jsonFlags) }},{{ "\n" }}{% endif %}{% if releaseDate is not empty %}
     "releaseTime":"{{ releaseDate }}",{{ "\n" }}{% endif %}{%- if componentId is not empty ~%}
     "externalRef": [
           {
             "type": "ExternalRef",
             "comment":"Package-Manager",
             "externalRefType": "{{ componentType }}",
-            "locator":["{{ componentId|trim }}"]
+            "locator":[{{ componentId|trim|json_encode(jsonFlags) }}]
           }
         ],{{ "\n" }}{%- endif ~%}
     "software_copyrightText": "NOASSERTION",{{ "\n" }}{% if obligations|default is not empty %}
-    "software_attributionText": ["<text> {{ obligations|join('\n')
+    "software_attributionText": [{{ ('<text> ' ~ obligations|join('\n')
                                               |replace({'<text>':'&lt;text&gt;','</text>':'&lt;/text&gt;'})
-                                              |replace({'\f':''}) }} </text>"
+                                              |replace({'\f':''}) ~ ' </text>')|json_encode(jsonFlags) }}
                   ],{{ "\n" }}{% endif %}
     "verifiedUsing": [
       {
@@ -90,7 +92,7 @@
     "creationInfo": "https://spdx.org/rdf/3.0.0/terms/Core/creationInfo#creationInfo1",
     "annotationType": "other",
     "subject": "https://spdx.org/rdf/3.0.0/terms/Software/Package#SPDXRef-upload{{ packageId }}",{%- if generalAssessment is not empty ~%}{{ "\n" }}
-    "comment":"<text> {{ generalAssessment|replace({'<text>':'&lt;text&gt;','</text>':'&lt;/text&gt;'})| replace({'\f':'','"':"'", '\n':''})}} </text>",{{ "\n" }}{%- endif ~%}
+    "comment":{{ ('<text> ' ~ generalAssessment|replace({'<text>':'&lt;text&gt;','</text>':'&lt;/text&gt;'})| replace({'\f':'','"':"'", '\n':''}) ~ ' </text>')|json_encode(jsonFlags) }},{{ "\n" }}{%- endif ~%}
     "statement": "SPDX 2.X LicenseInfoFromFiles"
   },
   {
