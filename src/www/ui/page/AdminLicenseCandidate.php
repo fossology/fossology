@@ -131,7 +131,7 @@ class AdminLicenseCandidate extends DefaultPlugin
         if ($ok) {
           $vars = array(
               'aaData' => json_encode($this->getArrayArrayData()),
-              'message' => "Successfully merged candidate <i>$vars[suggest_shortname]</i> ($suggest) into <i>$vars[rf_shortname]</i> ($rf)");
+              'message' => "Successfully merged candidate <i>$vars[rf_shortname]</i> ($rf) into <i>$vars[suggest_shortname]</i> ($suggest)");
           return $this->render('admin_license_candidate.html.twig', $this->mergeWithDefault($vars));
         }
         $vars['message'] = 'Sorry, this feature is not ready yet.';
@@ -246,8 +246,11 @@ class AdminLicenseCandidate extends DefaultPlugin
     if (empty($vars['suggest_url']) && $vars['rf_url']) {
       $updates[$vars['rf_url']] = 'rf_url=$' . (count($updates)+1);
     }
-    if (!$vars['rf_notes']) {
-      $updates[$vars['suggest_notes']."\n".$vars['rf_notes']] = 'rf_notes=$' . (count($updates)+1);
+    if (!empty($vars['rf_notes'])) {
+      $mergedNotes = !empty($vars['suggest_notes'])
+        ? $vars['suggest_notes'] . "\n" . $vars['rf_notes']
+        : $vars['rf_notes'];
+      $updates[$mergedNotes] = 'rf_notes=$' . (count($updates)+1);
     }
     if (count($updates)) {
       $sql = 'UPDATE license_ref SET '.implode(',', $updates).' WHERE rf_pk=$'.(count($updates)+1);
