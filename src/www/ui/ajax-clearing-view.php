@@ -291,6 +291,8 @@ class AjaxClearingView extends FO_Plugin
     $licenseEventTypes = new ClearingEventTypes();
 
     $mainLicIds = $this->clearingDao->getMainLicenseIds($uploadId, $groupId);
+    $originMatchesByMatchId = $this->getOriginMatchesByMatchId(
+      $itemTreeBounds, $addedClearingResults, $removedLicenses);
 
     $table = array();
     /* @var $clearingResult ClearingResult */
@@ -311,8 +313,8 @@ class AjaxClearingView extends FO_Plugin
         $acknowledgement = $licenseDecisionEvent->getAcknowledgement();
       }
 
-      $licenseShortNameWithLink = $this->urlBuilder->getLicenseTextUrl(
-        $clearingResult->getLicenseRef());
+      $licenseShortNameWithLink = $this->formatLicenseLinkWithVariants(
+        $clearingResult, $originMatchesByMatchId);
       $actionLink = "<a href=\"javascript:;\" onclick=\"removeLicense($uploadId, $uploadTreeId, $licenseId);\"><img class=\"delete\" src=\"images/space_16.png\" alt=\"\"/></a>";
       if (in_array($clearingResult->getLicenseId(), $mainLicIds)) {
         $tooltip = _('This is a main license for the upload. Click to discard selection.');
@@ -339,7 +341,8 @@ class AjaxClearingView extends FO_Plugin
     foreach ($removedLicenses as $licenseShortName => $clearingResult) {
       if ($clearingResult->getAgentDecisionEvents()) {
         $agents = $this->getAgentInfo($clearingResult, $uberUri, $uploadTreeId);
-        $licenseShortNameWithLink = $this->urlBuilder->getLicenseTextUrl($clearingResult->getLicenseRef());
+        $licenseShortNameWithLink = $this->formatLicenseLinkWithVariants(
+          $clearingResult, $originMatchesByMatchId);
         $licenseId = $clearingResult->getLicenseId();
         $actionLink = "<a href=\"javascript:;\" onclick=\"addLicense($uploadId, $uploadTreeId, $licenseId);\"><img class=\"add\" src=\"images/space_16.png\" alt=\"\"/></a>";
         $filled = in_array($clearingResult->getLicenseId(), $mainLicIds) ? 'filled_' : '';
@@ -359,6 +362,76 @@ class AjaxClearingView extends FO_Plugin
     }
 
     return array_values($this->sortByKeys($table, $orderAscending));
+  }
+
+  /**
+   * @brief Build matchId => original (unmapped) LicenseRef map when any row
+   *        contains agent decision events.
+   * @param ItemTreeBounds $itemTreeBounds
+   * @param ClearingResult[] $addedClearingResults
+   * @param ClearingResult[] $removedLicenses
+   * @return array Map of license_file.fl_pk => LicenseRef
+   */
+  private function getOriginMatchesByMatchId(ItemTreeBounds $itemTreeBounds, $addedClearingResults, $removedLicenses)
+  {
+    $hasAgentEvents = false;
+    foreach (array_merge(array_values($addedClearingResults),
+      array_values($removedLicenses)) as $clearingResult) {
+      if ($clearingResult->hasAgentDecisionEvent()) {
+        $hasAgentEvents = true;
+        break;
+      }
+    }
+    if (!$hasAgentEvents) {
+      return array();
+    }
+
+    $originMatchesByMatchId = array();
+    $rawMatches = $this->licenseDao->getAgentFileLicenseMatches(
+      $itemTreeBounds, LicenseMap::TRIVIAL);
+    foreach ($rawMatches as $match) {
+      $originMatchesByMatchId[$match->getLicenseFileId()] = $match->getLicenseRef();
+    }
+    return $originMatchesByMatchId;
+  }
+
+  /**
+   * @brief Format conclusion license link, appending matched variant license
+   *        link(s) when conclusion mapping replaced the original scanner match.
+   * @param ClearingResult $clearingResult
+   * @param array $originMatchesByMatchId Map of license_file.fl_pk => LicenseRef
+   * @return string HTML link(s)
+   */
+  private function formatLicenseLinkWithVariants(ClearingResult $clearingResult, $originMatchesByMatchId)
+  {
+    $conclusionRef = $clearingResult->getLicenseRef();
+    $link = $this->urlBuilder->getLicenseTextUrl($conclusionRef);
+    $variantRefs = array();
+
+    foreach ($clearingResult->getAgentDecisionEvents() as $agentEvent) {
+      $matchId = $agentEvent->getMatchId();
+      if (!array_key_exists($matchId, $originMatchesByMatchId)) {
+        continue;
+      }
+      $originRef = $originMatchesByMatchId[$matchId];
+      if ($originRef->getId() !== $conclusionRef->getId()
+          && $originRef->getShortName() !== $conclusionRef->getShortName()) {
+        $variantRefs[$originRef->getId()] = $originRef;
+      }
+    }
+
+    if (empty($variantRefs)) {
+      return $link;
+    }
+
+    uasort($variantRefs, function ($a, $b) {
+      return strcmp($a->getShortName(), $b->getShortName());
+    });
+    $variantLinks = array();
+    foreach ($variantRefs as $variantRef) {
+      $variantLinks[] = $this->urlBuilder->getLicenseTextUrl($variantRef);
+    }
+    return $link . ' (' . implode(', ', $variantLinks) . ')';
   }
 
   /**
