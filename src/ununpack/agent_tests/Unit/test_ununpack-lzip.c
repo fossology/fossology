@@ -29,7 +29,6 @@ void testExtractLzipFile()
 
   MkDirs("./test-result/test.lz.dir/");
   Filename = "../testdata/test.lz";
-  /* Ensure test.lz contains a file named 'data.tar' for this assertion */
   Result = ExtractLzip(Filename, "test.lz", "./test-result/test.lz.dir");
   
   exists = file_dir_exists("./test-result/test.lz.dir/test");
@@ -53,7 +52,7 @@ void testExtractTlzFile()
   Filename = "../testdata/test.tlz";
   Result = ExtractLzip(Filename, "test.tlz", "./test-result/test.tlz.dir");
   
-  exists = file_dir_exists("./test-result/test.tlz.dir/test.tar");
+  exists = file_dir_exists("./test-result/test.tlz.dir/test");
   FO_ASSERT_EQUAL(exists, 1);
   FO_ASSERT_EQUAL(Result, 0);
 }

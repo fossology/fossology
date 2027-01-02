@@ -47,7 +47,7 @@ void testTraverseStartNormal()
   deleteTmpFiles("./test-result/");
   exists = file_dir_exists("./test-result/testthree.zip.dir/testtwo.zip.dir/test.zip.dir/ununpack");
   FO_ASSERT_EQUAL(exists, 0); // ./test-result/ is not existing
-  TraverseStart(Filename, Label, NewDir, Recurse);
+  TraverseStart(Filename, Label, NewDir, Recurse, NULL);
   exists = file_dir_exists("./test-result/testthree.zip.dir/testtwo.zip.dir/test.zip.dir/ununpack");
   FO_ASSERT_EQUAL(exists, 1); // ./test-result/ is existing
 }
@@ -64,7 +64,7 @@ void testTraverseStartDir()
   deleteTmpFiles("./test-result/");
   exists = file_dir_exists("./test-result/test.jar.dir/ununpack");
   FO_ASSERT_EQUAL(exists, 0); // ./test-result/ is not existing
-  TraverseStart(Filename, Label, NewDir, Recurse);
+  TraverseStart(Filename, Label, NewDir, Recurse, NULL);
   exists = file_dir_exists("./test-result/test.jar.dir/ununpack");
   FO_ASSERT_EQUAL(exists, 1); // ./test-result/ is existing
 }

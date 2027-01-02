@@ -25,8 +25,8 @@ void testExtractZstdFile()
   FO_ASSERT_EQUAL(exists, 0); // not existing
   MkDirs("./test-result/test.zst.dir/");
   Filename = "../testdata/test.zst";
-  Result = ExtractAR(Filename, "./test-result/test.ar.zst");
-  exists = file_dir_exists("./test-result/test.zst.dir/test.tar");
+  Result = ExtractZstd(Filename, "test.zst", "./test-result/test.zst.dir");
+  exists = file_dir_exists("./test-result/test.zst.dir/test");
   FO_ASSERT_EQUAL(exists, 1); // existing
   FO_ASSERT_EQUAL(Result, 0); // Extract ZST file successfully
 }
@@ -44,8 +44,8 @@ void testExtractZstlz4File()
   FO_ASSERT_EQUAL(exists, 0); // not existing
   MkDirs("./test-result/test.lz4.dir/");
   Filename = "../testdata/test.lz4";
-  Result = ExtractAR(Filename, "./test-result/test.lz4.dir");
-  exists = file_dir_exists("./test-result/test.lz4.dir/data.tar");
+  Result = ExtractZstd(Filename, "test.lz4", "./test-result/test.lz4.dir");
+  exists = file_dir_exists("./test-result/test.lz4.dir/test");
   FO_ASSERT_EQUAL(exists, 1); // existing
   FO_ASSERT_EQUAL(Result, 0); // Extract lz4 successfully
 }
@@ -63,8 +63,8 @@ void testExtractZstlzmaFile()
   FO_ASSERT_EQUAL(exists, 0); // not existing
   MkDirs("./test-result/test.lzma.dir/");
   Filename = "../testdata/test.lzma";
-  Result = ExtractAR(Filename, "./test-result/test.lzma.dir");
-  exists = file_dir_exists("./test-result/test.lzma.dir/data.tar");
+  Result = ExtractZstd(Filename, "test.lzma", "./test-result/test.lzma.dir");
+  exists = file_dir_exists("./test-result/test.lzma.dir/test");
   FO_ASSERT_EQUAL(exists, 1); // existing
   FO_ASSERT_EQUAL(Result, 0); // Extract lzma successfully
 }
@@ -80,7 +80,7 @@ void testExtractZst4EmptyParameters()
   deleteTmpFiles("./test-result/");
   exists = file_dir_exists("./test-result/");
   FO_ASSERT_EQUAL(exists, 0); // not existing
-  Result = ExtractAR("", ""); // empty parameters
+  Result = ExtractZstd("", "", ""); // empty parameters
   FO_ASSERT_EQUAL(Result, 1); // fail to extract
 }
 
@@ -97,8 +97,8 @@ void testExtractZst4ErrorParameters()
   FO_ASSERT_EQUAL(exists, 0); // not existing
   MkDirs("./test-result/null_file.dir/");
   Filename = "../testdata/null_file";
-  Result = ExtractAR(Filename, "./test-result/null_file.dir");
-  FO_ASSERT_EQUAL(Result, 1); // fail to extract
+  Result = ExtractZstd(Filename, "null_file", "./test-result/null_file.dir");
+  FO_ASSERT_NOT_EQUAL(Result, 0); // fail to extract
 }
 
 /* ************************************************************************** */

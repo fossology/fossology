@@ -10,6 +10,7 @@
  */
 extern unpackqueue Queue[MAXCHILD+1];    /* manage children */
 
+
 int Index = 0;
 struct stat Stat;
 
@@ -44,7 +45,7 @@ void testTraverseChild4IsoFile()
   strcpy(CITemp.Partname, "test.iso");
   strcpy(CITemp.PartnameNew, "test.iso.dir");
   CITemp.Stat = Stat;
-  CITemp.PI.Cmd = 21;
+  CITemp.PI.Cmd = cmdIndex("application/x-iso");
   CITemp.PI.StartTime =  1287725739;
   CITemp.PI.EndTime =  1287725739;
   CITemp.PI.ChildRecurseArtifact =  0;
@@ -91,7 +92,7 @@ void testTraverseChild4DebianSourceFile()
   strcpy(CITemp.Partdir, NewDir);
   strcpy(CITemp.Partname, "test_1-1.dsc");
   strcpy(CITemp.PartnameNew, "test_1-1.dsc.dir");
-  ParentInfo PITemp = {28, 1287725739, 1287725739, 0};
+  ParentInfo PITemp = {cmdIndex("application/x-debian-source"), 1287725739, 1287725739, 0};
   CITemp.Stat = Stat;
   CITemp.PI = PITemp;
   CITemp.uploadtree_pk = 0;
@@ -139,7 +140,7 @@ void testTraverseChild4PartitionFile()
   strcpy(CITemp.Partdir, NewDir);
   strcpy(CITemp.Partname, "vmlinuz-2.6.26-2-686");
   strcpy(CITemp.PartnameNew, "vmlinuz-2.6.26-2-686");
-  ParentInfo PITemp = {27, 1287725739, 1287725739, 0};
+  ParentInfo PITemp = {cmdIndex("application/x-x86_boot"), 1287725739, 1287725739, 0};
   lstat(Filename, &Stat);
   CITemp.Stat = Stat;
   CITemp.PI = PITemp;

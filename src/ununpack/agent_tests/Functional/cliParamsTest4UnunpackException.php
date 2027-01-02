@@ -22,7 +22,7 @@ use Fossology\Lib\Test\TestInstaller;
  * @class cliParamsTest4UnunpackExcption
  * @brief Test the ununpack agent cli parameters. (Exceptions)
  */
-class cliParamsTest4UnunpackExcption extends \PHPUnit\Framework\TestCase
+class cliParamsTest4UnunpackException extends \PHPUnit\Framework\TestCase
 {
   /** @var string $agentDir
    * Location of agent directory
@@ -89,7 +89,7 @@ class cliParamsTest4UnunpackExcption extends \PHPUnit\Framework\TestCase
     $command = "$UNUNPACK_CMD -qCRs $TEST_DATA_PATH/test.iso -d $TEST_RESULT_PATH -c $fossology_testconfig > /dev/null 2>&1";
     $last = exec($command, $usageOut, $rtn);
     $this->assertNotEquals($rtn, 0);
-    $this->assertFileNotExists("$TEST_RESULT_PATH/test.iso.dir/test1.zip.tar.dir/test1.zip");
+    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/test.iso.dir/test1.zip.tar.dir/test1.zip");
   }
 
   /**
@@ -109,6 +109,6 @@ class cliParamsTest4UnunpackExcption extends \PHPUnit\Framework\TestCase
     $command = "$UNUNPACK_CMD -qCR $TEST_DATA_PATH/null_file -d $TEST_RESULT_PATH -c $fossology_testconfig > /dev/null 2>&1";
     $last = exec($command, $usageOut, $rtn);
     $this->assertNotEquals($rtn, 0);
-    $this->assertFileNotExists("$TEST_RESULT_PATH/null_file.dir/");
+    $this->assertFileDoesNotExist("$TEST_RESULT_PATH/null_file.dir/");
   }
 }

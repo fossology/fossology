@@ -62,4 +62,7 @@ extern int InitCmdClean();
 /* DBInsert */
 extern int DBInsertInit();
 extern int DBInsertClean();
+
+/* Runtime index of a MIME type's command in CMD[] (run_tests.c) */
+int cmdIndex(const char *magic);
 #endif

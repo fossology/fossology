@@ -20,6 +20,25 @@ int Recurse = -1;                 ///< Level of unpack recursion. Default to inf
 int exists = 0;                   ///< Default not exists
 char *DBConfFile = NULL;          ///< DB conf file location
 
+/**
+ * \brief Runtime index of the command for a MIME type in CMD[]
+ *
+ * Looked up instead of hard coded: entries move when the table changes and
+ * when UPX_SUPPORT adds the upx entry.
+ * \param magic MIME type, e.g. "application/x-rar"
+ * \return index into CMD[], or fails the test if not found
+ */
+int cmdIndex(const char *magic)
+{
+  int i;
+  for (i = 0; CMD[i].Magic != NULL; i++)
+  {
+    if (strcmp(CMD[i].Magic, magic) == 0) return i;
+  }
+  CU_FAIL_FATAL("MIME type not in CMD[]");
+  return 0;
+}
+
 /* ************************************************************************** */
 /* **** test suite ********************************************************** */
 /* ************************************************************************** */
@@ -62,7 +81,7 @@ CU_SuiteInfo suites[] =
 
   // utils.c
   {"CopyFile", NULL, NULL, (CU_SetUpFunc)CopyFileInit, (CU_TearDownFunc)CopyFileClean, CopyFile_testcases},
-  /** \todo not working {"FindCmd", NULL, NULL, NULL, NULL, FindCmd_testcases}, */
+  {"FindCmd", NULL, NULL, NULL, NULL, FindCmd_testcases},
   {"Prune", NULL, NULL, (CU_SetUpFunc)PruneInit, (CU_TearDownFunc)PruneClean, Prune_testcases},
   {"RunCommand", NULL, NULL, NULL, NULL, RunCommand_testcases},
   {"TaintString", NULL, NULL, NULL, NULL, TaintString_testcases},
