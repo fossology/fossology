@@ -54,7 +54,7 @@ foreach(FO_MONK_TARGET monk monk_exec monk_cov monkbulk kotoba)
         ${FO_CWD}/serialize.c
         ${FO_CWD}/${MONK_XSRC}
         $<TARGET_FILE_DIR:squareBuilder>/_squareVisitor.c)
-    target_link_libraries(${FO_MONK_TARGET} PRIVATE fossology magic)
+    target_link_libraries(${FO_MONK_TARGET} PRIVATE fossology magic m)
     target_compile_definitions(${FO_MONK_TARGET} 
         PRIVATE _FILE_OFFSET_BITS=64
         VERSION_S="${FO_VERSION}"

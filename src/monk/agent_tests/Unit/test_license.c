@@ -10,6 +10,7 @@
 #include <libfocunit.h>
 
 #include "license.h"
+#include "string_operations.h"
 #include "hash.h"
 
 extern fo_dbManager* dbManager;
@@ -244,7 +245,7 @@ int license_setUpFunc() {
   }
 
   if (!fo_dbManager_tableExists(dbManager, "license_ref")) {
-    doOrReturnError("CREATE TABLE license_ref(rf_pk int, rf_shortname text, rf_text text, rf_active bool, rf_detector_type int)",);
+    doOrReturnError("CREATE TABLE license_ref(rf_pk int, rf_shortname text, rf_text text, rf_active bool, rf_detector_type int, rf_spdx_id text)",);
   }
 
   doOrReturnError("INSERT INTO license_ref(rf_pk, rf_shortname, rf_text, rf_active ,rf_detector_type) "
@@ -265,11 +266,115 @@ int license_tearDownFunc() {
   return 0;
 }
 
+static void addLicense(GArray* licenses, GPtrArray* spdxIds, long refId,
+                       const char* shortname, const char* spdxId, const char* text) {
+  License license = { .refId = refId, .shortname = g_strdup(shortname),
+                      .tokens = tokenize(text, DELIMITERS) };
+  g_array_append_val(licenses, license);
+  g_ptr_array_add(spdxIds, g_strdup(spdxId));
+}
+
+static int hasLicense(const GArray* licenses, const char* shortname) {
+  for (guint i = 0; i < licenses->len; i++)
+    if (strcmp(license_index(licenses, i)->shortname, shortname) == 0)
+      return 1;
+  return 0;
+}
+
+void test_sameTextLicensesKeepOne() {
+  GArray* licenses = g_array_new(FALSE, FALSE, sizeof(License));
+  GPtrArray* spdxIds = g_ptr_array_new_with_free_func(g_free);
+
+  addLicense(licenses, spdxIds, 1, "FSF", "", "this file is free software");
+  addLicense(licenses, spdxIds, 2, "FSFULLR", "FSFULLR", "this file is free software");
+  addLicense(licenses, spdxIds, 3, "GPL-3.0-or-later", "GPL-3.0-or-later", "gnu general public license");
+  addLicense(licenses, spdxIds, 4, "GPL-3.0-only", "GPL-3.0-only", "gnu general public license");
+  addLicense(licenses, spdxIds, 5, "GPL-2.0-only WITH Bison-exception-2.2",
+             "GPL-2.0-only WITH Bison-exception-2.2", "as a special exception");
+  addLicense(licenses, spdxIds, 6, "Bison-exception-2.2", "Bison-exception-2.2", "as a special exception");
+  addLicense(licenses, spdxIds, 8, "Later", "", "an unlisted text");
+  addLicense(licenses, spdxIds, 7, "Earlier", "", "an unlisted text");
+  addLicense(licenses, spdxIds, 9, "MIT", "MIT", "permission is hereby granted");
+
+  dropSameTextLicenses(licenses, spdxIds);
+
+  CU_ASSERT_EQUAL(licenses->len, 5);
+  CU_ASSERT_EQUAL(spdxIds->len, 5);
+  CU_ASSERT_TRUE(hasLicense(licenses, "FSFULLR"));
+  CU_ASSERT_TRUE(hasLicense(licenses, "GPL-3.0-only"));
+  CU_ASSERT_TRUE(hasLicense(licenses, "Bison-exception-2.2"));
+  CU_ASSERT_TRUE(hasLicense(licenses, "Earlier"));
+  CU_ASSERT_TRUE(hasLicense(licenses, "MIT"));
+
+  for (guint i = 0; i < licenses->len; i++) {
+    tokens_free(license_index(licenses, i)->tokens);
+    g_free(license_index(licenses, i)->shortname);
+  }
+  g_array_free(licenses, TRUE);
+  g_ptr_array_free(spdxIds, TRUE);
+}
+
+void test_licenceTermsEnd() {
+  GArray* licenses = g_array_new(FALSE, FALSE, sizeof(License));
+  const char* texts[] = {
+    "the terms END OF TERMS AND CONDITIONS How to Apply These Terms",
+    "the terms end of terms and conditions APPENDIX: how to apply this licence",
+    "terms without their end",
+    "the terms END OF TERMS AND CONDITIONS",
+    "the terms END OF TERMS AND CONDITIONS As a special exception",
+  };
+  for (int i = 0; i < 5; i++) {
+    License license = {0};
+    license.refId = i;
+    license.shortname = g_strdup_printf("%d", i);
+    char* text = g_strdup(texts[i]);
+    license.tokens = tokenize(text, DELIMITERS);
+    g_free(text);
+    g_array_append_val(licenses, license);
+  }
+  Licenses* indexed = buildLicenseIndexes(licenses, 1, 0);
+
+  CU_ASSERT_EQUAL(license_index(indexed->licenses, 0)->termsEnd, 7);
+  CU_ASSERT_EQUAL(license_index(indexed->licenses, 1)->termsEnd, 7);
+  CU_ASSERT_EQUAL(license_index(indexed->licenses, 2)->termsEnd, 0);
+  CU_ASSERT_EQUAL(license_index(indexed->licenses, 3)->termsEnd, 0);
+  /* only an appendix on how to apply is optional */
+  CU_ASSERT_EQUAL(license_index(indexed->licenses, 4)->termsEnd, 0);
+
+  licenses_free(indexed);
+}
+
+void test_bareHolderWordsAreAdded() {
+  /* "California." names the holder; "California," in the body is the same word */
+  const char* words[] = { "Regents", "California.", "Berkeley" };
+  License license = {0};
+  license.tokens = tokenize("Regents^California.^Berkeley", "^");
+  license.bare = g_new(uint32_t, 3);
+  for (int k = 0; k < 3; k++)
+    license.bare[k] = bareHash(words[k], strlen(words[k]));
+  license.holderCount = 1;
+  license.holders = g_new(uint32_t, 1);
+  license.holders[0] = (tokens_index(license.tokens, 1))->hashedContent;
+
+  addBareHolderWords(&license);
+
+  CU_ASSERT_TRUE(licenseHasHolderWord(&license, bareHash("california,", 11)));
+  CU_ASSERT_TRUE(licenseHasHolderWord(&license, (tokens_index(license.tokens, 1))->hashedContent));
+  CU_ASSERT_FALSE(licenseHasHolderWord(&license, bareHash("Berkeley", 8)));
+
+  tokens_free(license.tokens);
+  g_free(license.bare);
+  g_free(license.holders);
+}
+
 CU_TestInfo license_testcases[] = {
   {"Testing not ignoring good license:", test_ignoreLicense_withGoodLicense},
   {"Testing not ignoring good license2:", test_ignoreLicense_withGoodLicenseBranch2},
   {"Testing ignoring nomos license text:", test_ignoreLicense_withNomosLicense},
   {"Testing ignoring license text by Name:", test_ignoreLicense_withIgnoredName},
+  {"Testing licences with the same text keep one:", test_sameTextLicensesKeepOne},
+  {"Testing where a licence's terms end:", test_licenceTermsEnd},
+  {"Testing a holder's words are added without punctuation:", test_bareHolderWordsAreAdded},
   {"Testing extracting a license from DB:", test_extractLicenses_One},
   {"Testing extracting two licenses from DB:", test_extractLicenses_Two},
   {"Testing extracting an ignored license from DB:", test_extractLicenses_Ignored},

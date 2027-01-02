@@ -1093,36 +1093,36 @@ namespace Fossology\UI\Api\Test\Controllers {
 
     /**
      * @test
-     * -# Test for UploadTreeController::getNextPreviousItem()
-     * -# Check if response status is 200 and RES body matches
+     * -# Test for UploadTreeController::scheduleBulkScan()
+     * -# A client still sending delimiters gets 201 and the job id
      */
     public function testScheduleBulkScan()
     {
+      $body = $this->bulkScanBody();
+      $body['delimiters'] = 'DEFAULT';
+      $info = new Info(201, 122, InfoType::INFO);
+      $expectedResponse = (new ResponseHelper())->withJson($info->getArray(), $info->getCode());
+
+      $actualResponse = $this->scheduleBulkScanWithBody($body);
+
+      $this->assertEquals($expectedResponse->getStatusCode(),
+        $actualResponse->getStatusCode());
+      $this->assertEquals($this->getResponseJson($expectedResponse),
+        $this->getResponseJson($actualResponse));
+    }
+
+    /**
+     * Schedule a bulk scan through the REST API with the given body, and
+     * return the response; the plugin's request is handed to $checkRequest.
+     */
+    private function scheduleBulkScanWithBody(array $body, ?callable $checkRequest = null)
+    {
       $licenseId = 357;
       $licenseShortName = "MIT";
-      $existingLicense = new License( $licenseId, $licenseShortName, "FULL NAME", "text", "url", [], "1");
-      $body = [
-        'bulkActions' => [
-          [
-            'licenseShortName' => $licenseShortName,
-            'licenseText' => '',
-            'acknowledgement' => '',
-            'comment' => '',
-            'licenseAction' => 'ADD'
-          ]
-        ],
-        'refText' => 'Copyright (c) 2011-2023 The Bootstrap Authors',
-        'bulkScope' => 'folder',
-        'forceDecision' => 0,
-        'ignoreIrre' => 0,
-        'delimiters' => 'DEFAULT',
-        'scanOnlyFindings' => 0
-      ];
-      $jobId = 122;
-      $res = new JsonResponse(array("jqid" => $jobId));
-
+      $existingLicense = new License($licenseId, $licenseShortName, "FULL NAME", "text", "url", [], "1");
       $itemId = 1;
       $uploadId = 1;
+      $res = new JsonResponse(array("jqid" => 122));
 
       $this->uploadDao->shouldReceive('isAccessible')
         ->withArgs([$uploadId, $this->groupId])->andReturn(true);
@@ -1138,27 +1138,64 @@ namespace Fossology\UI\Api\Test\Controllers {
         ->withArgs([$licenseShortName, $this->groupId])
         ->andReturn($existingLicense);
       $this->changeLicenseBulk->shouldReceive('handle')
-        ->withArgs([M::any()])
+        ->withArgs(function ($request) use ($checkRequest) {
+          return $checkRequest === null || $checkRequest($request);
+        })
         ->andReturn($res);
-
-      $info = new Info(201, json_decode($res->getContent(), true)["jqid"], InfoType::INFO);
-
-      $reqBody = $this->streamFactory->createStream(json_encode(
-        $body
-      ));
 
       $requestHeaders = new Headers();
       $requestHeaders->setHeader('Content-Type', 'application/json');
       $request = new Request("POST", new Uri("HTTP", "localhost"),
-        $requestHeaders, [], [], $reqBody);
+        $requestHeaders, [], [], $this->streamFactory->createStream(json_encode($body)));
 
-      $expectedResponse = (new ResponseHelper())->withJson($info->getArray(), $info->getCode());
-      $actualResponse = $this->uploadTreeController->scheduleBulkScan($request, new ResponseHelper(), ['id' => $uploadId, 'itemId' => $itemId]);
+      return $this->uploadTreeController->scheduleBulkScan($request,
+        new ResponseHelper(), ['id' => $uploadId, 'itemId' => $itemId]);
+    }
 
-      $this->assertEquals($expectedResponse->getStatusCode(),
-        $actualResponse->getStatusCode());
-      $this->assertEquals($this->getResponseJson($expectedResponse),
-        $this->getResponseJson($actualResponse));
+    private function bulkScanBody()
+    {
+      return [
+        'bulkActions' => [[
+          'licenseShortName' => 'MIT',
+          'licenseText' => '',
+          'acknowledgement' => '',
+          'comment' => '',
+          'licenseAction' => 'ADD'
+        ]],
+        'refText' => 'Copyright (c) 2011-2023 The Bootstrap Authors',
+        'bulkScope' => 'folder',
+        'forceDecision' => 0,
+        'ignoreIrre' => 0,
+        'scanOnlyFindings' => 0
+      ];
+    }
+
+    /**
+     * @test
+     * -# A bulk scan needs no delimiters: the agent always uses its own
+     */
+    public function testScheduleBulkScanWithoutDelimiters()
+    {
+      $response = $this->scheduleBulkScanWithBody($this->bulkScanBody());
+
+      $this->assertEquals(201, $response->getStatusCode());
+    }
+
+    /**
+     * @test
+     * -# A client that still sends delimiters is accepted, and they are not
+     *    passed on to the scan
+     */
+    public function testScheduleBulkScanDoesNotPassDelimitersOn()
+    {
+      $body = $this->bulkScanBody();
+      $body['delimiters'] = '.,';
+
+      $response = $this->scheduleBulkScanWithBody($body, function ($request) {
+        return !$request->request->has('delimiters');
+      });
+
+      $this->assertEquals(201, $response->getStatusCode());
     }
   }
 }

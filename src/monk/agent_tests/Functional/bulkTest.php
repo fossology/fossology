@@ -19,6 +19,8 @@ use Monolog\Logger;
 
 class bulkTest extends \PHPUnit\Framework\TestCase
 {
+  const GPL_PREAMBLE = "The GNU General Public License is a free, copyleft license for software and other kinds of works.";
+
   /** @var TestPgDb */
   private $testDb;
   /** @var DbManager */
@@ -431,5 +433,165 @@ class bulkTest extends \PHPUnit\Framework\TestCase
     $bulkHighlights = $this->highlightDao->getHighlightBulk(6);
 
     assertThat(count($bulkHighlights),is(equalTo(0)));
+  }
+  /**
+   * Run a bulk scan adding license 225 over upload 1, after $prepare has set
+   * up whatever the scan should find, and return the clearing events it
+   * leaves on the two GPL-3.0 items: item 6 (pfile 3) carries the preamble
+   * sentence in a comment, item 7 (pfile 4) the whole licence.
+   */
+  private function runBulkScanOnGplItems($refText, $delimiters = null,
+    $ignoreIrrelevant = true, $scanFindingsOnly = false, ?callable $prepare = null)
+  {
+    $this->setUpTables();
+    $this->setUpRepo();
+    if ($prepare !== null) {
+      $prepare();
+    }
+    $userId = 2;
+    $groupId = 2;
+
+    $bulkId = $this->licenseDao->insertBulkLicense($userId, $groupId, 1,
+      array(225 => array(false, "", "", "")), $refText, $ignoreIrrelevant,
+      $delimiters, $scanFindingsOnly);
+    $this->assertGreaterThan(0, $bulkId);
+
+    list($output, $retCode) = $this->runBulkMonk($userId, $groupId, 64, $bulkId);
+    $this->rmRepo();
+    $this->assertEquals(0, $retCode, 'monk bulk failed: '.$output);
+
+    return array(
+      6 => $this->clearingDao->getRelevantClearingEvents(
+        new ItemTreeBounds(6, 'uploadtree_a', 1, 17, 18), $groupId),
+      7 => $this->clearingDao->getRelevantClearingEvents(
+        new ItemTreeBounds(7, 'uploadtree_a', 1, 15, 16), $groupId));
+  }
+
+  /** @group Functional */
+  public function testRunMonkBulkScanMatchesAnyYear()
+  {
+    $events = $this->runBulkScanOnGplItems("Version 3, 29 June 2019");
+
+    $this->assertCount(0, $events[6]);
+    $this->assertCount(1, $events[7]);
+    $eventId = $events[7][225]->getEventId();
+    $highlights = $this->highlightDao->getHighlightBulk(7, $eventId);
+    $this->assertCount(1, $highlights);
+    $this->assertEquals(69, $highlights[0]->getStart());
+    $this->assertEquals(92, $highlights[0]->getEnd());
+  }
+
+  /** @group Functional */
+  public function testRunMonkBulkScanIgnoresPunctuationOnlyTokens()
+  {
+    $events = $this->runBulkScanOnGplItems(
+      "The GNU General Public License -- is a free, copyleft license for software and other kinds of works.");
+
+    $this->assertCount(1, $events[6]);
+    $this->assertCount(1, $events[7]);
+  }
+
+  /** @group Functional */
+  public function testRunMonkBulkScanKeepsTheFullStopOfAWord()
+  {
+    $events = $this->runBulkScanOnGplItems(
+      "copyleft license for software and other kinds of works");
+
+    $this->assertCount(0, $events[6]);
+    $this->assertCount(0, $events[7]);
+  }
+
+  /**
+   * A bulk scan recorded with its own delimiters is replayed with them, as
+   * reusing or importing the decision does.
+   * @group Functional
+   */
+  public function testRunMonkBulkScanUsesTheDelimitersItWasRecordedWith()
+  {
+    $events = $this->runBulkScanOnGplItems(
+      "copyleft license for software and other kinds of works", " \t\n\r#^%,*.");
+
+    $this->assertCount(1, $events[6]);
+    $this->assertCount(1, $events[7]);
+  }
+  /**
+   * Record a scanner finding for a file, by an agent run on the given upload.
+   */
+  private function addFinding($pfileId, $shortname, $uploadId)
+  {
+    $licenseId = $this->dbManager->getSingleRow(
+      "SELECT rf_pk FROM license_ref WHERE rf_shortname = $1", array($shortname),
+      __METHOD__ . '.licenseId');
+    if ($licenseId === false) {
+      $licenseId = $this->dbManager->getSingleRow(
+        "INSERT INTO license_ref (rf_shortname, rf_fullname, rf_text, rf_detector_type)
+         VALUES ($1, $1, '', 1) RETURNING rf_pk", array($shortname),
+        __METHOD__ . '.insertLicense');
+    }
+    $agent = $this->dbManager->getSingleRow(
+      "INSERT INTO agent (agent_name, agent_rev, agent_enabled)
+       VALUES ('nomos', 'test', true) RETURNING agent_pk", array(),
+      __METHOD__ . '.agent');
+    $this->dbManager->insertTableRow('ars_master', array(
+      'agent_fk' => $agent['agent_pk'], 'upload_fk' => $uploadId,
+      'ars_success' => $this->dbManager->booleanToDb(true)));
+    $this->dbManager->insertTableRow('license_file', array(
+      'rf_fk' => $licenseId['rf_pk'], 'agent_fk' => $agent['agent_pk'],
+      'pfile_fk' => $pfileId));
+  }
+
+  public static function provideIgnoreIrrelevant()
+  {
+    return array('ignoring irrelevant files' => array(true),
+      'with irrelevant files' => array(false));
+  }
+
+  /**
+   * A file whose content was first scanned under another upload keeps its
+   * findings; a file whose only finding is No_license_found has none.
+   * @group Functional
+   * @dataProvider provideIgnoreIrrelevant
+   */
+  public function testRunMonkBulkScanOfFilesWithFindingsFromAnEarlierUpload($ignoreIrrelevant)
+  {
+    $events = $this->runBulkScanOnGplItems(self::GPL_PREAMBLE, null,
+      $ignoreIrrelevant, true, function () {
+        $this->addFinding(3, 'GPL-2.0', 2);
+        $this->addFinding(4, 'No_license_found', 1);
+      });
+
+    $this->assertCount(1, $events[6]);
+    $this->assertCount(0, $events[7]);
+  }
+
+  /**
+   * A file no scanner has looked at yet is scanned.
+   * @group Functional
+   * @dataProvider provideIgnoreIrrelevant
+   */
+  public function testRunMonkBulkScanOfFilesWithFindingsScansUnscannedFiles($ignoreIrrelevant)
+  {
+    $events = $this->runBulkScanOnGplItems(self::GPL_PREAMBLE, null,
+      $ignoreIrrelevant, true);
+
+    $this->assertCount(1, $events[6]);
+    $this->assertCount(1, $events[7]);
+  }
+
+  /**
+   * A file whose only finding is Void is skipped.
+   * @group Functional
+   * @dataProvider provideIgnoreIrrelevant
+   */
+  public function testRunMonkBulkScanOfFilesWithFindingsSkipsVoid($ignoreIrrelevant)
+  {
+    $events = $this->runBulkScanOnGplItems(self::GPL_PREAMBLE, null,
+      $ignoreIrrelevant, true, function () {
+        $this->addFinding(3, 'Void', 1);
+        $this->addFinding(4, 'GPL-2.0', 1);
+      });
+
+    $this->assertCount(0, $events[6]);
+    $this->assertCount(1, $events[7]);
   }
 }

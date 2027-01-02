@@ -26,6 +26,7 @@ typedef struct {
   size_t matched;
   size_t added;
   size_t removed;
+  size_t reach; /* where in the search text the last matched token ends */
   GArray* matchedInfo;
   double rank;
   unsigned short percentual;
@@ -42,7 +43,8 @@ int matchNTokens(const GArray* textTokens, size_t textStart, size_t textLength,
 
 DiffResult* findMatchAsDiffs(const GArray* textTokens, const GArray* searchTokens,
                              size_t textStartPosition, size_t searchStartPosition,
-                             unsigned int maxAllowedDiff, unsigned int minAdjacentMatches);
+                             unsigned int maxAllowedDiff, unsigned int minAdjacentMatches,
+                             size_t optionalTailFrom);
 
 void diffResult_free(DiffResult* diffResult);
 

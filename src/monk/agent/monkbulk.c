@@ -248,6 +248,7 @@ int main(int argc, char** argv) {
   queryAgentId(state, AGENT_BULK_NAME, AGENT_BULK_DESC);
 
   state->scanMode = MODE_BULK;
+  setYearMatching(1);
 
   while (fo_scheduler_next() != NULL) {
     const char* schedulerCurrent = fo_scheduler_current();

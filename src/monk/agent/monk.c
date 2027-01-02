@@ -12,6 +12,7 @@
 #include "cli.h"
 #include "common.h"
 #include "serialize.h"
+#include "string_operations.h"
 #include <getopt.h>
 
 void parseArguments(MonkState* state, int argc, char** argv, int* fileOptInd) {
@@ -105,6 +106,7 @@ void parseArguments(MonkState* state, int argc, char** argv, int* fileOptInd) {
 }
 
 int main(int argc, char** argv) {
+  setCopyrightNoticeMasking(1);
   int fileOptInd;
 
   MonkState stateStore = { .dbManager = NULL,
