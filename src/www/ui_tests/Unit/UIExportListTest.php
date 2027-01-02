@@ -49,6 +49,76 @@ class UIExportListTest extends \PHPUnit\Framework\TestCase
     M::close();
   }
 
+  public function testCopyrightExclusionMatchesFullPath()
+  {
+    $treeDao = M::mock(TreeDao::class);
+    $paths = [
+      41 => 'archive/tests/test.c',
+      42 => 'archive/tests/unit/sample.c',
+      43 => 'archive/src/main.c',
+      44 => 'archive/src/tests.c',
+      45 => 'archive/src/other.c',
+    ];
+
+    foreach ($paths as $id => $filePath) {
+      $treeDao->shouldReceive('getFullPath')
+        ->with($id, 'uploadtree')->once()
+        ->andReturn($filePath);
+    }
+
+    Reflectory::setObjectsProperty($this->exportList, 'treeDao', $treeDao);
+
+    $lines = [];
+    $uploadtreePkToFilePath = [];
+
+    Reflectory::invokeObjectsMethodnameWith(
+      $this->exportList,
+      'updateCopyrightList',
+      [
+        &$lines,
+        &$uploadtreePkToFilePath,
+        [
+          ['uploadtree_pk' => 41, 'content' => 'Excluded file'],
+          ['uploadtree_pk' => 43, 'content' => 'Included file'],
+          ['uploadtree_pk' => 44, 'content' => 'Excluded filename'],
+        ],
+        -1,
+        'uploadtree',
+        'content',
+        'tests',
+      ]
+    );
+
+    Reflectory::invokeObjectsMethodnameWith(
+      $this->exportList,
+      'updateCopyrightList',
+      [
+        &$lines,
+        &$uploadtreePkToFilePath,
+        [
+          ['uploadtree_pk' => 42, 'textfinding' => 'Excluded edited file'],
+          ['uploadtree_pk' => 45, 'textfinding' => 'Included edited file'],
+        ],
+        -1,
+        'uploadtree',
+        'textfinding',
+        'tests',
+      ]
+    );
+
+    $this->assertSame(
+      ['archive/src/main.c', 'archive/src/other.c'],
+      array_keys($lines)
+    );
+    $this->assertSame(
+      [
+        43 => 'archive/src/main.c',
+        45 => 'archive/src/other.c',
+      ],
+      $uploadtreePkToFilePath
+    );
+  }
+
   public function testNestedFolderFilterRemovesOnlyTheLicensedFile()
   {
     $bounds = new ItemTreeBounds(30, 'uploadtree', 1, 10, 20);
