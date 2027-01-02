@@ -13230,6 +13230,11 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     checkCornerCases(filetext, size, score, kwbm, isML, isPS,
         nw, NO);
   }
+  /* a license file named without context; runs last so it cannot displace
+     any other finding */
+  if (*licStr == NULL_CHAR && INFILE(_LT_SEE_LICENSE_FILENAME)) {
+    INTERESTING("See-file.LICENSE");
+  }
 #ifdef  MEMSTATS
   printf("DEBUG: static lists in parseLicenses():\n");
   listDump(&searchList, -1);

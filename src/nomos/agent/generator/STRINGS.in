@@ -6510,6 +6510,10 @@ k
 %KEY% =NULL=
 %STR% "(https?|ftp) =SOME= #licen[cs]e?"
 #
+%ENTRY% _LT_SEE_LICENSE_FILENAME
+%KEY% "licen[cs]"
+%STR% "\<see (the )?(file )?licen[cs]e\.?(txt|md|rst)\>"
+#
 %ENTRY% _LT_SEE_COPYING_1
 %KEY% "licen[cs]"
 %STR% "under th(e|e terms of the) licen[cs]e (contained|listed|described|set (out|forth)|given|found) in the (file =FEW= \<copying\>|\<copying\> file)"
