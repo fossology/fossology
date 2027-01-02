@@ -69,6 +69,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <signal.h>
+#include <stdint.h>
 #include <libgen.h>
 
 #include "libfossology.h"
@@ -152,66 +153,311 @@ void	WalkTree	(long Index, long Depth)
 } /* WalkTree() */
 
 /**
+ * \struct pk_index_entry
+ * \brief Open-addressing hash-table slot mapping UploadtreePk to Tree index.
+ *
+ * Kept separate from struct uploadtree so the tree array remains compact
+ * during WalkTree() and auxiliary memory is freed once LoadAdj() finishes.
+ */
+struct pk_index_entry
+{
+  long Pk;    /**< uploadtree_pk key */
+  long Index; /**< index into Tree[], or -1 when slot is empty */
+};
+
+static long *LastChild = NULL;              /**< per-parent tail index in Tree[] */
+static struct pk_index_entry *PkIndex = NULL; /**< UploadtreePk -> Tree[] map */
+static size_t PkIndexCap = 0;               /**< power-of-two slot count */
+static size_t PkIndexCount = 0;             /**< occupied slot count */
+static long AuxCapacity = 0;                /**< allocated length of LastChild[] */
+static long LastParentId = -1;              /**< cached parent uploadtree_pk */
+static long LastParentIndex = -1;           /**< cached parent index in Tree[] */
+
+/**
+ * \brief Mix a signed long uploadtree_pk into an unsigned hash value.
+ */
+static size_t HashPk(long Pk)
+{
+  uint64_t x = (uint64_t)Pk;
+  x ^= x >> 33;
+  x *= 0xff51afd7ed558ccdULL;
+  x ^= x >> 33;
+  x *= 0xc4ceb9fe1a85ec53ULL;
+  x ^= x >> 33;
+  return (size_t)x;
+}
+
+/**
+ * \brief Release auxiliary structures used during LoadAdj() tree construction.
+ *
+ * Always resets LastParentId/LastParentIndex so no stale cache state can leak
+ * across sequential uploads in RunAllNew(), CLI mode, scheduler loops, or tests.
+ */
+static void FreeTreeIndex(void)
+{
+  free(LastChild);
+  LastChild = NULL;
+  free(PkIndex);
+  PkIndex = NULL;
+  PkIndexCap = 0;
+  PkIndexCount = 0;
+  AuxCapacity = 0;
+  LastParentId = -1;
+  LastParentIndex = -1;
+}
+
+/**
+ * \brief Allocate temporary tail and UploadtreePk lookup structures.
+ * \param Capacity Expected maximum number of Tree[] entries (TreeSize + 1).
+ * \return 0 on success, -1 on allocation failure or size overflow.
+ */
+static int InitTreeIndex(long Capacity)
+{
+  FreeTreeIndex();
+  if (Capacity <= 0)
+  {
+    return 0;
+  }
+
+  /* Keep load factor <= 0.5 by choosing a power-of-two capacity >= 2 * Capacity. */
+  size_t needed = (size_t)Capacity;
+  if (needed > SIZE_MAX / 2)
+  {
+    return -1;
+  }
+  needed *= 2;
+
+  size_t cap = 16;
+  while (cap < needed)
+  {
+    if (cap > SIZE_MAX / 2)
+    {
+      return -1;
+    }
+    cap *= 2;
+  }
+
+  LastChild = (long *)calloc((size_t)Capacity, sizeof(*LastChild));
+  if (!LastChild)
+  {
+    return -1;
+  }
+  for (long i = 0; i < Capacity; i++)
+  {
+    LastChild[i] = -1;
+  }
+
+  PkIndex = (struct pk_index_entry *)calloc(cap, sizeof(*PkIndex));
+  if (!PkIndex)
+  {
+    FreeTreeIndex();
+    return -1;
+  }
+  for (size_t i = 0; i < cap; i++)
+  {
+    PkIndex[i].Index = -1;
+  }
+
+  PkIndexCap = cap;
+  PkIndexCount = 0;
+  AuxCapacity = Capacity;
+  return 0;
+}
+
+/**
+ * \brief Double PkIndex capacity when unexpected placeholders increase occupancy.
+ * \return 0 on success, -1 on allocation failure or overflow.
+ */
+static int PkIndexGrow(void)
+{
+  if (PkIndexCap > SIZE_MAX / 2)
+  {
+    return -1;
+  }
+  size_t newCap = PkIndexCap * 2;
+  struct pk_index_entry *newTable =
+      (struct pk_index_entry *)calloc(newCap, sizeof(*newTable));
+  if (!newTable)
+  {
+    return -1;
+  }
+  for (size_t i = 0; i < newCap; i++)
+  {
+    newTable[i].Index = -1;
+  }
+  for (size_t i = 0; i < PkIndexCap; i++)
+  {
+    if (PkIndex[i].Index >= 0)
+    {
+      size_t pos = HashPk(PkIndex[i].Pk) & (newCap - 1);
+      while (newTable[pos].Index >= 0)
+      {
+        pos = (pos + 1) & (newCap - 1);
+      }
+      newTable[pos] = PkIndex[i];
+    }
+  }
+  free(PkIndex);
+  PkIndex = newTable;
+  PkIndexCap = newCap;
+  return 0;
+}
+
+/**
+ * \brief Insert a (UploadtreePk -> Tree index) mapping if Pk is not already present.
+ *
+ * Preserves the first-occurrence semantics of the original linear scan when
+ * duplicate UploadtreePk values exist. If growing the hash table fails,
+ * releases the auxiliary index so an incomplete non-NULL table never stays active.
+ * \return 0 on success (or when the index is not initialized), -1 on growth failure.
+ */
+static int PkIndexInsert(long Pk, long Index)
+{
+  if (!PkIndex || PkIndexCap == 0)
+  {
+    return 0;
+  }
+  if (PkIndexCount >= PkIndexCap / 2)
+  {
+    if (PkIndexGrow() != 0)
+    {
+      FreeTreeIndex();
+      return -1;
+    }
+  }
+  size_t pos = HashPk(Pk) & (PkIndexCap - 1);
+  while (PkIndex[pos].Index >= 0)
+  {
+    if (PkIndex[pos].Pk == Pk)
+    {
+      return 0; /* keep the first matching index */
+    }
+    pos = (pos + 1) & (PkIndexCap - 1);
+  }
+  PkIndex[pos].Pk = Pk;
+  PkIndex[pos].Index = Index;
+  PkIndexCount++;
+  return 0;
+}
+
+/**
+ * \brief Look up a Tree[] index by UploadtreePk.
+ * \return Tree[] index (>= 0) if found, -1 otherwise.
+ */
+static long PkIndexLookup(long Pk)
+{
+  if (!PkIndex || PkIndexCap == 0)
+  {
+    return -1;
+  }
+  size_t pos = HashPk(Pk) & (PkIndexCap - 1);
+  while (PkIndex[pos].Index >= 0)
+  {
+    if (PkIndex[pos].Pk == Pk)
+    {
+      return PkIndex[pos].Index;
+    }
+    pos = (pos + 1) & (PkIndexCap - 1);
+  }
+  return -1;
+}
+
+/**
  * Given a parent and a child, add the child
  * to the parent's chain. NOTE: This is iterative!
  * \param Parent ID of the parent to add child.
  * \param Child  ID of the child to be added.
+ * \return 0 on success, -1 if updating the auxiliary index fails.
  */
-void	SetParent	(long Parent, long Child)
+int	SetParent	(long Parent, long Child)
 {
   long P;
-  static long LastParentId=-1;
-  static long LastParentIndex=-1;
+  long ChildIdx = TreeSet;
 
   /* Insert the child */
-  Tree[TreeSet].UploadtreePk = Child;
+  Tree[ChildIdx].UploadtreePk = Child;
+  if (PkIndexInsert(Child, ChildIdx) != 0)
+    {
+    return -1;
+    }
   TreeSet++;
 
   if (Parent == 0) /* ignore null parent */
     {
-    return;
+    return 0;
     }
 
   /* Find the index of the parent */
-  if (Parent == LastParentId)
+  if (Parent == LastParentId && LastParentIndex >= 0)
     {
     P = LastParentIndex;
     }
+  else if (PkIndex)
+    {
+    P = PkIndexLookup(Parent);
+    if (P >= 0)
+      {
+      LastParentId = Parent;
+      LastParentIndex = P;
+      }
+    }
   else
     {
-    P=0;
-    while((P<TreeSet) && (Tree[P].UploadtreePk != Parent)) { P++; }
-    if (P < TreeSet)
+    P = 0;
+    while ((P < TreeSet) && (Tree[P].UploadtreePk != Parent)) { P++; }
+    if (P >= TreeSet)
+      {
+      P = -1;
+      }
+    else
       {
       LastParentId = Parent;
       LastParentIndex = P;
       }
     }
 
-  if (P >= TreeSet)
+  if (P < 0)
     {
-    /* Parent not found, so create it (right after the child). */
-    Tree[TreeSet].UploadtreePk = Parent;
-    Tree[TreeSet].Child = TreeSet-1;
+    /* Parent not found, so create a placeholder right after the child. */
+    long ParentIdx = TreeSet;
+    Tree[ParentIdx].UploadtreePk = Parent;
+    Tree[ParentIdx].Child = ChildIdx;
+    if (LastChild && ParentIdx < AuxCapacity)
+      {
+      LastChild[ParentIdx] = ChildIdx;
+      }
+    if (PkIndexInsert(Parent, ParentIdx) != 0)
+      {
+      return -1;
+      }
     LastParentId = Parent;
-    LastParentIndex = TreeSet;
+    LastParentIndex = ParentIdx;
     TreeSet++;
-    return;
+    return 0;
     }
 
-  /* Parent found, so follow the chain and add the child to the
-     end of the chain. */
+  /* Parent found; append the child at the tail to preserve FIFO sibling order. */
   if (Tree[P].Child < 0)
     {
-    Tree[P].Child = TreeSet-1;
+    Tree[P].Child = ChildIdx;
+    if (LastChild && P < AuxCapacity)
+      {
+      LastChild[P] = ChildIdx;
+      }
+    }
+  else if (LastChild && P < AuxCapacity && LastChild[P] >= 0)
+    {
+    Tree[LastChild[P]].Sibling = ChildIdx;
+    LastChild[P] = ChildIdx;
     }
   else
     {
-    /* Already have a child so follow that child's sibling chain */
-    P=Tree[P].Child;
-    while(Tree[P].Sibling > -1) P=Tree[P].Sibling; /* find end of the chain */
-    Tree[P].Sibling = TreeSet-1;
+    /* Fallback if called standalone without InitTreeIndex(). */
+    P = Tree[P].Child;
+    while (Tree[P].Sibling > -1) P = Tree[P].Sibling;
+    Tree[P].Sibling = ChildIdx;
     }
+  return 0;
 } /* SetParent() */
 
 /**
@@ -219,8 +465,9 @@ void	SetParent	(long Parent, long Child)
  * This is in the format "every child knows its parent".
  * Returns the adjacency tree.
  * \param UploadPk Upload ID to be aj2nested
+ * \return 0 on success (including empty upload), -1 on failure.
  */
-void	LoadAdj	(long UploadPk)
+int	LoadAdj	(long UploadPk)
 {
   long i;
   long Parent,Child;
@@ -259,9 +506,34 @@ void	LoadAdj	(long UploadPk)
   TreeSize += RootRows;
 
   /* Got data! Populate the tree! */
-  if (Tree) { free(Tree); }
-  if (TreeSize <= 0) { Tree=NULL; return; }
+  if (Tree) { free(Tree); Tree = NULL; }
+  FreeTreeIndex();
+  if (TreeSize <= 0)
+  {
+    PQclear(pgNonRootResult);
+    PQclear(pgRootResult);
+    return 0;
+  }
   Tree = (uploadtree *)calloc(TreeSize+1,sizeof(uploadtree));
+  if (!Tree)
+  {
+    LOG_ERROR("Unable to allocate Tree for upload %ld (%ld entries)", UploadPk, TreeSize + 1);
+    PQclear(pgNonRootResult);
+    PQclear(pgRootResult);
+    TreeSize = 0;
+    return -1;
+  }
+  if (InitTreeIndex(TreeSize + 1) != 0)
+  {
+    LOG_ERROR("Unable to allocate tree index for upload %ld (%ld entries)", UploadPk, TreeSize + 1);
+    FreeTreeIndex();
+    free(Tree);
+    Tree = NULL;
+    TreeSize = 0;
+    PQclear(pgNonRootResult);
+    PQclear(pgRootResult);
+    return -1;
+  }
   for(i=0; i<TreeSize+1; i++)
   {
     Tree[i].UploadtreePk=-1;
@@ -277,6 +549,17 @@ void	LoadAdj	(long UploadPk)
   {
     Child = atol(PQgetvalue(pgRootResult, i, 0));
     Tree[TreeSet].UploadtreePk = Child;
+    if (PkIndexInsert(Child, TreeSet) != 0)
+    {
+      LOG_ERROR("Unable to index root node for upload %ld", UploadPk);
+      FreeTreeIndex();
+      free(Tree);
+      Tree = NULL;
+      TreeSize = 0;
+      PQclear(pgNonRootResult);
+      PQclear(pgRootResult);
+      return -1;
+    }
     TreeSet++;
 
     /* dummy heart to make sure the scheduler knows we are still alive */
@@ -288,24 +571,38 @@ void	LoadAdj	(long UploadPk)
   {
     Child = atol(PQgetvalue(pgNonRootResult,i,0));
     Parent = atol(PQgetvalue(pgNonRootResult,i,1));
-    SetParent(Parent,Child);
+    if (SetParent(Parent,Child) != 0)
+    {
+      LOG_ERROR("Unable to index tree node for upload %ld", UploadPk);
+      FreeTreeIndex();
+      free(Tree);
+      Tree = NULL;
+      TreeSize = 0;
+      PQclear(pgNonRootResult);
+      PQclear(pgRootResult);
+      return -1;
+    }
 
     /* dummy heart to make sure the scheduler knows we are still alive */
     if ((i % 100000) == 0) fo_scheduler_heart(0);
   }
 
+  /* Free auxiliary index/tail memory before WalkTree() runs */
+  FreeTreeIndex();
+
   /* Free up DB memory */
   PQclear(pgNonRootResult);
   PQclear(pgRootResult);
-  return;
+  return 0;
 } /* LoadAdj() */
 
 /*********************************************
  Run on all uploads WHERE the upload
  has no nested set numbers.
  This displays each upload as it runs!
+ \return 0 on success, -1 on failure.
  *********************************************/
-void	RunAllNew	()
+int	RunAllNew	()
 {
   int Row,MaxRow;
   long UploadPk;
@@ -326,7 +623,12 @@ void	RunAllNew	()
       S = PQgetvalue(pgResult,Row,1);
       if (S && S[0]) printf(" (%s)",S);
       printf("\n");
-      LoadAdj(UploadPk);
+      if (LoadAdj(UploadPk) != 0)
+      {
+        LOG_ERROR("Failed to load adjacency list for upload %ld", UploadPk);
+        PQclear(pgResult);
+        return -1;
+      }
       if (Tree) WalkTree(0,0);
       if (Tree) free(Tree);
       Tree=NULL;
@@ -334,6 +636,7 @@ void	RunAllNew	()
     }
   }
   PQclear(pgResult);
+  return 0;
 } /* RunAllNew() */
 
 /*********************************************
@@ -607,7 +910,13 @@ int	main	(int argc, char *argv[])
     switch(c)
     {
       case 'a': /* run on ALL */
-      RunAllNew();
+      if (RunAllNew() != 0)
+      {
+        free(uploads_to_scan);
+        PQfinish(pgConn);
+        fo_scheduler_disconnect(-1);
+        return -1;
+      }
       break;
     case 'c':
       break;  /* handled by fo_scheduler_connect()  */
@@ -653,7 +962,14 @@ int	main	(int argc, char *argv[])
         continue;
       }
 
-      LoadAdj(UploadPk);
+      if (LoadAdj(UploadPk) != 0)
+      {
+        LOG_ERROR("Failed to load adjacency list for upload %ld", UploadPk);
+        free(uploads_to_scan);
+        PQfinish(pgConn);
+        fo_scheduler_disconnect(-1);
+        return -1;
+      }
       if (Tree) WalkTree(0,0);
       if (Tree) free(Tree);
       Tree=NULL;
@@ -668,7 +984,14 @@ int	main	(int argc, char *argv[])
     for (i = 0; i < upload_count; i++)
     {
       UploadPk = uploads_to_scan[i];
-      LoadAdj(UploadPk);
+      if (LoadAdj(UploadPk) != 0)
+      {
+        LOG_ERROR("Failed to load adjacency list for upload %ld", UploadPk);
+        free(uploads_to_scan);
+        PQfinish(pgConn);
+        fo_scheduler_disconnect(-1);
+        return -1;
+      }
       if (Tree) WalkTree(0,0);
       if (Tree) free(Tree);
       Tree=NULL;
