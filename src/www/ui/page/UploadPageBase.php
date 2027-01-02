@@ -48,6 +48,24 @@ abstract class UploadPageBase extends DefaultPlugin
   abstract protected function handleUpload(Request $request);
   abstract protected function handleView(Request $request, $vars);
 
+  /**
+   * Check whether the target folder in the upload request is accessible.
+   *
+   * An empty folder id is left to the upload page so it can keep its own
+   * validation message.
+   *
+   * @param Request $request
+   * @return bool
+   */
+  protected function isUploadFolderAccessible(Request $request)
+  {
+    $folderId = intval($request->get(self::FOLDER_PARAMETER_NAME));
+    if (empty($folderId)) {
+      return true;
+    }
+    return $this->folderDao->isFolderAccessible($folderId, Auth::getUserId());
+  }
+
   protected function handle(Request $request)
   {
     // Handle request
@@ -56,7 +74,11 @@ abstract class UploadPageBase extends DefaultPlugin
     $message = "";
     $description = "";
     if ($request->isMethod(Request::METHOD_POST)) {
-      list($success, $message, $description) = $this->handleUpload($request);
+      if ($this->isUploadFolderAccessible($request)) {
+        list($success, $message, $description) = $this->handleUpload($request);
+      } else {
+        $message = _("You do not have permission to upload to this folder.");
+      }
     }
     $vars['message'] = $message;
     $vars['descriptionInputValue'] = $description ?: "";
