@@ -3814,7 +3814,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING("BSD");
     lmem[_mMIT] = 1;
   }
-  else if (HASTEXT(_LT_BSD_AND_MIT, REG_EXTENDED)) {
+  else if (NOT_INFILE(_SPDX_MIT) && HASTEXT(_LT_BSD_AND_MIT, REG_EXTENDED)) {
     INTERESTING("BSD");
     INTERESTING("MIT");
     lmem[_mMIT] = 1;
@@ -4305,7 +4305,7 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
     INTERESTING(lDebug ? "MIT(ref6)" : "MIT");
     lmem[_mMIT] = 1;
   }
-  else if (!lmem[_mMIT] && INFILE(_LT_MITref3)) {
+  else if (!lmem[_mMIT] && NOT_INFILE(_SPDX_MIT) && INFILE(_LT_MITref3)) {
     INTERESTING(lDebug ? "MIT(ref3)" : "MIT-style");
     lmem[_mMIT] = 1;
   }
@@ -18214,6 +18214,9 @@ void spdxReference(char *filetext, int size, int isML, int isPS)
   }
   if ((hasSpdxDecl && INFILE(_SPDX_UCL_10))) {
     INTERESTING("UCL-1.0");
+  }
+  if ((hasSpdxDecl && INFILE(_SPDX_Unicode_3_0))) {
+    INTERESTING("Unicode-3.0");
   }
   if ((hasSpdxDecl && INFILE(_SPDX_Unicode_DFS_2015))) {
     INTERESTING("Unicode-DFS-2015");

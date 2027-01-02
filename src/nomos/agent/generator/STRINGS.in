@@ -12760,6 +12760,10 @@ k
 %KEY% "licen[cs]e"
 %STR% "=SPDXID=(UCL[- ]1\.?0|=SPDXOP=UCL[- ]1\.?0)"
 
+%ENTRY% _SPDX_Unicode_3_0
+%KEY% "licen[cs]e"
+%STR% "=SPDXID=(Unicode-3\.?0|=SPDXOP=Unicode-3\.?0)"
+
 %ENTRY% _SPDX_Unicode_DFS_2015
 %KEY% "licen[cs]e"
 %STR% "=SPDXID=(Unicode-DFS-2015|=SPDXOP=Unicode-DFS-2015)"
