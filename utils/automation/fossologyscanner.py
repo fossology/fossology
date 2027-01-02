@@ -104,7 +104,7 @@ def get_allow_list(path: str = '') -> dict:
 
 def print_results(
     name: str, failed_results: list[ScanResult],
-    scan_results_with_line_number: list[dict[str, set[str]]],
+    scan_results_with_line_number: dict[str, dict[str, set[str]]],
     result_file: IO
 ):
   """
@@ -112,16 +112,12 @@ def print_results(
 
   :param name: Name of the scanner
   :param failed_results: formatted scanner results to be printed
-  :param scan_results_with_line_number: List of words mapped to their line
-  numbers
+  :param scan_results_with_line_number: Dict of file path to its words mapped
+  to their line numbers
   :param result_file: File to write results to
   """
-  line_number_map: dict[str, set[str]] = {}
-  for item in scan_results_with_line_number:
-    if item:
-      line_number_map.update(item)
-
   for files in failed_results:
+    line_number_map = scan_results_with_line_number.get(files.path, {})
     logging.info(f"File: {files.file}")
     result_file.write(f"File: {files.file}\n")
 
@@ -152,7 +148,8 @@ def print_log_message(
     failed_list: bool | list[ScanResult],
     check_value: bool, failure_text: str,
     acceptance_text: str, scan_type: str,
-    return_val: int, scan_results_with_line_number: list[dict[str, set[str]]]
+    return_val: int,
+    scan_results_with_line_number: dict[str, dict[str, set[str]]]
 ) -> int:
   """
   Common helper function to print scan results.
@@ -164,8 +161,8 @@ def print_log_message(
   :param acceptance_text: Message to print in case of no failures.
   :param scan_type: Type of scan to print.
   :param return_val: Return value for program
-  :param scan_results_with_line_number: List of words mapped to their line
-  numbers
+  :param scan_results_with_line_number: Dict of file path to its words mapped
+  to their line numbers
   :return: New return value
   """
   with open(filename, 'w', encoding='utf-8') as report_file:
@@ -197,7 +194,7 @@ def print_log_message(
 
 def _format_results_with_line_numbers(
     scanner: Scanners, format_results: FormatResult, result_type: str, key: str
-) -> list[dict[str, set[str]]]:
+) -> dict[str, dict[str, set[str]]]:
   """
   Generic function to format scanner results with line numbers.
 
@@ -207,7 +204,8 @@ def _format_results_with_line_numbers(
   'license')
   :param key: The key within the scan result dictionary to use for the word (
   e.g., 'content' for copyrights and 'licenses' for license scans)
-  :return: List of dicts with key as word and value as list of line numbers of the words
+  :return: Dict with file path as key and a dict of words mapped to their
+  line numbers as value
   """
   if result_type == 'keyword':
     scan_results = scanner.get_keyword_results()
@@ -218,9 +216,9 @@ def _format_results_with_line_numbers(
     license_res = scanner.results_are_allow_listed(whole=True)
     scan_results = license_res if isinstance(license_res, list) else []
   else:
-    return []
+    return {}
 
-  formatted_list_of_line_numbers = []
+  line_numbers_by_file = {}
   for scan_result_item in scan_results:
     list_of_scan_results = (
       list(scan_result_item.result)
@@ -232,8 +230,8 @@ def _format_results_with_line_numbers(
       scan_result_item.path, list_of_scan_results, key=key
     )
     if words_with_line_numbers:
-      formatted_list_of_line_numbers.append(words_with_line_numbers)
-  return formatted_list_of_line_numbers
+      line_numbers_by_file[scan_result_item.path] = words_with_line_numbers
+  return line_numbers_by_file
 
 
 def text_report(
