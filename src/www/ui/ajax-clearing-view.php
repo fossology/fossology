@@ -375,18 +375,11 @@ class AjaxClearingView extends FO_Plugin
   private function getOriginMatchesByMatchId(ItemTreeBounds $itemTreeBounds, $addedClearingResults, $removedLicenses)
   {
     $hasAgentEvents = false;
-    foreach ($addedClearingResults as $clearingResult) {
+    foreach (array_merge(array_values($addedClearingResults),
+      array_values($removedLicenses)) as $clearingResult) {
       if ($clearingResult->hasAgentDecisionEvent()) {
         $hasAgentEvents = true;
         break;
-      }
-    }
-    if (!$hasAgentEvents) {
-      foreach ($removedLicenses as $clearingResult) {
-        if ($clearingResult->hasAgentDecisionEvent()) {
-          $hasAgentEvents = true;
-          break;
-        }
       }
     }
     if (!$hasAgentEvents) {
