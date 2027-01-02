@@ -418,6 +418,23 @@ class LicenseStdCommentDaoTest extends TestCase
     $this->assertEquals(-1, $returnVal);
   }
 
+  public function testSetCommentEnabledIsIdempotent()
+  {
+    $this->authClass->expects('isAdmin')->andReturn(true);
+    foreach ([false, false, true, true] as $enabled) {
+      $this->assertTrue($this->licenseStdCommentDao->setCommentEnabled(5, $enabled));
+      $row = $this->dbManager->getSingleRow(
+        "SELECT is_enabled FROM license_std_comment WHERE lsc_pk = 5;");
+      $this->assertSame($enabled ? 't' : 'f', $row['is_enabled']);
+    }
+  }
+
+  public function testSetCommentEnabledRequiresAdmin()
+  {
+    $this->authClass->expects('isAdmin')->andReturn(false);
+    $this->assertFalse($this->licenseStdCommentDao->setCommentEnabled(5, false));
+  }
+
   /**
    * @brief Test for LicenseStdCommentDao::toggleComment() as admin
    * @test
