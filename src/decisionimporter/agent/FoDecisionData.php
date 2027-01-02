@@ -415,6 +415,8 @@ class FoDecisionData
         "date_added" => $clearingEventItem['date_added'],
       ];
     }
+    // The highest event ID determines whether a license was added or removed.
+    ksort($this->clearing_eventList, SORT_NUMERIC);
     return $this;
   }
 
@@ -434,6 +436,8 @@ class FoDecisionData
         "date_added" => $clearingDecisionItem['date_added'],
       ];
     }
+    // Replay in original ID order so the latest decision gets the highest new ID.
+    ksort($this->clearing_decisionList, SORT_NUMERIC);
     return $this;
   }
 
