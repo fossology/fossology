@@ -346,15 +346,12 @@ class GroupController extends RestController
       $group_pk = intval($args['pathParam']);
       $newuser = intval($args['userPathParam']);
     }
-    $newperm = intval($body['perm']);
+    $newperm = $this->getValidatedPerm($body, "ERROR - no default permission provided");
 
     $userIsAdmin = Auth::isAdmin();
     $userHasGroupAccess = $this->restHelper->getUserDao()->isAdvisorOrAdmin(
       $this->restHelper->getUserId(), $group_pk);
 
-    if (!isset($newperm)) {
-      throw new HttpBadRequestException("ERROR - no default permission provided");
-    }
     if (!$this->dbHelper->doesIdExist("groups", "group_pk", $group_pk)) {
       throw new HttpNotFoundException("Group id not found!");
     }
@@ -414,16 +411,13 @@ class GroupController extends RestController
       $group_pk = intval($args['pathParam']);
     }
 
-    $newperm = intval($this->getParsedBody($request)['perm']);
+    $newperm = $this->getValidatedPerm($this->getParsedBody($request), "Permission should be provided");
     $userIsAdmin = Auth::isAdmin();
     $userHasGroupAccess = $this->restHelper->getUserDao()->isAdvisorOrAdmin(
       $this->restHelper->getUserId(), $group_pk);
 
     // Validate arguments
 
-    if (!isset($newperm)) {
-      throw new HttpBadRequestException("Permission should be provided");
-    }
     if (!$this->dbHelper->doesIdExist("groups", "group_pk", $group_pk)) {
       throw new HttpNotFoundException("Group id not found!");
     }
@@ -456,5 +450,19 @@ class GroupController extends RestController
     $adminGroupUsers->updateGUMPermission($group_user_member_pk, $newperm,$dbManager);
     $info = new Info(202, "Permission updated successfully.", InfoType::INFO);
     return $response->withJson($info->getArray(), $info->getCode());
+  }
+
+  /**
+   * Validate the raw `perm` value from the request body before casting.
+   * Missing or non-integer values are a 400 instead of silently becoming 0.
+   */
+  private function getValidatedPerm($body, $message)
+  {
+    $rawPerm = is_array($body) && array_key_exists('perm', $body) ? $body['perm'] : null;
+    if (is_bool($rawPerm) || filter_var($rawPerm, FILTER_VALIDATE_INT) === false) {
+      throw new HttpBadRequestException($rawPerm === null ? $message :
+       "Permission should be an integer between 0 and 2");
+    }
+    return intval($rawPerm);
   }
 }
