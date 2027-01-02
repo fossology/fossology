@@ -258,6 +258,10 @@ class FolderController extends RestController
       throw new HttpBadRequestException(
         "Action can be one of [copy,move]!");
     }
+    if ($folderDao->isInFolderTree($folderId, $newParent)) {
+      throw new HttpBadRequestException(
+        "Folder can not be moved or copied into itself or its subfolder!");
+    }
     /** @var \AdminContentMove $folderMove */
     $folderMove = $this->restHelper->getPlugin('content_move');
     $folderName = FolderGetName($folderId);
