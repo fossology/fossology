@@ -287,14 +287,6 @@ class TextFindingsAjax
     $activated = true, $rw = true)
   {
     $hash = $row['hash'];
-    $sql = "SELECT pfile_fk FROM " . $this->getTableName($type) .
-      " WHERE hash = $1;";
-    $statement = __METHOD__ . ".getPfiles";
-    $decisions = $this->dbManager->getRows($sql, [$hash], $statement);
-    $pfileIds = [];
-    foreach ($decisions as $decision) {
-      $pfileIds[] = $decision['pfile_fk'];
-    }
     $output = array(
       'DT_RowId' => $this->getDecisionTypeName($type) . ",$hash"
     );
