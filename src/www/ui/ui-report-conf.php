@@ -150,6 +150,8 @@ class ui_report_conf extends FO_Plugin
   {
     $vars = [];
     $row = $this->uploadDao->getReportInfo($uploadId);
+    $vars['copyrightCleared'] =
+      (int) ($row['ri_copyright_cleared'] ?? 0) === 1;
     foreach ($this->mapDBColumns as $key => $value) {
       $vars[$key] = $row[$value];
     }
@@ -484,6 +486,8 @@ class ui_report_conf extends FO_Plugin
       $clixmlColumnsPos = count($parms);
       $parms[] = $applyGlobal;
       $applyGlobalPos = count($parms);
+      $parms[] = ($_POST['copyrightCleared'] ?? '') === '1' ? 1 : 0;
+      $copyrightClearedPos = count($parms);
       $parms[] = $uploadId;
       $uploadIdPos = count($parms);
 
@@ -494,7 +498,8 @@ class ui_report_conf extends FO_Plugin
                "ri_excluded_obligations = $$excludeObligationPos, " .
                "ri_unifiedcolumns = $$unifiedColumnsPos, " .
                "ri_clixmlcolumns = $$clixmlColumnsPos, " .
-               "ri_globaldecision = $$applyGlobalPos " .
+               "ri_globaldecision = $$applyGlobalPos, " .
+               "ri_copyright_cleared = $$copyrightClearedPos " .
                "WHERE upload_fk = $$uploadIdPos;";
       $this->dbManager->getSingleRow($SQL, $parms,
         __METHOD__ . "updateReportInfoData");

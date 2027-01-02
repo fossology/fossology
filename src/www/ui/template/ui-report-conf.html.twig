@@ -80,6 +80,20 @@
           </td>
         </tr>
         <tr>
+  <td align="left" style="vertical-align: middle">
+    {{ "Copyright Clearing Status"|trans }}
+  </td>
+  <td align="left">
+    <label>
+      <input type="checkbox"
+             name="copyrightCleared"
+             value="1"
+             {% if copyrightCleared %}checked{% endif %} />
+      {{ "All copyright findings have been reviewed"|trans }}
+    </label>
+  </td>
+</tr>
+        <tr>
           <td align="left" style="vertical-align: middle">
             {{ "Department"|trans }}
           </td>

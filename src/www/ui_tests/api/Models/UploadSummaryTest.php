@@ -55,6 +55,7 @@ class UploadSummaryTest extends TestCase
       "filesCleared"            => 25,
       "clearingStatus"          => "Closed",
       "copyrightCount"          => 10,
+      "copyrightCleared"        => true,
       "fileCount"               => 25,
       "noScannerLicenseFoundCount" => 0,
       "scannerUniqueLicenseCount" => 0,
@@ -74,6 +75,7 @@ class UploadSummaryTest extends TestCase
     $actual->setFilesCleared(25);
     $actual->setClearingStatus(UploadStatus::CLOSED);
     $actual->setCopyrightCount(10);
+    $actual->setCopyrightCleared(true);
     $actual->setFileCount(25);
     $actual->setNoScannerLicenseFoundCount(0);
     $actual->setScannerUniqueLicenseCount(0);
@@ -108,5 +110,18 @@ class UploadSummaryTest extends TestCase
     $this->assertEquals($expectedDefault, UploadSummary::statusToString(null));
     $this->assertEquals($expectedDefault,
       UploadSummary::statusToString('garbage'));
+  }
+
+  public function testCopyrightClearedStatus()
+  {
+    $summary = new UploadSummary();
+
+    $this->assertFalse($summary->getArray()["copyrightCleared"]);
+
+    $summary->setCopyrightCleared(true);
+    $this->assertTrue($summary->getArray()["copyrightCleared"]);
+
+    $summary->setCopyrightCleared(false);
+    $this->assertFalse($summary->getArray()["copyrightCleared"]);
   }
 }

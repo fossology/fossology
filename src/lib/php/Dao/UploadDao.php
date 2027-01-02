@@ -870,6 +870,17 @@ ORDER BY lft asc
     return $row;
   }
 
+  public function getCopyrightCleared($uploadId)
+  {
+    $row = $this->dbManager->getSingleRow(
+      "SELECT ri_copyright_cleared FROM report_info WHERE upload_fk = $1",
+      array($uploadId),
+      __METHOD__
+    );
+
+    return (int) ($row['ri_copyright_cleared'] ?? 0) === 1;
+  }
+
   /**
    * Get user SPDX defaults for a specific upload (based on upload owner)
    * @param int $uploadId
