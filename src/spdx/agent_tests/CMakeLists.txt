@@ -17,5 +17,8 @@ add_custom_target(prepare_spdx_test ALL
 add_test(NAME spdx_unit_test
     COMMAND ${PHPUNIT} --bootstrap ${PHPUNIT_BOOTSTRAP} ${CMAKE_CURRENT_LIST_DIR}/Unit/spdxutilTest.php)
 
+add_test(NAME spdx_empty_clearing_export_test
+    COMMAND ${PHPUNIT} --bootstrap ${PHPUNIT_BOOTSTRAP} ${CMAKE_CURRENT_LIST_DIR}/Unit/EmptyClearingExportTest.php)
+
 add_test(NAME spdx_functional_scheduler_test
     COMMAND ${PHPUNIT} --bootstrap ${PHPUNIT_BOOTSTRAP} ${CMAKE_CURRENT_LIST_DIR}/Functional/schedulerTest.php)

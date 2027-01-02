@@ -368,7 +368,8 @@ class SpdxAgent extends Agent
 
     $filesWithLicenses = $this->reportutils
       ->getFilesWithLicensesFromClearings($itemTreeBounds, $this->groupId,
-        $this, $this->licensesInDocument);
+        $this, $this->licensesInDocument,
+        SpdxUtils::isSpdx3Format($this->outputFormat));
     $this->heartbeat(0);
 
     $this->reportutils->addClearingStatus($filesWithLicenses,$itemTreeBounds, $this->groupId);
