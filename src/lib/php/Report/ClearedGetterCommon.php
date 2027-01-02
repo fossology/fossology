@@ -236,7 +236,7 @@ abstract class ClearedGetterCommon
       }
       //To keep the schedular alive for large files
       $countLoop += 1;
-      if ($countLoop % 500 == 0) {
+      if ($countLoop % 500 == 0 && !empty($objectAgent)) {
         $objectAgent->heartbeat(0);
       }
     }
@@ -285,18 +285,21 @@ abstract class ClearedGetterCommon
 
   public function cJson($uploadId, $groupId=null)
   {
-    $escapeChars = array('\\f',"\\", "/", "\"");
-    $withThisValue = array("","\\\\", "\\/", "\\\"");
     $groupedStatements = $this->getCleared($uploadId, null, $groupId, false,
       null, false);
     if (array_key_exists("statements", $groupedStatements)) {
-      $clearedString = str_replace($escapeChars, $withThisValue,
-        $groupedStatements["statements"]);
+      $clearedString = $groupedStatements["statements"];
     } else { // Called from unknown entity
       $clearedString = $groupedStatements;
     }
-    $json = json_encode($clearedString);
-    return str_replace('\u001b','',$json);
+    if (is_array($clearedString)) {
+      array_walk_recursive($clearedString, function (&$value) {
+        if (is_string($value)) {
+          $value = str_replace(array("\f", "\x1b"), '', $value);
+        }
+      });
+    }
+    return json_encode($clearedString);
   }
 
   public function cJsonHist($uploadId, $groupId=null)

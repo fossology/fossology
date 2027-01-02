@@ -158,7 +158,7 @@ class LicenseClearedGetter extends ClearedGetterCommon
 
       //To keep the scheduler alive for large files
       $countLoop += 1;
-      if ($countLoop % 500 == 0) {
+      if ($countLoop % 500 == 0 && !empty($objectAgent)) {
         $objectAgent->heartbeat(0);
       }
     }
