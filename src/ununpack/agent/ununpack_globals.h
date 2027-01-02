@@ -101,7 +101,11 @@ cmdlist CMD[] =
 /* 35 */{ "application/x-lz4", "zstd", "-d", ">/dev/null 2>&1", "", CMD_ZSTD, 1, 0177000, 0177000, },
 /* 36 */{ "application/x-lzma", "zstd", "-d", ">/dev/null 2>&1", "", CMD_ZSTD, 1, 0177000, 0177000, },
 /* 37 */{ "application/x-lzip", "lzip", "-d", ">/dev/null 2>&1", "lzip -lv '%s' > '%s'", CMD_LZIP, 1, 0177000, 0177000, },
-/* 38 */{ "","","",">/dev/null 2>&1","",CMD_DEFAULT,1,0177000,0177000, },
+/* libmagic renamed these types; keep the old names above for older hosts. */
+/* 38 */{ "application/vnd.rar","unrar","x -o+ -p-",">/dev/null 2>&1","",CMD_ARC,1,0177000,0177000, },
+/* 39 */{ "application/vnd.microsoft.portable-executable","7z","x -y -pjunk",">/dev/null 2>&1","",CMD_ARC,1,0177000,0177000, },
+/* 40 */{ "application/x-msi","7z","x -y -pjunk",">/dev/null 2>&1","",CMD_ARC,1,0177000,0177000, },
+/* 41 */{ "","","",">/dev/null 2>&1","",CMD_DEFAULT,1,0177000,0177000, },
   { NULL,NULL,NULL,NULL,NULL,-1,-1,0177000,0177000, },
 };
 #endif

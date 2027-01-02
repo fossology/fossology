@@ -42,7 +42,7 @@ void testExtractDisk4Ext3()
   exists = file_dir_exists("./test-result/");
   FO_ASSERT_EQUAL(exists, 0); // not existing
   Filename = "../testdata/ext3file.fs";
-  MkDirs("./test-result/ext3file.fs");
+  MkDirs("./test-result/ext3file.fs.dir");
   Result = ExtractDisk(Filename, "ext", "./test-result/ext3file.fs.dir");
   exists = file_dir_exists("./test-result/ext3file.fs.dir/testtwo.zip");
   FO_ASSERT_EQUAL(Result, 0);

@@ -22,7 +22,7 @@ use Fossology\Lib\Test\TestInstaller;
  * @class cliParamsTest4Ununpack
  * @brief Test the ununpack agent cli parameters. (Normal)
  */
-class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
+class cliParamsTest4UnunpackNormal extends \PHPUnit\Framework\TestCase
 {
   /** @var string $agentDir
    * Location of agent directory
@@ -157,8 +157,7 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
 
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/test.zip -d $TEST_RESULT_PATH -x";
     exec($command);
-    $isDir = is_dir($TEST_RESULT_PATH . "/test.zip.dir");
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH . "/test.zip.dir");
   }
 
   /**
@@ -177,8 +176,7 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
     $command = $this->ununpack." -qC -r 0 $TEST_DATA_PATH/testtwo.zip -d $TEST_RESULT_PATH";
     exec($command);
     $this->assertFileExists("$TEST_RESULT_PATH/testtwo.zip.dir/test.zip");
-    $isDir = is_dir("$TEST_RESULT_PATH/testtwo.zip.dir/test.zip.dir/");
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist("$TEST_RESULT_PATH/testtwo.zip.dir/test.zip.dir/");
   }
 
   /**
@@ -241,7 +239,6 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
    * -# Check if the contents of RAR get unpacked
    * @todo: failing on Travis
    */
-  /*
   function testNormalRarWin(){
     global $TEST_DATA_PATH;
     global $TEST_RESULT_PATH;
@@ -249,9 +246,9 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
                   "test.rar -d $TEST_RESULT_PATH";
     exec($command);
-    /* check if the result is ok? select one file to confirm *\/
+    /* check if the result is ok? select one file to confirm */
     $this->assertFileExists("$TEST_RESULT_PATH/test.rar.dir/dir1/ununpack");
-  } */
+  }
 
 
   /**
@@ -262,30 +259,28 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
    * -# Check if the contents of files get unpacked
    * \todo Test not working on Xenail but pass on Trusty
    */
-  /*
   function testNormalAr(){
     global $TEST_DATA_PATH;
     global $TEST_RESULT_PATH;
 
-    /* archive file *\/
+    /* archive file */
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
                   "test.ar -d $TEST_RESULT_PATH";
     exec($command);
-    /* check if the result is ok? select one file to confirm *\/
+    /* check if the result is ok? select one file to confirm */
     $this->assertFileExists("$TEST_RESULT_PATH/test.ar.dir/test.tar");
 
     // delete the directory ./test_result
     exec("/bin/rm -rf $TEST_RESULT_PATH");
-    $isDir = is_dir($TEST_RESULT_PATH);
-    $this->assertTrue(!$isDir);
-    /* deb file *\/
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH);
+    /* deb file */
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
                   "test.deb -d $TEST_RESULT_PATH";
     exec($command);
-    /* check if the result is ok? select one file to confirm *\/
+    /* check if the result is ok? select one file to confirm */
     $this->assertFileExists("$TEST_RESULT_PATH/test.deb.dir/".
             "control.tar.gz.dir/control.tar.dir/md5sums");
-  } */
+  }
 
   /**
    * @brief Check for Jar files
@@ -329,30 +324,28 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
    * -# Check if the contents of files get unpacked
    * \todo Test not working on Xenail but pass on Trusty
    */
-  /*
   function testNormalCatMsi(){
     global $TEST_DATA_PATH;
     global $TEST_RESULT_PATH;
 
-    /* cab file *\/
+    /* cab file */
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
                   "test.cab -d $TEST_RESULT_PATH";
     exec($command);
-    /* check if the result is ok? select one file to confirm *\/
+    /* check if the result is ok? select one file to confirm */
     $this->assertFileExists("$TEST_RESULT_PATH/test.cab.dir/dir1/ununpack");
 
     // delete the directory ./test_result
     exec("/bin/rm -rf $TEST_RESULT_PATH");
-    $isDir = is_dir($TEST_RESULT_PATH);
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH);
 
-    /* msi file *\/
+    /* msi file */
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
                   "test.msi -d $TEST_RESULT_PATH";
     exec($command);
-    /* check if the result is ok? select one file to confirm *\/
-    $this->assertFileExists("$TEST_RESULT_PATH/test.msi.dir/ununpack");
-  } */
+    /* check if the result is ok? select one file to confirm */
+    $this->assertFileExists("$TEST_RESULT_PATH/test.msi.dir/Data1.cab.dir/ununpack");
+  }
 
   /**
    * @brief Check for DSC files
@@ -391,8 +384,7 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
 
     // delete the directory ./test_result
     exec("/bin/rm -rf $TEST_RESULT_PATH");
-    $isDir = is_dir($TEST_RESULT_PATH);
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH);
     /* .gz file */
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
                   "testdir.tar.gz -d $TEST_RESULT_PATH";
@@ -402,8 +394,7 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
 
     // delete the directory ./test_result
     exec("/bin/rm -rf $TEST_RESULT_PATH");
-    $isDir = is_dir($TEST_RESULT_PATH);
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH);
     /* .bz2 file */
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
                   "fossI16L335U29.tar.bz2 -d $TEST_RESULT_PATH";
@@ -431,8 +422,7 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
 
     // delete the directory ./test_result
     exec("/bin/rm -rf $TEST_RESULT_PATH");
-    $isDir = is_dir($TEST_RESULT_PATH);
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH);
     /* .bz2 tarball*/
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
                   "fossI16L335U29.tar.bz2 -d $TEST_RESULT_PATH";
@@ -494,8 +484,7 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
 
     // delete the directory ./test_result
     exec("/bin/rm -rf $TEST_RESULT_PATH");
-    $isDir = is_dir($TEST_RESULT_PATH);
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH);
     /* ext3 image */
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
                   "ext3file.fs -d $TEST_RESULT_PATH";
@@ -505,8 +494,7 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
 
     // delete the directory ./test_result
     exec("/bin/rm -rf $TEST_RESULT_PATH");
-    $isDir = is_dir($TEST_RESULT_PATH);
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH);
     /* fat image */
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
                   "fatfile.fs -d $TEST_RESULT_PATH";
@@ -516,8 +504,7 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
 
     // delete the directory ./test_result
     exec("/bin/rm -rf $TEST_RESULT_PATH");
-    $isDir = is_dir($TEST_RESULT_PATH);
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH);
     /* ntfs image */
     $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
                   "ntfsfile.fs -d $TEST_RESULT_PATH";
@@ -526,20 +513,6 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
     $this->assertFileExists("$TEST_RESULT_PATH/ntfsfile.fs.dir/testtwo.zip.dir/test.zip.dir/ununpack");
   }
 
-  /* unpack boot x-x86_boot image, to-do, do not confirm
-     how is the boot x-x86 boot image like  */
-
-  /*function testNormalBootImage(){
-    global $TEST_DATA_PATH;
-    global $TEST_RESULT_PATH;
-
-    $command = $this->ununpack." -qCR $TEST_DATA_PATH/".
-                "vmlinuz-2.6.26-2-686 -d $TEST_RESULT_PATH";
-    exec($command);
-    // check if the result is ok? select one file to confirm
-    // now, can not confirm this assertion is valid, need to confirm
-    $this->assertFileExists("$TEST_RESULT_PATH/vmlinuz-2.6.26-2-686.dir/Partition_0000");
-  }*/
 
   /**
    * @brief Check for multi process flag
@@ -581,8 +554,7 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
     exec($command);
     /* check if the result is ok? select one file to confirm.
      */
-    $isDir = is_dir($TEST_RESULT_PATH . "/test.ext.dir");
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH . "/test.ext.dir");
   }
 
   /**
@@ -618,12 +590,11 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
                   "test.zst -d $TEST_RESULT_PATH";
     exec($command);
     /* check if the result is ok? select one file to confirm */
-    $this->assertFileExists("$TEST_RESULT_PATH/test.zst.dir/test.tar");
+    $this->assertFileExists("$TEST_RESULT_PATH/test.zst.dir/test");
 
     // delete the directory ./test_result
     exec("/bin/rm -rf $TEST_RESULT_PATH");
-    $isDir = is_dir($TEST_RESULT_PATH);
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH);
   }
 
   /**
@@ -642,12 +613,11 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
                   "test.lz4 -d $TEST_RESULT_PATH";
     exec($command);
     /* check if the result is ok? select one file to confirm */
-    $this->assertFileExists("$TEST_RESULT_PATH/test.lz4.dir/test.tar");
+    $this->assertFileExists("$TEST_RESULT_PATH/test.lz4.dir/test");
 
     // delete the directory ./test_result
     exec("/bin/rm -rf $TEST_RESULT_PATH");
-    $isDir = is_dir($TEST_RESULT_PATH);
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH);
   }
 
   /**
@@ -666,11 +636,10 @@ class cliParamsTest4Ununpack extends \PHPUnit\Framework\TestCase
                   "test.lzma -d $TEST_RESULT_PATH";
     exec($command);
     /* check if the result is ok? select one file to confirm */
-    $this->assertFileExists("$TEST_RESULT_PATH/test.lzma.dir/test.tar");
+    $this->assertFileExists("$TEST_RESULT_PATH/test.lzma.dir/test");
 
     // delete the directory ./test_result
     exec("/bin/rm -rf $TEST_RESULT_PATH");
-    $isDir = is_dir($TEST_RESULT_PATH);
-    $this->assertTrue(!$isDir);
+    $this->assertDirectoryDoesNotExist($TEST_RESULT_PATH);
   }
 }

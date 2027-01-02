@@ -27,6 +27,8 @@ int ExtractLzip(char *Source, const char *OrigName, char *Destination)
   char TempSource[FILENAME_MAX];
   char CWD[FILENAME_MAX];
   char OutputName[FILENAME_MAX] = {'\0'};
+  char DestPath[FILENAME_MAX]; /* Destination, absolute */
+  int len;
   int i;
 
   /* judge if the parameters are empty */
@@ -38,6 +40,16 @@ int ExtractLzip(char *Source, const char *OrigName, char *Destination)
   if (getcwd(CWD, sizeof(CWD)) == NULL) {
     fprintf(stderr, "ERROR: directory name longer than %d characters\n",
         (int) sizeof(CWD));
+    return (-1);
+  }
+
+  /* The command runs after chdir(Destination), so a relative path would
+     point below Destination */
+  if (snprintf(DestPath, sizeof(DestPath), "%s%s%s",
+      Destination[0] == '/' ? "" : CWD, Destination[0] == '/' ? "" : "/",
+      Destination) >= (int) sizeof(DestPath)) {
+    fprintf(stderr, "ERROR: destination path longer than %d characters\n",
+        (int) sizeof(DestPath));
     return (-1);
   }
 
@@ -87,18 +99,26 @@ int ExtractLzip(char *Source, const char *OrigName, char *Destination)
    * -o, --output (specify output filename)
    */
   if (TempSource[0] != '/') {
-    snprintf(Cmd, sizeof(Cmd),
+    len = snprintf(Cmd, sizeof(Cmd),
         " (lzip --decompress --keep --force -o '%s/%s' "
-        "'%s/%s') 2>/dev/null", Destination, OutputName,
+        "'%s/%s') 2>/dev/null", DestPath, OutputName,
         CWD, TempSource);
   }
   else {
-    snprintf(Cmd, sizeof(Cmd),
+    len = snprintf(Cmd, sizeof(Cmd),
         " (lzip --decompress --keep --force -o '%s/%s' "
-        "'%s') 2>/dev/null", Destination, OutputName,
+        "'%s') 2>/dev/null", DestPath, OutputName,
         TempSource);
   }
   
+  if (len < 0 || len >= (int) sizeof(Cmd)) {
+    fprintf(stderr, "ERROR: command for %s longer than %d characters\n",
+        Source, (int) sizeof(Cmd));
+    if (chdir(CWD) != 0) {
+      fprintf(stderr, "ERROR: Unable to change directory to %s\n", CWD);
+    }
+    return (-1);
+  }
   rc = WEXITSTATUS(system(Cmd));
   if (rc) {
     fprintf(stderr, "ERROR: Command failed (rc=%d): %s\n", rc, Cmd);

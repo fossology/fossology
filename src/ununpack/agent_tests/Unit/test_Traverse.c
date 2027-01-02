@@ -51,7 +51,7 @@ void testTraverseNormal4Package()
   deleteTmpFiles(NewDir);
   ParentInfo PITest = {0, 1287725739, 1287725739, 0, 0};
   PI = &PITest;
-  Result = Traverse(Filename,Basename,Label,NewDir,Recurse,PI);
+  Result = Traverse(Filename,Basename,Label,NewDir,Recurse,PI,NULL);
   exists = file_dir_exists("./test-result/testthree.zip.dir/testtwo.zip.dir/test.zip.dir/ununpack");
   FO_ASSERT_EQUAL(exists, 1); // is existing
   FO_ASSERT_EQUAL(Result, 1); // Filename is one containter
@@ -70,7 +70,7 @@ void testTraverseNormal4Package2()
   deleteTmpFiles(NewDir);
   ParentInfo PITest = {0, 1287725739, 1287725739, 0, 0};
   PI = &PITest;
-  Result = Traverse(Filename,Basename,Label,NewDir,Recurse,PI);
+  Result = Traverse(Filename,Basename,Label,NewDir,Recurse,PI,NULL);
   exists = file_dir_exists("./test-result/test.ar.dir/test.tar");
   FO_ASSERT_EQUAL(exists, 1); //  is existing
   FO_ASSERT_EQUAL(Result, 1); // Filename is one containter
@@ -96,7 +96,7 @@ void testTraverseNormal4Dir()
     ParentInfo PITest = {0, 1287725739, 1287725739, 0, 0};
     PI = &PITest;
     Label = "Called by dir/wait";
-    Result = Traverse(Filename,Basename,Label,NewDir,Recurse,PI);
+    Result = Traverse(Filename,Basename,Label,NewDir,Recurse,PI,NULL);
     exists = file_dir_exists("./test-result/testdata/test.jar.dir/ununpack");
     FO_ASSERT_EQUAL(exists, 1); // is existing
     FO_ASSERT_EQUAL(Result, 1); // Filename is one containter
@@ -116,7 +116,7 @@ void testTraverseNormal4Rpm()
   deleteTmpFiles(NewDir);
   ParentInfo PITest = {0, 1287725739, 1287725739, 0, 0};
   PI = &PITest;
-  Result = Traverse(Filename,Basename,Label,NewDir,Recurse,PI);
+  Result = Traverse(Filename,Basename,Label,NewDir,Recurse,PI,NULL);
   exists = file_dir_exists("./test-result/test.rpm.unpacked.dir/usr/share/fossology/bsam/VERSION");
   FO_ASSERT_EQUAL(exists, 1); // is existing
   FO_ASSERT_EQUAL(Result, 1); // Filename is one containter
@@ -136,7 +136,7 @@ void testTraverseNullParams()
   deleteTmpFiles(NewDir);
   ParentInfo PITest = {0, 1287725739, 1287725739, 0, 0};
   PI = &PITest;
-  Result = Traverse(Filename,Basename,Label,NewDir,Recurse,PI);
+  Result = Traverse(Filename,Basename,Label,NewDir,Recurse,PI,NULL);
   exists = file_dir_exists("./test-result");
   FO_ASSERT_EQUAL(exists, 0); //  not  existing
   FO_ASSERT_EQUAL(Result, 0); // Filename is not one containter
