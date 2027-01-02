@@ -1533,6 +1533,14 @@ File NomosTestfiles/See-file/itkAffineTransform.h contains license(s) See-file
 File NomosTestfiles/See-file/jcparam.c contains license(s) IJG
 File NomosTestfiles/See-file/json.c contains license(s) See-file
 File NomosTestfiles/See-file/ldapmodule.c contains license(s) See-URL
+File NomosTestfiles/See-file/licensing_path_article.c contains license(s) See-file.COPYING
+File NomosTestfiles/See-file/licensing_path_control.c contains license(s) See-file.COPYING
+File NomosTestfiles/See-file/licensing_path_directory.c contains license(s) No_license_found
+File NomosTestfiles/See-file/licensing_path_nested.c contains license(s) See-file.COPYING
+File NomosTestfiles/See-file/licensing_path_network.c contains license(s) No_license_found
+File NomosTestfiles/See-file/licensing_path_prose.c contains license(s) No_license_found
+File NomosTestfiles/See-file/licensing_path_suffix.c contains license(s) No_license_found
+File NomosTestfiles/See-file/licensing_path_url.c contains license(s) No_license_found
 File NomosTestfiles/See-file/main.c contains license(s) See-file
 File NomosTestfiles/See-file/mhstatus.c contains license(s) See-file
 File NomosTestfiles/See-file/mmu_context.c contains license(s) See-file.COPYING

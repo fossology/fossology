@@ -15899,6 +15899,38 @@ int checkUnclassified(char *filetext, int size, int score,
 }
 
 
+/* Work on the original text so a relative path stays distinct from a URL.
+ * Record the same byte range for highlighting before punctuation is removed. */
+static int checkCopyingPath(char *filetext)
+{
+  LicenceAndMatchPositions *licence = NULL;
+  char *cursor = filetext;
+  while (HASREGEX(_LT_SEE_COPYING_PATH, cursor) > 0) {
+    char *start = cursor + cur.regm.rm_so;
+    cursor += cur.regm.rm_eo;
+
+    /* Allow sentence punctuation, but reject suffixes such as COPYING.old. */
+    const char *after = cursor;
+    if (*after && strchr(".,;:", *after)) {
+      ++after;
+    }
+    if (*after && !g_ascii_isspace(*after)) {
+      continue;
+    }
+
+    if (!licence) {
+      INTERESTING(lDebug ? "Gen-CPY-path" : "See-file.COPYING");
+      if (optionIsSet(OPTS_NO_HIGHLIGHTINFO)) {
+        return 1;
+      }
+      licence = getLicenceAndMatchPositions(cur.theMatches, cur.theMatches->len - 1);
+    }
+    MatchPositionAndType pos = {start - filetext, cursor - filetext, _LT_SEE_COPYING_PATH};
+    g_array_append_val(licence->matchPositions, pos);
+  }
+  return licence != NULL;
+}
+
 /**
  * \brief Generic license-phrases referring to other files or running commands
  */
@@ -15921,6 +15953,9 @@ void checkFileReferences(char *filetext, int size, int score, int kwbm,
       }
       return;
     }
+  }
+  if (checkCopyingPath(filetext)) {
+    return;
   }
   /* */
   for (i = 0; i < NSEELICENSE; i++) {
