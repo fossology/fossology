@@ -197,7 +197,8 @@ class BrowseLicense extends DefaultPlugin
      * $ChildCount can also be zero if the directory is empty.
      * **************************************/
     if ($childCount == 0) {
-      $itemEntry = $this->uploadDao->getUploadEntry($itemTreeBounds->getItemId(), $this->uploadtree_tablename);
+      $itemEntry = $this->uploadDao->getUploadEntry($itemTreeBounds->getItemId(),
+        $itemTreeBounds->getUploadTreeTableName());
       if ($itemEntry && !Isdir($itemEntry['ufile_mode'])) {
         return new RedirectResponse("?mod=view-license" . Traceback_parm_keep(array("upload", "item")));
       }
