@@ -139,6 +139,7 @@ char *cplVersion(char *, int, int, int);
 static char *gplVersion(char *, int, int, int);
 char *lgplVersion(char *, int, int, int);
 char *agplVersion(char *, int, int, int);
+static void spdxGnuVersion(char *, int, int, int, int, int, char *, int);
 char *gfdlVersion(char *, int, int, int);
 char *lpplVersion(char *, int, int, int);
 char *mplNplVersion(char *, int, int, int);
@@ -3149,6 +3150,14 @@ char *parseLicenses(char *filetext, int size, scanres_t *scp,
    */
   /* CPython's LICENSE mentions the GPL only as history */
   cnriGplHistory = INFILE(_LT_CNRI_PYTHON_GPL_HISTORY) && NOT_INFILE(_LT_GPL_GRANT_NOTICE);
+  /* SPDX ids name the exact GPL and LGPL versions, so report each of them */
+  if (INFILE(_PHR_SPDX_LICENSE_ID)) {
+    spdxGnuVersion(PARSE_ARGS, _SPDX_GPL_20, _SPDX_GPL_20_or_later, "GPL-2.0", _mGPL);
+    spdxGnuVersion(PARSE_ARGS, _SPDX_GPL_30, _SPDX_GPL_30_or_later, "GPL-3.0", _mGPL);
+    spdxGnuVersion(PARSE_ARGS, _SPDX_LGPL_20, _SPDX_LGPL_20_or_later, "LGPL-2.0", _mLGPL);
+    spdxGnuVersion(PARSE_ARGS, _SPDX_LGPL_21, _SPDX_LGPL_21_or_later, "LGPL-2.1", _mLGPL);
+    spdxGnuVersion(PARSE_ARGS, _SPDX_LGPL_30, _SPDX_LGPL_30_or_later, "LGPL-3.0", _mLGPL);
+  }
   if ((NOT_INFILE(_LT_FORMER_GNU) && (mCR_FSF() ||
       HASTEXT(_TEXT_GNUTERMS, REG_EXTENDED)))) {
     /*
@@ -13974,6 +13983,30 @@ char *lpplVersion(char *filetext, int size, int isML, int isPS)
     lstr = "LPPL";
   }
   return lstr;
+}
+
+/**
+ * \brief Report a GPL or LGPL version given as an SPDX id
+ * \param filetext  File content
+ * \param size      File size
+ * \param isML      File is HTML/XML
+ * \param isPS      File is PostScript
+ * \param idx       Pattern for the version
+ * \param laterIdx  Pattern for the or-later form of it
+ * \param name      License name without the -only / -or-later suffix
+ * \param mem       lmem flag to set when found
+ */
+static void spdxGnuVersion(char *filetext, int size, int isML, int isPS,
+    int idx, int laterIdx, char *name, int mem)
+{
+  char lstr[32];
+
+  if (!INFILE(idx)) {
+    return;
+  }
+  snprintf(lstr, sizeof(lstr), "%s-%s", name, INFILE(laterIdx) ? "or-later" : "only");
+  INTERESTING(lstr);
+  lmem[mem] = 1;
 }
 
 /**
