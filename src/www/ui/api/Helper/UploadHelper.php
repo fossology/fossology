@@ -647,7 +647,7 @@ class UploadHelper
     $summary->setUniqueConcludedLicenses($hist['editedUniqueLicenseCount']);
     $summary->setTotalConcludedLicenses($hist['editedLicenseCount']);
     $summary->setFilesToBeCleared($filesToBeCleared);
-    $summary->setFilesCleared($clearingCount);
+    $summary->setFilesCleared(max(0, $clearingCount - $filesToBeCleared));
     $summary->setClearingStatus($uploadDao->getStatus($uploadId, $groupId));
     $summary->setCopyrightCount($copyrightCount);
     return $summary;
