@@ -195,6 +195,7 @@ class CopyrightDao
     $params = array($uploadId);
     $extendWClause = null;
     $tableNameEvent = $tableName.'_event';
+    $primaryColumn = $tableName . '_pk';
 
     if ($uploadTreeTableName === "uploadtree_a") {
       $extendWClause .= " AND UT.upload_fk = $1";
@@ -218,8 +219,8 @@ class CopyrightDao
       $statementName .= "._"."enabled";
     }
 
-    $sql = "SELECT DISTINCT ON(copyright_pk, UT.uploadtree_pk)
-copyright_pk, UT.uploadtree_pk as uploadtree_pk, UT.upload_fk, UT.lft, UT.rgt,
+    $sql = "SELECT DISTINCT ON(C.$primaryColumn, UT.uploadtree_pk)
+C.$primaryColumn, UT.uploadtree_pk as uploadtree_pk, UT.upload_fk, UT.lft, UT.rgt,
 (CASE WHEN (CE.content IS NULL OR CE.content = '') THEN C.content ELSE CE.content END) AS content,
 (CASE WHEN (CE.hash IS NULL OR CE.hash = '') THEN C.hash ELSE CE.hash END) AS hash,
 C.agent_fk as agent_fk
@@ -231,7 +232,7 @@ C.agent_fk as agent_fk
     AND C.content!=''
     AND ($activatedClause)
   $extendWClause
-ORDER BY copyright_pk, UT.uploadtree_pk, content DESC";
+ORDER BY C.$primaryColumn, UT.uploadtree_pk, content DESC";
     return $this->dbManager->getRows($sql, $params, $statementName);
   }
 

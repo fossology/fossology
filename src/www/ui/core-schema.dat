@@ -2400,6 +2400,10 @@
   $Schema["TABLE"]["report_info"]["ri_ga_checkbox_selection"]["ADD"] = "ALTER TABLE \"report_info\" ADD COLUMN \"ri_ga_checkbox_selection\" text";
   $Schema["TABLE"]["report_info"]["ri_ga_checkbox_selection"]["ALTER"] = "ALTER TABLE \"report_info\" ALTER COLUMN \"ri_ga_checkbox_selection\" DROP NOT NULL";
 
+  $Schema["TABLE"]["report_info"]["ri_copyright_source"]["DESC"] = "COMMENT ON COLUMN \"report_info\".\"ri_copyright_source\" IS 'Copyright source for SPDX and CycloneDX: fossology, scancode, or both; NULL preserves the FOSSology default'";
+  $Schema["TABLE"]["report_info"]["ri_copyright_source"]["ADD"] = "ALTER TABLE \"report_info\" ADD COLUMN \"ri_copyright_source\" text";
+  $Schema["TABLE"]["report_info"]["ri_copyright_source"]["ALTER"] = "ALTER TABLE \"report_info\" ALTER COLUMN \"ri_copyright_source\" DROP NOT NULL";
+
   $Schema["TABLE"]["report_info"]["ri_spdx_selection"]["DESC"] = "";
   $Schema["TABLE"]["report_info"]["ri_spdx_selection"]["ADD"] = "ALTER TABLE \"report_info\" ADD COLUMN \"ri_spdx_selection\" text";
   $Schema["TABLE"]["report_info"]["ri_spdx_selection"]["ALTER"] = "ALTER TABLE \"report_info\" ALTER COLUMN \"ri_spdx_selection\" DROP NOT NULL";
