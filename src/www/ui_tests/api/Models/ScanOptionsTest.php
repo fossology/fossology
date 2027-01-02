@@ -264,6 +264,44 @@ namespace Fossology\UI\Api\Test\Models
 
       $scanOption->scheduleAgents($folderId, $uploadId);
     }
+
+    public function testScheduleSoftwareHeritageApiVersionV1()
+    {
+      $this->assertScheduleSoftwareHeritage('/api/v1/jobs', 'heritage', ApiVersion::V1);
+    }
+
+    public function testScheduleSoftwareHeritageApiVersionV2()
+    {
+      $this->assertScheduleSoftwareHeritage('/api/v2/jobs', 'softwareHeritage', ApiVersion::V2);
+    }
+
+    private function assertScheduleSoftwareHeritage($requestUri, $agentKey, $version)
+    {
+      $uploadId = 4;
+      $folderId = 2;
+      $_SERVER['REQUEST_URI'] = $requestUri;
+
+      $analysis = new Analysis();
+      $analysis->setUsingArray([$agentKey => true], $version);
+      $reuse = new Reuser(0, 'fossy', false, false);
+      $decider = new Decider();
+      $scancode = new Scancode();
+
+      $scanOption = new ScanOptions($analysis, $reuse, $decider, $scancode);
+
+      $this->agentAdderMock->shouldReceive('scheduleAgents')
+        ->once()
+        ->withArgs(function ($scheduledUploadId, $scheduledAgents, $scheduledRequest) use ($uploadId) {
+          return $scheduledUploadId === $uploadId &&
+            $scheduledAgents === ['agent_shagent'] &&
+            $scheduledRequest instanceof Request &&
+            $scheduledRequest->get('Check_agent_shagent') === 1;
+        })
+        ->andReturn(25);
+
+      $info = $scanOption->scheduleAgents($folderId, $uploadId);
+      $this->assertEquals(201, $info->getCode());
+    }
   }
 }
 

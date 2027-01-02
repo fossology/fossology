@@ -35,6 +35,8 @@ use Slim\Psr7\Request;
  */
 class UserControllerTest extends \PHPUnit\Framework\TestCase
 {
+  public static $functions = null;
+
   public $userController;
   public $userDao;
 
@@ -76,6 +78,7 @@ class UserControllerTest extends \PHPUnit\Framework\TestCase
     $container->shouldReceive('get')->withArgs(array(
       'helper.restHelper'))->andReturn($this->restHelper);
     $this->userController = new UserController($container);
+    self::$functions = M::mock(\stdClass::class);
     $this->assertCountBefore = \Hamcrest\MatcherAssert::getCount();
     $_SESSION[Auth::USER_LEVEL] = Auth::PERM_ADMIN;
   }
@@ -88,6 +91,7 @@ class UserControllerTest extends \PHPUnit\Framework\TestCase
   {
     $this->addToAssertionCount(
       \Hamcrest\MatcherAssert::getCount() - $this->assertCountBefore);
+    self::$functions = null;
     M::close();
     unset($_SESSION[Auth::USER_LEVEL]);
   }
@@ -435,4 +439,76 @@ class UserControllerTest extends \PHPUnit\Framework\TestCase
 
     $this->userController->addUser($request, new ResponseHelper(), []);
   }
+
+  public function testAddUserSoftwareHeritageV1()
+  {
+    $this->assertAddUserSoftwareHeritage(ApiVersion::V1, 'heritage');
+  }
+
+  public function testAddUserSoftwareHeritageV2()
+  {
+    $this->assertAddUserSoftwareHeritage(ApiVersion::V2, 'softwareHeritage');
+  }
+
+  private function assertAddUserSoftwareHeritage($version, $agentKey)
+  {
+    $passKey = $version == ApiVersion::V2 ? 'userPass' : 'user_pass';
+    $body = [
+      'name' => 'alice',
+      $passKey => 'secret',
+      'description' => 'Test user',
+      'accessLevel' => 'read_write',
+      'rootFolderId' => 2,
+      'emailNotification' => true,
+      'email' => 'alice@example.com',
+      'defaultVisibility' => 'public',
+      'agents' => [
+        $agentKey => true
+      ]
+    ];
+
+    $request = M::mock(Request::class);
+    $request->shouldReceive('getHeaderLine')
+      ->withArgs(['Content-Type'])->andReturn('');
+    $request->shouldReceive('getAttribute')->andReturn($version);
+    $request->shouldReceive('getParsedBody')->andReturn($body);
+
+    self::$functions->shouldReceive('userAgents')
+      ->once()
+      ->withArgs(function ($agents) {
+        return isset($agents['Check_agent_shagent']) &&
+          $agents['Check_agent_shagent'] === 1;
+      })
+      ->andReturn('agent_shagent');
+
+    $userAddMock = M::mock(\stdClass::class);
+    $userAddMock->shouldReceive('add')
+      ->once()
+      ->withArgs(function ($symReq) {
+        return $symReq->request->get('user_agent_list') === 'agent_shagent';
+      })
+      ->andReturn('');
+    $this->restHelper->shouldReceive('getPlugin')
+      ->withArgs(['user_add'])
+      ->once()
+      ->andReturn($userAddMock);
+
+    $actualResponse = $this->userController->addUser(
+      $request,
+      new ResponseHelper(),
+      []
+    );
+    $this->assertEquals(201, $actualResponse->getStatusCode());
+  }
+}
+
+namespace Fossology\UI\Api\Controllers;
+
+function userAgents($agents = null)
+{
+  if (\Fossology\UI\Api\Test\Controllers\UserControllerTest::$functions !== null) {
+    return \Fossology\UI\Api\Test\Controllers\UserControllerTest::$functions
+      ->userAgents($agents);
+  }
+  return \userAgents($agents);
 }

@@ -146,6 +146,19 @@ class UserTest extends TestCase
     $this->assertSame(5, $user->getArray(ApiVersion::V1)['defaultGroup']);
   }
 
+  public function testUserAgentsWithShagent()
+  {
+    $this->userDao->shouldReceive('getGroupNameByIdOrNull')
+      ->withArgs([3])
+      ->andReturn("fossy");
+
+    $user = new User(2, 'fossy', 'super user', 'fossy@localhost',
+      PLUGIN_DB_ADMIN, 2, true, 'agent_nomos,agent_shagent', 3);
+
+    $this->assertTrue($user->getArray(ApiVersion::V1)['agents']['heritage']);
+    $this->assertTrue($user->getArray(ApiVersion::V2)['agents']['softwareHeritage']);
+  }
+
   /**
    * @param $version version to test
    * @return void

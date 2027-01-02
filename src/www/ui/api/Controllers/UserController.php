@@ -123,7 +123,8 @@ class UserController extends RestController
       $agents['Check_agent_nomos'] = isset($userDetails['agents']['nomos']) && $userDetails['agents']['nomos'] ? 1 : 0;
       $agents['Check_agent_pkgagent'] = isset($userDetails['agents']['package']) && $userDetails['agents']['package'] ? 1 : 0;
       $agents['Check_agent_reso'] = isset($userDetails['agents']['reso']) && $userDetails['agents']['reso'] ? 1 : 0;
-      $agents['Check_agent_shagent'] = isset($userDetails['agents']['heritage']) && $userDetails['agents']['heritage'] ? 1 : 0 ;
+      $shAgentKey = $apiVersion == ApiVersion::V2 ? 'softwareHeritage' : 'heritage';
+      $agents['Check_agent_shagent'] = isset($userDetails['agents'][$shAgentKey]) && filter_var($userDetails['agents'][$shAgentKey], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
     }
 
     $symfonyRequest->request->set('user_agent_list', userAgents($agents));

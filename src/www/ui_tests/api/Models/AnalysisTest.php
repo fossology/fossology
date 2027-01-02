@@ -133,6 +133,16 @@ class AnalysisTest extends \PHPUnit\Framework\TestCase
     $actualObject->setUsingString($analysisString);
 
     $this->assertEquals($expectedObject, $actualObject);
+
+    $dbAnalysisString = "agent_bucket,agent_shagent";
+    $expectedDbObject = new Analysis();
+    $expectedDbObject->setBucket(true);
+    $expectedDbObject->setSoftwareHeritage(true);
+
+    $actualDbObject = new Analysis();
+    $actualDbObject->setUsingString($dbAnalysisString);
+
+    $this->assertEquals($expectedDbObject, $actualDbObject);
   }
 
   /**
