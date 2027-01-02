@@ -515,7 +515,7 @@ function Populate_sysconfig()
   $smtpPortPrompt = _('SMTP Port');
   $smtpPortDesc = _('e.g.: "25"<br>SMTP port to be used.');
   $valueArray[$variable] = array("'$variable'", "25", "'$smtpPortPrompt'",
-    strval(CONFIG_TYPE_INT), "'SMTP'", "2", "'$smtpPortDesc'", "null", "null");
+    strval(CONFIG_TYPE_INT), "'SMTP'", "2", "'$smtpPortDesc'", "'check_integer'", "null");
 
   $variable = "SMTPAuth";
   $smtpAuthPrompt = _('SMTP Auth Type');
@@ -571,13 +571,13 @@ function Populate_sysconfig()
   $prompt = _('Minimum characters');
   $desc = _('Blank for no limit');
   $valueArray[$variable] = array("'$variable'", "8", "'$prompt'",
-    strval(CONFIG_TYPE_INT), "'PASSWD'", "2", "'$desc'", "null", "null");
+    strval(CONFIG_TYPE_INT), "'PASSWD'", "2", "'$desc'", "'check_integer'", "null");
 
   $variable = "PasswdPolicyMaxChar";
   $prompt = _('Maximum characters');
   $desc = _('Blank for no limit');
   $valueArray[$variable] = array("'$variable'", "16", "'$prompt'",
-    strval(CONFIG_TYPE_INT), "'PASSWD'", "3", "'$desc'", "null", "null");
+    strval(CONFIG_TYPE_INT), "'PASSWD'", "3", "'$desc'", "'check_integer'", "null");
 
   $variable = "PasswdPolicyLower";
   $prompt = _('Lowercase');
@@ -610,13 +610,13 @@ function Populate_sysconfig()
   $patTokenValidityPrompt = _('Max token validity');
   $patTokenValidityDesc = _('Maximum validity of tokens (in days)');
   $valueArray[$variable] = array("'$variable'", "30", "'$patTokenValidityPrompt'",
-    strval(CONFIG_TYPE_INT), "'PAT'", "1", "'$patTokenValidityDesc'", "null", "null");
+    strval(CONFIG_TYPE_INT), "'PAT'", "1", "'$patTokenValidityDesc'", "'check_integer'", "null");
 
   $variable = "PATMaxPostExpiryRetention";
   $patTokenRetentionPrompt = _('Max expired token retention period');
   $patTokenRetentionDesc = _('Maximum retention period of expired tokens (in days) for Maintagent');
   $valueArray[$variable] = array("'$variable'", "30", "'$patTokenRetentionPrompt'",
-    strval(CONFIG_TYPE_INT), "'PAT'", "2", "'$patTokenRetentionDesc'", "null", "null");
+    strval(CONFIG_TYPE_INT), "'PAT'", "2", "'$patTokenRetentionDesc'", "'check_integer'", "null");
 
   $variable = "SkipFiles";
   $mimeTypeToSkip = _("Skip MimeTypes from scanning");
@@ -672,7 +672,7 @@ function Populate_sysconfig()
   $prompt = _('Max sleep time');
   $desc = _('Max time to sleep for rate-limit. Note: This concerns with scheduler heartbeat.');
   $valueArray[$variable] = array("'$variable'", "100", "'$prompt'",
-    strval(CONFIG_TYPE_INT), "'SWH'", "4", "'$desc'", "null", "null");
+    strval(CONFIG_TYPE_INT), "'SWH'", "4", "'$desc'", "'check_integer'", "null");
 
   $variable = "SwhToken";
   $prompt = _('Auth token');
@@ -786,6 +786,20 @@ function check_boolean($value)
   } else {
     return 0;
   }
+}
+
+/**
+ * \brief Validation function check_integer().
+ *
+ * Check if the value is a non-negative whole number or empty
+ *
+ * \param string $value The value which will be checked
+ *
+ * \return 1, if the value is valid, or 0
+ */
+function check_integer($value)
+{
+  return ($value === '' || ctype_digit((string) $value)) ? 1 : 0;
 }
 
 /**
