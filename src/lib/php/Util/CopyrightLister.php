@@ -134,7 +134,7 @@ class CopyrightLister
     /** include and exclude together */
     if (-1 != $this->includingCopyright && -1 != $this->excludingCopyright && !empty($this->includingCopyright) &&
         !empty($this->excludingCopyright)) {
-      if (empty($copyright) || stristr($copyright, $this->includingCopyright) ||
+      if (empty($copyright) || !stristr($copyright, $this->includingCopyright) ||
           stristr($copyright, $this->excludingCopyright)) {
         return;
       }
