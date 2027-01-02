@@ -80,6 +80,11 @@ class UploadSummary
    */
   private $copyrightCount;
   /**
+   * @var bool $copyrightCleared
+   * Whether copyright findings have been marked as reviewed
+   */
+  private $copyrightCleared = false;
+  /**
    * @var integer $concludedNoLicenseFoundCount
    * No of concluded files with no license found
    */
@@ -148,6 +153,7 @@ class UploadSummary
       "filesCleared"            => $this->filesCleared,
       "clearingStatus"          => self::statusToString($this->clearingStatus),
       "copyrightCount"          => $this->copyrightCount,
+      "copyrightCleared"        => $this->copyrightCleared,
       "concludedNoLicenseFoundCount" => $this->concludedNoLicenseFoundCount,
       "fileCount"               => $this->fileCount,
       "noScannerLicenseFoundCount" => $this->noScannerLicenseFoundCount,
@@ -249,6 +255,14 @@ class UploadSummary
   public function setCopyrightCount($copyrightCount)
   {
     $this->copyrightCount = intval($copyrightCount);
+  }
+
+  /**
+   * @param bool $copyrightCleared
+   */
+  public function setCopyrightCleared(bool $copyrightCleared): void
+  {
+    $this->copyrightCleared = $copyrightCleared;
   }
 
   /**

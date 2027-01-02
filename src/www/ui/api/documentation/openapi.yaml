@@ -5718,6 +5718,9 @@ components:
         copyrightCount:
           type: integer
           description: No. of copyrights found in the upload.
+        copyrightCleared:
+          type: boolean
+          description: Whether copyright findings have been marked as reviewed.
     SetCopyrightInfo:
       type: object
       properties:

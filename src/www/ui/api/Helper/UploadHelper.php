@@ -650,6 +650,7 @@ class UploadHelper
     $summary->setFilesCleared($clearingCount);
     $summary->setClearingStatus($uploadDao->getStatus($uploadId, $groupId));
     $summary->setCopyrightCount($copyrightCount);
+    $summary->setCopyrightCleared($uploadDao->getCopyrightCleared($uploadId));
     return $summary;
   }
 
