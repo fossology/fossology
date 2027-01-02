@@ -435,4 +435,22 @@ class UserControllerTest extends \PHPUnit\Framework\TestCase
 
     $this->userController->addUser($request, new ResponseHelper(), []);
   }
+
+  /**
+ * @test
+ * -# Test UserController::addUser() with only username
+ * -# Check if HttpBadRequestException lists missing fields
+ */
+  public function testAddUserMissingRequiredFields()
+  {
+    $request = M::mock(Request::class);
+    $request->shouldReceive('getHeaderLine')
+    ->withArgs(['Content-Type'])->andReturn('');
+    $request->shouldReceive('getAttribute')->andReturn(ApiVersion::V1);
+    $request->shouldReceive('getParsedBody')
+    ->andReturn(['name' => 'testuser1']);
+    $this->expectException(HttpBadRequestException::class);
+    $this->expectExceptionMessage("rootFolderId must be specified.");
+    $this->userController->addUser($request, new ResponseHelper(), []);
+  }
 }

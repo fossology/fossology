@@ -94,18 +94,26 @@ class UserController extends RestController
     if (empty($userDetails['name'])) {
       throw new HttpBadRequestException("Username must be specified.");
     }
+
+    if (empty($userDetails['rootFolderId'])) {
+      throw new HttpBadRequestException("rootFolderId must be specified.");
+    }
+
     $userHelper = new UserHelper();
     // creating symphony request
     $symfonyRequest = new \Symfony\Component\HttpFoundation\Request();
     $symfonyRequest->request->set('username', $userDetails['name']);
-    $symfonyRequest->request->set('pass1', $userDetails[$apiVersion == ApiVersion::V2 ? 'userPass' : 'user_pass']);
-    $symfonyRequest->request->set('pass2', $userDetails[$apiVersion == ApiVersion::V2 ? 'userPass' : 'user_pass']);
-    $symfonyRequest->request->set('description', $userDetails['description']);
-    $symfonyRequest->request->set('permission', $userHelper->getEquivalentValueForPermission($userDetails['accessLevel']));
+    $passwordField = $apiVersion == ApiVersion::V2 ? 'userPass' : 'user_pass';
+    $symfonyRequest->request->set('pass1', $userDetails[$passwordField] ?? '');
+    $symfonyRequest->request->set('pass2', $userDetails[$passwordField] ?? '');
+    $symfonyRequest->request->set('description', $userDetails['description'] ?? '');
+    $symfonyRequest->request->set('permission',
+    $userHelper->getEquivalentValueForPermission($userDetails['accessLevel'] ?? 'none'));
     $symfonyRequest->request->set('folder', $userDetails['rootFolderId']);
-    $symfonyRequest->request->set('enote', $userDetails['emailNotification'] ? 'y' : 'n');
-    $symfonyRequest->request->set('email', $userDetails['email']);
-    $symfonyRequest->request->set('public', $userDetails['defaultVisibility']);
+    $symfonyRequest->request->set('enote',
+    ($userDetails['emailNotification'] ?? false) ? 'y' : 'n');
+    $symfonyRequest->request->set('email', $userDetails['email'] ?? '');
+    $symfonyRequest->request->set('public', $userDetails['defaultVisibility'] ?? '');
     $symfonyRequest->request->set('default_bucketpool_fk', $userDetails['defaultBucketpool'] ?? 2);
 
     $agents = array();
