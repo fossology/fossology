@@ -114,83 +114,73 @@ void scanFileWithScancode(const State &state, string fileLocation, string output
  * @return map having key as type of scanned and value as content for the type
  */
 
-map<string, vector<Match>> extractDataFromScancodeResult(const string& scancodeResult, const string& filename) {
-  Json::CharReaderBuilder json_reader_builder;
-  auto scanner = unique_ptr<Json::CharReader>(json_reader_builder.newCharReader());
-  Json::Value scancodevalue;
-  string errors;
-  const bool isSuccessful = scanner->parse(scancodeResult.c_str(),
-      scancodeResult.c_str() + scancodeResult.length(), &scancodevalue, &errors);
+map<string, vector<Match>> extractDataFromScancodeResult(
+    const Json::Value& scancodeResult, const string& filename) {
   map<string, vector<Match>> result;
-  vector<Match> licenses;
-  if (isSuccessful) {
-    Json::Value licensearrays = scancodevalue["licenses"];
-    if(licensearrays.empty())
+  Json::Value licensearrays = scancodeResult["licenses"];
+  if(licensearrays.empty())
+  {
+    result["scancode_license"].push_back(Match("No_license_found"));
+  }
+  else
+  {
+    for (auto oneresult : licensearrays)
     {
-      result["scancode_license"].push_back(Match("No_license_found"));
-    }
-    else
-    {
-      for (auto oneresult : licensearrays)
-      {
-          string licensename = oneresult["license_expression_spdx"].asString();
-          int percentage = (int)oneresult["score"].asFloat();
-          string full_name=oneresult["license_expression"].asString();
-          string text_url=oneresult["rule_url"].asString();
-          string match_text = oneresult["matched_text"].asString();
-          unsigned long start_line=oneresult["start_line"].asUInt();
-          string temp_text= match_text.substr(0,match_text.find("\n"));
-          unsigned start_pointer = getFilePointer(filename, start_line, temp_text);
-          unsigned length = match_text.length();
-          result["scancode_license"].push_back(Match(licensename,percentage,full_name,text_url,start_pointer,length));
-      }
-    }
-
-    Json::Value copyarrays = scancodevalue["copyrights"];
-    for (auto oneresult : copyarrays) {
-        string copyrightname = oneresult["value"].asString();
-        unsigned long start_line=oneresult["start"].asUInt();
-        string temp_text= copyrightname.substr(0,copyrightname.find("[\n\t]"));
+        string licensename = oneresult["license_expression_spdx"].asString();
+        int percentage = (int)oneresult["score"].asFloat();
+        string full_name=oneresult["license_expression"].asString();
+        string text_url=oneresult["rule_url"].asString();
+        string match_text = oneresult["matched_text"].asString();
+        unsigned long start_line=oneresult["start_line"].asUInt();
+        string temp_text= match_text.substr(0,match_text.find("\n"));
         unsigned start_pointer = getFilePointer(filename, start_line, temp_text);
-        unsigned length = copyrightname.length();
-        string type="scancode_statement";
-        result["scancode_statement"].push_back(Match(copyrightname,type,start_pointer,length));
+        unsigned length = match_text.length();
+        result["scancode_license"].push_back(Match(licensename,percentage,full_name,text_url,start_pointer,length));
     }
+  }
 
-    Json::Value holderarrays = scancodevalue["holders"];
-    for (auto oneresult : holderarrays) {
-        string holdername = oneresult["value"].asString();
-        unsigned long start_line=oneresult["start"].asUInt();
-        string temp_text= holdername.substr(0,holdername.find("\n"));
-        unsigned start_pointer = getFilePointer(filename, start_line, temp_text);
-        unsigned length = holdername.length();
-        string type="scancode_author";
-        result["scancode_author"].push_back(Match(holdername,type,start_pointer,length));
-    }
+  Json::Value copyarrays = scancodeResult["copyrights"];
+  for (auto oneresult : copyarrays) {
+      string copyrightname = oneresult["value"].asString();
+      unsigned long start_line=oneresult["start"].asUInt();
+      string temp_text= copyrightname.substr(0,copyrightname.find("[\n\t]"));
+      unsigned start_pointer = getFilePointer(filename, start_line, temp_text);
+      unsigned length = copyrightname.length();
+      string type="scancode_statement";
+      result["scancode_statement"].push_back(Match(copyrightname,type,start_pointer,length));
+  }
 
-    Json::Value emailarrays = scancodevalue["emails"];
-    for (auto oneresult : emailarrays) {
-        string emailname = oneresult["value"].asString();
-        unsigned long start_line=oneresult["start"].asUInt();
-        string temp_text= emailname.substr(0,emailname.find("\n"));
-        unsigned start_pointer = getFilePointer(filename, start_line, temp_text);
-        unsigned length = emailname.length();
-        string type="scancode_email";
-        result["scancode_email"].push_back(Match(emailname,type,start_pointer,length));
-    }
+  Json::Value holderarrays = scancodeResult["holders"];
+  for (auto oneresult : holderarrays) {
+      string holdername = oneresult["value"].asString();
+      unsigned long start_line=oneresult["start"].asUInt();
+      string temp_text= holdername.substr(0,holdername.find("\n"));
+      unsigned start_pointer = getFilePointer(filename, start_line, temp_text);
+      unsigned length = holdername.length();
+      string type="scancode_author";
+      result["scancode_author"].push_back(Match(holdername,type,start_pointer,length));
+  }
 
-    Json::Value urlarrays = scancodevalue["urls"];
-    for (auto oneresult : urlarrays) {
-        string urlname = oneresult["value"].asString();
-        unsigned long start_line=oneresult["start"].asUInt();
-        string temp_text= urlname.substr(0,urlname.find("\n"));
-        unsigned start_pointer = getFilePointer(filename, start_line, temp_text);
-        unsigned length = urlname.length();
-        string type="scancode_url";
-        result["scancode_url"].push_back(Match(urlname,type,start_pointer,length));
-    }
-  } else {
-    LOG_FATAL("JSON parsing failed %s \n", errors.c_str());
+  Json::Value emailarrays = scancodeResult["emails"];
+  for (auto oneresult : emailarrays) {
+      string emailname = oneresult["value"].asString();
+      unsigned long start_line=oneresult["start"].asUInt();
+      string temp_text= emailname.substr(0,emailname.find("\n"));
+      unsigned start_pointer = getFilePointer(filename, start_line, temp_text);
+      unsigned length = emailname.length();
+      string type="scancode_email";
+      result["scancode_email"].push_back(Match(emailname,type,start_pointer,length));
+  }
+
+  Json::Value urlarrays = scancodeResult["urls"];
+  for (auto oneresult : urlarrays) {
+      string urlname = oneresult["value"].asString();
+      unsigned long start_line=oneresult["start"].asUInt();
+      string temp_text= urlname.substr(0,urlname.find("\n"));
+      unsigned start_pointer = getFilePointer(filename, start_line, temp_text);
+      unsigned length = urlname.length();
+      string type="scancode_url";
+      result["scancode_url"].push_back(Match(urlname,type,start_pointer,length));
   }
   return result;
 }
