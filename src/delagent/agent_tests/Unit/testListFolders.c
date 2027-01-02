@@ -27,6 +27,7 @@ void testListFolders()
   char *ErrorBuf;
   int rc;
 
+  CU_ASSERT_PTR_NOT_NULL_FATAL(DBConfFile);
   pgConn = fo_dbconnect(DBConfFile, &ErrorBuf);
   /** exectue the tested function */
   rc = listFolders(3, 10);
@@ -46,6 +47,7 @@ void testListUploads()
   char *ErrorBuf;
   int rc;
 
+  CU_ASSERT_PTR_NOT_NULL_FATAL(DBConfFile);
   pgConn = fo_dbconnect(DBConfFile, &ErrorBuf);
   /** exectue the tested function */
   rc = listUploads(3, 10);
