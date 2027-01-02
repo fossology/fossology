@@ -72,6 +72,7 @@ class scannerTestSuite : public CPPUNIT_NS :: TestFixture {
   CPPUNIT_TEST (copyscannerSpdxArrayTest);
   CPPUNIT_TEST (copyscannerProseExceptionTest);
   CPPUNIT_TEST (regAuthorTest);
+  CPPUNIT_TEST (regAuthorLicenseTextTest);
   CPPUNIT_TEST (regIpraTest);
   CPPUNIT_TEST (regEccTest);
   CPPUNIT_TEST (regUrlTest);
@@ -707,6 +708,44 @@ protected:
       "Author1 Author2 Author3",
       "Author4",
       "maintained by benjamin drieu <benj@debian.org>"
+    });
+  }
+
+  /**
+   * \brief "authors or copyright holders" in license text must not be
+   * reported as an author, while real authors must still be found.
+   * \test
+   */
+  void regAuthorLicenseTextTest()
+  {
+    regexScanner sc("author", "copyright");
+
+    const char* licenseText[] = {
+      "IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM",
+      "IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT\nHOLDERS BE LIABLE FOR ANY CLAIM",
+      " * IN NO EVENT SHALL THE AUTHORS\n * OR COPYRIGHT HOLDERS BE LIABLE",
+      "the author or copyright holder be liable",
+      "the authors or copyright owners be liable"
+    };
+    for (const char* text : licenseText)
+    {
+      list<match> matches;
+      sc.ScanString(text, matches);
+      CPPUNIT_ASSERT_MESSAGE(
+        string("Expected no author in: ") + text, matches.empty());
+    }
+
+    const char* content =
+      "Author: Jane Doe\n\n"
+      "IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE.\n\n"
+      "Written by John Smith\n\n"
+      "The author and copyright holder is Jane Doe\n\n"
+      "Authors or Copyright Clearance Center\n";
+    scannerTest(sc, content, "author", {
+      "Author: Jane Doe",
+      "Written by John Smith",
+      "author and copyright holder is Jane Doe",
+      "Authors or Copyright Clearance Center"
     });
   }
 
