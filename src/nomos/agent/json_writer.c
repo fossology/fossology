@@ -8,7 +8,7 @@
 #include "json_writer.h"
 #include "nomos.h"
 #include "nomos_utils.h"
-#include <json-c/json.h>
+#include <json.h>
 
 static void writeHighlightInfoToJson(GArray* theMatches, json_object *resultsArray) {
     int currentLicence;
