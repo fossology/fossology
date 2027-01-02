@@ -186,6 +186,7 @@ dirlist * MakeDirList (char *Fullname);
 void SetDir  (char *Dest, int DestLen, char *Smain, char *Sfile);
 void DebugContainerInfo  (ContainerInfo *CI);
 int  DBInsertPfile (ContainerInfo *CI, char *Fuid);
+void SanitizeUfileName   (char *Name);
 int  DBInsertUploadTree  (ContainerInfo *CI, int Mask);
 int  AddToRepository (ContainerInfo *CI, char *Fuid, int Mask);
 int  DisplayContainerInfo  (ContainerInfo *CI, int Cmd);
